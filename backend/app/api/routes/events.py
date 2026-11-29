@@ -1,7 +1,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from app.schemas import EventCreate, EventResponse
+from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db
 from app.models import Event, Venue
 router = APIRouter(prefix="/events", tags=["Events"])
@@ -155,3 +155,98 @@ def create_event(
     db.refresh(new_event)
 
     return new_event
+
+@router.patch("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    event_data: EventUpdate,
+    db: Session = Depends(get_db)
+):
+    from app.models import Category
+
+    event = db.query(Event).filter(Event.id == event_id).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Etkinlik bulunamadi."
+        )
+
+    update_data = event_data.model_dump(exclude_unset=True)
+
+    if "category_id" in update_data:
+        category = db.query(Category).filter(
+            Category.id == update_data["category_id"]
+        ).first()
+
+        if category is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Belirtilen kategori bulunamadi."
+            )
+
+    if "venue_id" in update_data and update_data["venue_id"] is not None:
+        venue = db.query(Venue).filter(
+            Venue.id == update_data["venue_id"]
+        ).first()
+
+        if venue is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Belirtilen mekan bulunamadi."
+            )
+
+    if "title" in update_data and update_data["title"] is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Etkinlik basligi bos olamaz."
+        )
+
+    if "start_date" in update_data and update_data["start_date"] is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Baslangic tarihi bos olamaz."
+        )
+
+    if "category_id" in update_data and update_data["category_id"] is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Kategori bos olamaz."
+        )
+
+    start_date = update_data.get("start_date", event.start_date)
+    end_date = update_data.get("end_date", event.end_date)
+
+    if end_date is not None and end_date <= start_date:
+        raise HTTPException(
+            status_code=422,
+            detail="Bitis tarihi baslangic tarihinden sonra olmalidir."
+        )
+
+    for field, value in update_data.items():
+        setattr(event, field, value)
+
+    db.commit()
+    db.refresh(event)
+
+    return event
+
+
+@router.delete("/{event_id}", status_code=204)
+def delete_event(
+    event_id: int,
+    db: Session = Depends(get_db)
+):
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Etkinlik bulunamadi."
+        )
+
+    db.delete(event)
+    db.commit()
+
