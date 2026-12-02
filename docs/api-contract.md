@@ -49,7 +49,7 @@ Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (
 | Method | Endpoint | Açıklama |
 |--------|----------|----------|
 | GET | `/search` | Anahtar kelime + filtre (`category_id`, `date_from`, `date_to`, `price_min`, `price_max`, `page`, `limit`) bazlı arama. `q` ayrıca doğal dil olarak okunur (örn. "bu hafta sonu ucuz bir konser"); kural tabanlı ayrıştırıcı (`app/services/query_parser.py`) buradan filtre çıkarır. Açık query parametreleri her zaman önceliklidir. Yanıt: sayfalı `events` listesi + `meta.parsed_filters` (doğal dilden anlaşılan filtreler, şeffaflık için) |
-| GET | `/events/:id/similar` | Benzer etkinlikler ("bunu sevenler şunu da sevdi") |
+| GET | `/events/:id/similar` | Benzer etkinlikler ("bunu sevenler şunu da sevdi"). İş birlikçi filtreleme (`app/services/similarity.py`): etkinliği favorileyen/yüksek puanlayan/bilet linkine tıklayan kullanıcıların beğendiği diğer etkinlikler sıralanır. Sinyal yoksa (cold start) aynı kategorideki en yakın tarihli etkinliklere düşülür. Query: `limit` |
 | GET | `/notifications` | Kullanıcının bildirimleri |
 | POST | `/notifications/subscribe` | Belirli bir etkinlik/kategori için hatırlatma talebi. Body: `event_id` veya `category_id`, `remind_before` |
 | PUT | `/notifications/:id/read` | Bildirimi okundu işaretle |

@@ -137,3 +137,11 @@ class SearchMeta(PageMeta):
 class SearchEnvelope(BaseModel):
     data: list[EventSummaryOut]
     meta: SearchMeta
+
+
+# --- Benzer etkinlikler (İrem) ---
+
+class SimilarEventOut(BaseModel):
+    event: EventSummaryOut
+    score: float
+    reason: str
