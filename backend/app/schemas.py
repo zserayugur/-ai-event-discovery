@@ -115,3 +115,25 @@ class RecommendationOut(BaseModel):
     event: EventSummaryOut
     score: float
     reason: str
+
+
+# --- Arama (İrem) ---
+
+class ParsedFiltersOut(BaseModel):
+    """Doğal dil sorgusundan çıkarılan filtreler (şeffaflık için, docs/api-contract.md)."""
+
+    category_id: int | None
+    date_from: datetime | None
+    date_to: datetime | None
+    price_min: float | None
+    price_max: float | None
+    keywords: str | None
+
+
+class SearchMeta(PageMeta):
+    parsed_filters: ParsedFiltersOut | None = None
+
+
+class SearchEnvelope(BaseModel):
+    data: list[EventSummaryOut]
+    meta: SearchMeta

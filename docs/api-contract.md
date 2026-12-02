@@ -48,7 +48,7 @@ Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (
 
 | Method | Endpoint | Açıklama |
 |--------|----------|----------|
-| GET | `/search` | Doğal dil arama. Query: `q` (örn. "bu hafta sonu ucuz bir konser") → sonuçta filtrelenmiş `events` listesi + `meta.parsed_filters` (yorumlanan filtreler, şeffaflık için) |
+| GET | `/search` | Anahtar kelime + filtre (`category_id`, `date_from`, `date_to`, `price_min`, `price_max`, `page`, `limit`) bazlı arama. `q` ayrıca doğal dil olarak okunur (örn. "bu hafta sonu ucuz bir konser"); kural tabanlı ayrıştırıcı (`app/services/query_parser.py`) buradan filtre çıkarır. Açık query parametreleri her zaman önceliklidir. Yanıt: sayfalı `events` listesi + `meta.parsed_filters` (doğal dilden anlaşılan filtreler, şeffaflık için) |
 | GET | `/events/:id/similar` | Benzer etkinlikler ("bunu sevenler şunu da sevdi") |
 | GET | `/notifications` | Kullanıcının bildirimleri |
 | POST | `/notifications/subscribe` | Belirli bir etkinlik/kategori için hatırlatma talebi. Body: `event_id` veya `category_id`, `remind_before` |
@@ -56,6 +56,6 @@ Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (
 
 ## Açık Sorular
 
-- `search` endpoint'i `events` listelemesiyle aynı response şemasını mı kullanacak, yoksa ek alanlar (`relevance_score` vb.) içerecek mi?
+- ~~`search` endpoint'i `events` listelemesiyle aynı response şemasını mı kullanacak, yoksa ek alanlar (`relevance_score` vb.) içerecek mi?~~ → Aynı `EventSummaryOut` listesi + `meta.parsed_filters` (ek alan, `relevance_score` yok — sıralama şimdilik `start_date`'e göre).
 - Harita görünümü için `/events` yanıtında `venue.lat`/`venue.lng` her zaman dolu gelecek mi, yoksa ayrı bir `/events/map` endpoint'i mi gerekir?
 - ~~Token tipi: JWT mi, session mı?~~ → JWT (access + refresh token), bkz. Seray bölümü.

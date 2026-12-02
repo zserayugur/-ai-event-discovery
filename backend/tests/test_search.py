@@ -78,5 +78,32 @@ def test_search_filters_by_date_range(client, seed):
 
 def test_search_pagination(client, seed):
     res = client.get("/api/search", params={"page": 1, "limit": 2})
-    assert res.json()["meta"] == {"total": 3, "page": 1, "limit": 2}
+    assert res.json()["meta"] == {"total": 3, "page": 1, "limit": 2, "parsed_filters": None}
     assert len(res.json()["data"]) == 2
+
+
+# --- Hafta 4: doğal dil sorgusu /search'e bağlandı ---
+
+def test_natural_language_query_applies_parsed_filters(client, seed):
+    res = client.get("/api/search", params={"q": "ucuz bir konser"})
+    assert titles(res) == ["Caz Gecesi"]
+
+
+def test_natural_language_meta_shows_parsed_filters(client, seed):
+    res = client.get("/api/search", params={"q": "ucuz bir konser"})
+    parsed = res.json()["meta"]["parsed_filters"]
+    assert parsed["category_id"] == seed["konser"]
+    assert parsed["price_max"] == 150
+    assert parsed["keywords"] is None
+
+
+def test_explicit_price_overrides_parsed_price(client, seed):
+    res = client.get("/api/search", params={"q": "ucuz bir konser", "price_max": 1000})
+    assert set(titles(res)) == {"Caz Gecesi", "Rock Konseri"}
+    # Şeffaflık için doğal dilden ne anlaşıldığı hâlâ gösterilir, geçersiz kılınsa da.
+    assert res.json()["meta"]["parsed_filters"]["price_max"] == 150
+
+
+def test_leftover_keywords_still_match_title(client, seed):
+    res = client.get("/api/search", params={"q": "caz"})
+    assert titles(res) == ["Caz Gecesi"]
