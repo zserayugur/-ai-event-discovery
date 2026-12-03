@@ -53,3 +53,46 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - **Elifnaz:** Scraper'ın düzenli çalışması, kategorizasyon, liste ve detay sayfaları
 - **Seray:** İş birlikçi filtreleme, frontend'de giriş, ilgi alanı seçimi ve "Senin için" ekranı
 - **İrem:** Harita ekranını gerçek etkinlik verisine bağlamak, takvim görünümü, deploy ve CI
+
+---
+
+### 3 Aralık 2026 · Elifnaz
+
+**Etkinlik keşif frontend geliştirmesi**
+
+- Frontend teknolojileri HTML5, CSS3 ve JavaScript olarak belirlendi.
+- `frontend/events/` klasöründe etkinlik listeleme ve detay sayfaları oluşturuldu.
+- CSS ile responsive etkinlik keşif arayüzü geliştirildi.
+- JavaScript Fetch API kullanılarak FastAPI backend bağlantısı kuruldu.
+- Ankara etkinlikleri listeleme, etkinlik adına göre arama ve kategori filtreleme eklendi.
+- Etkinlik kartlarına "Detayları Gör" bağlantısı eklendi.
+- `GET /api/events/{id}` kullanılarak etkinlik detay ekranı oluşturuldu.
+
+**Backend ve scraper**
+
+- FastAPI'ye yerel frontend geliştirme ortamı için CORS yapılandırması eklendi.
+- Biletix scraper'ına Ankara dışındaki etkinlikleri atlama kontrolü eklendi.
+- Şehir kontrolü ayrı bir fonksiyona taşındı.
+
+**Kullanılan teknolojiler**
+
+- Backend: Python, FastAPI, SQLAlchemy, SQLite
+- Frontend: HTML5, CSS3, JavaScript, Fetch API
+- Veri toplama: Python, Requests, BeautifulSoup
+- Versiyon kontrolü: Git ve GitHub
+
+**Yapılan kontroller**
+
+- Ankara şehir filtresi 5 senaryoda başarıyla test edildi.
+- Etkinlik listeleme ve arama tarayıcıda doğrulandı.
+- Kategori filtreleme test edildi.
+- Etkinlik detay sayfası ve karttan detay sayfasına geçiş doğrulandı.
+
+**Devam edilecek işler**
+
+- Etkinlik detay sayfasının tasarımının geliştirilmesi
+- Gerçek Ankara etkinliklerinin toplanması
+- Etkinlik kategorilerinin doğrulanması
+- Frontend'in diğer ekip modülleriyle birleştirilmesi
+
+---

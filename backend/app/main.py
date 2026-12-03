@@ -1,6 +1,6 @@
 
 from fastapi import FastAPI
-
+from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     auth,
     events,
@@ -18,6 +18,18 @@ import app.models  # noqa: F401  (tabloların Base'e kaydolması için)
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Ankara Etkinlik Platformu API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+    ],
+    allow_credentials=True,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
 register_error_handlers(app)
 
 app.include_router(auth.router, prefix="/api")

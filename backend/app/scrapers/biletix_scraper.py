@@ -393,6 +393,11 @@ def save_event_to_database(event_data):
     finally:
         db.close()
 
+def is_ankara_event(event):
+    city = event.get("location")
+    return isinstance(city, str) and city.strip().casefold() == "ankara"
+
+
 
 
 def main():
@@ -410,6 +415,14 @@ def main():
 
 
             if event is not None:
+
+                
+                if not is_ankara_event(event):
+                    print("Ankara disi veya sehri bilinmeyen etkinlik atlandi.")
+                    continue
+
+
+
                 start_date = event.get("start_date")
 
                 if not start_date:
