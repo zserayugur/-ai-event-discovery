@@ -117,6 +117,7 @@ class RecommendationOut(BaseModel):
     reason: str
 
 
+
 # --- Etkinlik Yönetimi (Kişi 1) ---
 
 class EventCreate(BaseModel):
@@ -161,3 +162,33 @@ class EventResponse(BaseModel):
     venue_id: int | None
     created_at: datetime
     updated_at: datetime
+
+
+# --- Arama (İrem) ---
+
+class ParsedFiltersOut(BaseModel):
+    """Doğal dil sorgusundan çıkarılan filtreler."""
+
+    category_id: int | None
+    date_from: datetime | None
+    date_to: datetime | None
+    price_min: float | None
+    price_max: float | None
+    keywords: str | None
+
+
+class SearchMeta(PageMeta):
+    parsed_filters: ParsedFiltersOut | None = None
+
+
+class SearchEnvelope(BaseModel):
+    data: list[EventSummaryOut]
+    meta: SearchMeta
+
+
+# --- Benzer etkinlikler (İrem) ---
+
+class SimilarEventOut(BaseModel):
+    event: EventSummaryOut
+    score: float
+    reason: str
