@@ -4,9 +4,13 @@
   - Seçtiği ilgi alanları (interests.weight)
   - Favorilediği, puanladığı, tıkladığı etkinliklerin kategorileri
 Yaklaşan etkinlikler bu tercih + yakınlık + popülerlik ile puanlanır.
-Hiç sinyal yoksa (cold start) popüler ve yakın tarihli etkinlikler döner.
+Bunlara ek olarak iş birlikçi filtreleme (app/services/collaborative.py) ile
+"senin gibi zevkleri olan kullanıcıların beğendikleri" sinyali eklenir.
 
-İş birlikçi filtreleme ("bunu sevenler şunu da sevdi") ikinci adımda eklenecek.
+Cold start:
+  - Hiç sinyali olmayan / giriş yapmamış kullanıcı: popüler ve yakın tarihli etkinlikler.
+  - Sadece ilgi alanı seçmiş yeni kullanıcı: iş birlikçi sinyal henüz olmadığı için
+    içerik tabanlı puan (kategori tercihi) kullanılır.
 """
 from collections import defaultdict
 from dataclasses import dataclass
@@ -16,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Event, Favorite, Interaction, Interest, Rating, User
+from app.services.collaborative import collaborative_scores
 
 # Sinyal ağırlıkları: bir kategoriye olan ilgiye ne kadar katkı yaptıkları
 INTEREST_WEIGHT = 3.0
@@ -23,10 +28,15 @@ FAVORITE_WEIGHT = 2.0
 RATING_WEIGHT = 0.8          # (puan - 3) ile çarpılır: 5 -> +1.6, 1 -> -1.6
 INTERACTION_WEIGHTS = {"view": 0.1, "click": 0.3, "ticket_click": 1.0, "dismiss": -0.5}
 
-# Etkinlik puanındaki payları
+# Etkinlik puanındaki payları (iş birlikçi sinyal yokken)
 PREFERENCE_SHARE = 0.7
 RECENCY_SHARE = 0.2
 POPULARITY_SHARE = 0.1
+
+# İş birlikçi sinyal varken paylar (toplam 1)
+HYBRID_SHARES = {"preference": 0.45, "collaborative": 0.3, "recency": 0.15, "popularity": 0.1}
+
+CF_REASON = "Benzer zevkteki kullanıcılar beğendi"
 RECENCY_HORIZON_DAYS = 30
 
 
@@ -105,6 +115,8 @@ def recommend(db: Session, user: User | None, limit: int = 20) -> list[Recommend
     max_pref = max(prefs.values(), default=0)
     popularity = _popularity(db, [e.id for e in candidates])
     max_pop = max(popularity.values(), default=0)
+    cf = collaborative_scores(db, user)
+    cf_active = any(e.id in cf for e in candidates)
 
     results = []
     for e in candidates:
@@ -112,8 +124,22 @@ def recommend(db: Session, user: User | None, limit: int = 20) -> list[Recommend
         recency = max(0.0, 1 - days_left / RECENCY_HORIZON_DAYS)
         pop = popularity.get(e.id, 0) / max_pop if max_pop else 0.0
         pref = prefs.get(e.category_id, 0) / max_pref if max_pref else 0.0
+        collab = cf.get(e.id, 0.0)
 
-        if max_pref:  # kişiselleştirilmiş
+        if cf_active:  # hibrit: içerik + iş birlikçi
+            w = HYBRID_SHARES
+            pref_part = w["preference"] * pref
+            cf_part = w["collaborative"] * collab
+            score = pref_part + cf_part + w["recency"] * recency + w["popularity"] * pop
+            if cf_part > 0 and cf_part >= pref_part:
+                reason = CF_REASON
+            elif pref > 0:
+                reason = f"{e.category.name.capitalize()} ilgin nedeniyle"
+            elif pop > 0:
+                reason = "Şu sıralar popüler"
+            else:
+                reason = "Yakında gerçekleşecek"
+        elif max_pref:  # kişiselleştirilmiş (içerik tabanlı)
             score = PREFERENCE_SHARE * pref + RECENCY_SHARE * recency + POPULARITY_SHARE * pop
             if pref > 0:
                 reason = f"{e.category.name.capitalize()} ilgin nedeniyle"

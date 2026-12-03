@@ -1,0 +1,292 @@
+/*
+ * Kullanıcı sayfaları (giriş, kayıt, ilgi alanları, Senin için) — Seray.
+ * Renkler ve kart görünümü Elifnaz'ın ../events/style.css dosyasından gelir;
+ * burada yalnızca bu sayfalara özel parçalar var.
+ */
+
+/* Üst menü */
+.top-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    max-width: 1100px;
+    margin: 0 auto 30px;
+    font-size: 15px;
+}
+
+.top-nav a,
+.top-nav button {
+    color: #dbeafe;
+    text-decoration: none;
+    background: none;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.top-nav a:hover,
+.top-nav button:hover {
+    color: white;
+    text-decoration: underline;
+}
+
+.top-nav .nav-links {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+}
+
+header.compact {
+    padding: 24px 20px 40px;
+}
+
+/* Form kartı */
+.form-card {
+    max-width: 420px;
+    margin: 0 auto;
+    background-color: white;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+}
+
+.form-card h2 {
+    margin-top: 0;
+}
+
+.form-card label {
+    display: block;
+    margin: 16px 0 6px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.form-card input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+.form-card input:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.form-card .hint {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.form-card .switch {
+    margin: 20px 0 0;
+    text-align: center;
+    font-size: 14px;
+}
+
+.form-card .switch a {
+    color: #2563eb;
+}
+
+/* Butonlar */
+.btn {
+    display: inline-block;
+    padding: 13px 25px;
+    border: none;
+    border-radius: 8px;
+    background-color: #2563eb;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+}
+
+.btn:hover {
+    background-color: #1d4ed8;
+}
+
+.btn:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.btn.full {
+    width: 100%;
+    margin-top: 24px;
+}
+
+.btn.secondary {
+    background-color: #e2e8f0;
+    color: #1e293b;
+}
+
+.btn.secondary:hover {
+    background-color: #cbd5e1;
+}
+
+/* Mesajlar */
+.message {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.message.error {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.message.info {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+}
+
+.hidden {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .form-card {
+        padding: 22px;
+    }
+
+    .top-nav {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+.top-nav a[aria-current="page"] {
+    color: white;
+    font-weight: bold;
+}
+
+/* İlgi alanı seçimi */
+.interests-card {
+    max-width: 720px;
+    margin: 0 auto;
+    background-color: white;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+}
+
+.interests-card h2 {
+    margin-top: 0;
+}
+
+.interests-card > p {
+    color: #64748b;
+}
+
+.chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 24px 0 8px;
+    padding: 0;
+    border: none;
+}
+
+.chip {
+    padding: 11px 20px;
+    border: 2px solid #cbd5e1;
+    border-radius: 999px;
+    background-color: white;
+    color: #1e293b;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.chip:hover {
+    border-color: #2563eb;
+}
+
+.chip[aria-pressed="true"] {
+    border-color: #2563eb;
+    background-color: #2563eb;
+    color: white;
+}
+
+.chip:focus-visible {
+    outline: 2px solid #1e3a8a;
+    outline-offset: 2px;
+}
+
+.interests-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+}
+
+.selected-count {
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* "Senin için" sayfası */
+.section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.reason {
+    display: inline-block;
+    margin: 0 0 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: #dbeafe;
+    color: #1e3a8a;
+    font-size: 13px;
+}
+
+.event-card .card-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+.event-card .card-actions .btn {
+    padding: 9px 14px;
+    font-size: 14px;
+}
+
+.icon-btn {
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: white;
+    color: #1e293b;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.icon-btn:hover {
+    border-color: #2563eb;
+}
+
+.icon-btn[aria-pressed="true"] {
+    border-color: #e11d48;
+    background-color: #ffe4e6;
+    color: #9f1239;
+}
+
+.event-card.removing {
+    opacity: 0;
+    transform: scale(0.97);
+    transition: opacity 0.25s, transform 0.25s;
+}

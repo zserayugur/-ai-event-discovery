@@ -42,7 +42,7 @@ Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (
 | DELETE | `/users/me/favorites/:eventId` | Favoriden çıkar → `204` |
 | POST | `/events/:id/rating` | Etkinliği puanla. Body: `rating: 1-5` |
 | POST | `/interactions` | Örtük geri bildirim. Body: `event_id`, `type` (`view`, `click`, `dismiss`, `ticket_click`) → `202` |
-| GET | `/recommendations` | "Senin için önerilenler". Query: `limit`. Her öğe: `{ event, score, reason }`. Giriş yapılmamışsa veya ilgi alanı seçilmemişse popüler ve yakın tarihli etkinlikler döner (cold start) |
+| GET | `/recommendations` | "Senin için önerilenler". Query: `limit`. Her öğe: `{ event, score, reason }`. Hibrit öneri: içerik tabanlı (ilgi alanı + favori/puan/tıklama kategorileri) + kullanıcı tabanlı iş birlikçi filtreleme (`app/services/collaborative.py`, `reason: "Benzer zevkteki kullanıcılar beğendi"`). Giriş yapılmamışsa veya hiç sinyal yoksa popüler ve yakın tarihli etkinlikler döner (cold start) |
 
 ## İrem — Akıllı Arama ve Etkileşim
 

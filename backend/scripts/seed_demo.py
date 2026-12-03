@@ -1,0 +1,110 @@
+"""Öneri ekranlarını denemek için örnek veri (Seray).
+
+Kullanım (backend klasöründe):
+
+    python -m scripts.seed_demo
+
+- Kategori, mekân ve yaklaşan etkinlik ekler (aynı isimde varsa tekrar eklemez).
+- 4 demo kullanıcı oluşturur ve birkaç favori/puan verir; böylece iş birlikçi
+  filtreleme ("benzer zevkteki kullanıcılar beğendi") gerçek veri olmadan da görülebilir.
+- Demo kullanıcıların şifresi: demo1234  (ör. ayse@demo.com)
+
+Gerçek veri Elifnaz'ın scraper'ından gelir; bu betik sadece geliştirme ve sunum içindir.
+"""
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+import app.models  # noqa: F401
+from app.core.security import hash_password
+from app.database import Base, SessionLocal, engine
+from app.models import Category, Event, Favorite, Interest, Rating, User, Venue
+
+CATEGORIES = ["konser", "tiyatro", "sinema", "bale", "sergi"]
+
+VENUES = [
+    ("CSO Ada Ankara", "Talatpaşa Bulvarı No:38, Altındağ"),
+    ("Ankara Devlet Tiyatrosu Büyük Tiyatro", "Ulus, Altındağ"),
+    ("Kızılay Büyülü Fener", "Kızılay, Çankaya"),
+    ("Erimtan Arkeoloji ve Sanat Müzesi", "Kale, Altındağ"),
+    ("IF Performance Hall Tunus", "Tunus Caddesi, Çankaya"),
+]
+
+# (başlık, kategori, mekân sırası, kaç gün sonra, fiyat)
+EVENTS = [
+    ("Caz Gecesi: Ankara All Stars", "konser", 4, 3, 350),
+    ("Senfoni Akşamı: Beethoven 9", "konser", 0, 9, 200),
+    ("Rock'n Ankara", "konser", 4, 16, 450),
+    ("Hamlet", "tiyatro", 1, 5, 120),
+    ("Cimri", "tiyatro", 1, 12, 100),
+    ("Kuğu Gölü", "bale", 0, 7, 300),
+    ("Fındıkkıran", "bale", 0, 21, 300),
+    ("Klasik Film Geceleri: Casablanca", "sinema", 2, 2, 90),
+    ("Bağımsız Kısa Filmler Seçkisi", "sinema", 2, 10, 0),
+    ("Anadolu Seramikleri Sergisi", "sergi", 3, 1, 0),
+    ("Çağdaş Fotoğraf Sergisi", "sergi", 3, 14, 50),
+]
+
+# Demo kullanıcılar ve favorileri (etkinlik başlıkları)
+USERS = {
+    "ayse@demo.com": ("Ayşe", ["konser"], ["Caz Gecesi: Ankara All Stars"]),
+    "can@demo.com": ("Can", ["konser", "tiyatro"], ["Caz Gecesi: Ankara All Stars", "Hamlet", "Rock'n Ankara"]),
+    "deniz@demo.com": ("Deniz", ["bale"], ["Kuğu Gölü", "Fındıkkıran"]),
+    "ece@demo.com": ("Ece", ["sergi", "sinema"], ["Anadolu Seramikleri Sergisi", "Klasik Film Geceleri: Casablanca"]),
+}
+RATINGS = [("can@demo.com", "Senfoni Akşamı: Beethoven 9", 5), ("ayse@demo.com", "Cimri", 2)]
+
+
+def get_or_create(db, model, defaults=None, **filters):
+    obj = db.scalar(select(model).filter_by(**filters))
+    if obj is None:
+        obj = model(**filters, **(defaults or {}))
+        db.add(obj)
+        db.flush()
+    return obj
+
+
+def main():
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    now = datetime.now(timezone.utc).replace(hour=20, minute=0, second=0, microsecond=0)
+
+    cats = {name: get_or_create(db, Category, name=name) for name in CATEGORIES}
+    venues = [get_or_create(db, Venue, name=n, defaults={"city": "Ankara", "address": a}) for n, a in VENUES]
+    events = {
+        title: get_or_create(
+            db,
+            Event,
+            title=title,
+            defaults={
+                "category_id": cats[cat].id,
+                "venue_id": venues[v].id,
+                "start_date": now + timedelta(days=days),
+                "price": price,
+                "source": "demo",
+            },
+        )
+        for title, cat, v, days, price in EVENTS
+    }
+
+    users = {}
+    for email, (name, interests, favorites) in USERS.items():
+        user = get_or_create(
+            db, User, email=email, defaults={"name": name, "password_hash": hash_password("demo1234")}
+        )
+        users[email] = user
+        user.onboarding_done = True
+        for cat in interests:
+            get_or_create(db, Interest, user_id=user.id, category_id=cats[cat].id)
+        for title in favorites:
+            get_or_create(db, Favorite, user_id=user.id, event_id=events[title].id)
+    for email, title, rating in RATINGS:
+        get_or_create(db, Rating, user_id=users[email].id, event_id=events[title].id, defaults={"rating": rating})
+
+    db.commit()
+    db.close()
+    print(f"Hazır: {len(cats)} kategori, {len(events)} etkinlik, {len(users)} demo kullanıcı (şifre: demo1234)")
+
+
+if __name__ == "__main__":
+    main()

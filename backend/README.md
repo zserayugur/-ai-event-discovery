@@ -17,6 +17,12 @@ API dokümantasyonu: http://127.0.0.1:8000/docs
 
 Testler: `pytest`
 
+Örnek veri (öneri ekranlarını denemek için, gerçek veri olmadan):
+
+```bash
+python -m scripts.seed_demo   # demo kullanıcılar: ayse@demo.com ... şifre demo1234
+```
+
 ## Klasör yapısı
 
 ```
@@ -66,6 +72,7 @@ Yanıtlar `{ "data": ... }`, hatalar `app.core.errors.ApiError` ile
 | POST | `/api/events/{event_id}/rating` |
 | POST | `/api/interactions` |
 | GET | `/api/recommendations` (giriş opsiyonel) |
+| GET | `/api/categories` (ilgi alanı ekranı için) |
 
 `app/models/event.py` içindeki `Category` ve `Event` minimal sürümdür; Elifnaz kendi
 alanlarıyla genişletebilir.

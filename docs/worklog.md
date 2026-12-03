@@ -9,6 +9,17 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 2. Hafta
 
+### 3 Aralık 2026 · Seray (2)
+- `GET /api/categories` eklendi (ilgi alanı ekranı kategori listesini buradan alıyor)
+- Ortak frontend API istemcisi eklendi: `frontend/js/api.js` (token saklama, süresi dolan token'ı yenileme, ortak hata formatı)
+- Giriş ve kayıt sayfaları eklendi: `frontend/user/login.html`, `register.html`
+- İlgi alanı seçimi (cold start) sayfası eklendi: `frontend/user/interests.html`
+- "Senin için" sayfası eklendi: `frontend/user/for-you.html` (öneri nedeni, favori, "ilgilenmiyorum", tıklama sinyali)
+- Öneri motoruna kullanıcı tabanlı iş birlikçi filtreleme eklendi (`app/services/collaborative.py`), içerik tabanlı puanla hibrit çalışıyor
+- Demo verisi betiği eklendi: `python -m scripts.seed_demo`
+- CORS: XAMPP'tan açılan sayfalar için localhost'un tüm portlarına izin verildi
+- Testler: 55 test geçiyor (7 yeni)
+
 ### 3 Aralık 2026 · Seray
 - Harita ekranı için etkileşimli prototip eklendi: `frontend/prototypes/harita-uydu.html`
   - Leaflet ile koyu, sokak ve uydu harita altlıkları
@@ -51,7 +62,7 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## Sıradaki işler
 - **Elifnaz:** Scraper'ın düzenli çalışması, kategorizasyon, liste ve detay sayfaları
-- **Seray:** İş birlikçi filtreleme, frontend'de giriş, ilgi alanı seçimi ve "Senin için" ekranı
+- **Seray:** Favoriler/profil sayfası, ana sayfaya giriş ve "Senin için" bağlantısı, öneri değerlendirmesi ve rapor birleştirme
 - **İrem:** Harita ekranını gerçek etkinlik verisine bağlamak, takvim görünümü, deploy ve CI
 
 ---

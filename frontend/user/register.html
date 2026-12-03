@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayıt Ol | Ankara Etkinlik Keşif</title>
+    <link rel="stylesheet" href="../events/style.css">
+    <link rel="stylesheet" href="user.css">
+</head>
+<body>
+
+    <header class="compact">
+        <nav class="top-nav">
+            <a href="../events/index.html">Ankara Etkinlik Keşif</a>
+            <div class="nav-links">
+                <a href="login.html">Giriş Yap</a>
+            </div>
+        </nav>
+        <h1>Aramıza katıl</h1>
+        <p>İlgi alanlarını seç, Ankara'daki etkinlikleri sana göre önerelim.</p>
+    </header>
+
+    <main>
+        <form id="register-form" class="form-card" novalidate>
+            <h2>Kayıt Ol</h2>
+
+            <label for="name">Ad</label>
+            <input type="text" id="name" name="name" autocomplete="name" maxlength="100" required>
+
+            <label for="email">E-posta</label>
+            <input type="email" id="email" name="email" autocomplete="email" required>
+
+            <label for="password">Şifre</label>
+            <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
+            <p class="hint">En az 8 karakter.</p>
+
+            <label for="password-again">Şifre (tekrar)</label>
+            <input type="password" id="password-again" name="passwordAgain" autocomplete="new-password" required>
+
+            <p id="form-message" class="message error hidden" role="alert"></p>
+
+            <button type="submit" id="submit-button" class="btn full">Kayıt Ol</button>
+
+            <p class="switch">Zaten hesabın var mı? <a href="login.html">Giriş yap</a></p>
+        </form>
+    </main>
+
+    <script src="../js/api.js"></script>
+    <script src="register.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     auth,
+    categories,
     events,
     personalization,
     recommendations,
@@ -25,6 +26,8 @@ app.add_middleware(
         "http://127.0.0.1:5500",
         "http://localhost:5500",
     ],
+    # XAMPP (Apache, port 80) veya başka bir yerel portta açılan sayfalar için
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
@@ -37,6 +40,7 @@ app.include_router(users.router, prefix="/api")
 app.include_router(personalization.router, prefix="/api")
 app.include_router(recommendations.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
+app.include_router(categories.router, prefix="/api")
 app.include_router(search.router, prefix="/api")
 app.include_router(similar.router, prefix="/api")
 

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İlgi Alanlarım | Ankara Etkinlik Keşif</title>
+    <link rel="stylesheet" href="../events/style.css">
+    <link rel="stylesheet" href="user.css">
+</head>
+<body>
+
+    <header class="compact">
+        <nav class="top-nav">
+            <a href="../events/index.html">Ankara Etkinlik Keşif</a>
+            <div class="nav-links" id="user-nav"></div>
+        </nav>
+        <h1>Neleri seversin?</h1>
+        <p>Seçtiğin türlere göre sana etkinlik önereceğiz. İstediğin zaman değiştirebilirsin.</p>
+    </header>
+
+    <main>
+        <section class="interests-card">
+            <h2>İlgi alanlarını seç</h2>
+            <p>En az bir tür seç. Ne kadar çok etkinlikle etkileşime girersen öneriler o kadar isabetli olur.</p>
+
+            <div id="category-list" class="chip-list" role="group" aria-label="Etkinlik türleri">
+                <p>Kategoriler yükleniyor...</p>
+            </div>
+
+            <p id="form-message" class="message error hidden" role="alert"></p>
+
+            <div class="interests-actions">
+                <span id="selected-count" class="selected-count">0 tür seçildi</span>
+                <button type="button" id="save-button" class="btn" disabled>Kaydet ve önerileri gör</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="../js/api.js"></script>
+    <script src="nav.js"></script>
+    <script src="interests.js"></script>
+</body>
+</html>
