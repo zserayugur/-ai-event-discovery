@@ -1,0 +1,49 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ankara Etkinlik Keşif Platformu</title>
+    <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+
+    <header>
+        <h1>Ankara Etkinlik Keşif Platformu</h1>
+        <p>Ankara'daki etkinlikleri keşfet!</p>
+    </header>
+
+    <main>
+        <section id="search-section">
+            <h2>Etkinlik Ara</h2>
+            <input
+                type="text"
+                id="search-input"
+                placeholder="Etkinlik adı ara..."
+            >
+            <button id="search-button">Ara</button>
+
+        <select id="category-filter">
+            <option value="">Tüm Kategoriler</option>
+            <option value="Konser">Konser</option>
+            <option value="Tiyatro">Tiyatro</option>
+            <option value="Spor">Spor</option>
+            <option value="Diğer">Diğer</option>
+</select>
+
+        </section>
+
+        <section id="events-section">
+            <h2>Etkinlikler</h2>
+            <div id="events-container">
+                <p>Etkinlikler yükleniyor...</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
