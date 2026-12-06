@@ -9,6 +9,11 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 6 Aralık 2026 · İrem (2)
+- CI eklendi: `.github/workflows/backend-tests.yml` — her push ve `main`'e PR'da backend testleri otomatik çalışır
+- Deploy dokümantasyonu eklendi: `docs/deploy.md` (Render.com örneği; takım henüz bir hosting hesabı seçmedi, gerçek deploy yapılmadı)
+- Kök `README.md`'deki kurulum bölümü güncellendi (artık placeholder değil, gerçek kurulum adımlarına bağlanıyor)
+
 ### 6 Aralık 2026 · İrem
 - `/api/search` yanıtına mekân konumu eklendi (`EventSummaryOut.venue`, lat/lng dahil)
 - Harita görünümü eklendi: `frontend/search/map.html` — gerçek etkinlik verisini mekân

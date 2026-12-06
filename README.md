@@ -39,12 +39,17 @@ Her klasörün kendi README'si, o alandaki kurulum ve kullanım bilgilerini içe
 
 ## Kurulum ve Kullanım
 
-> Teknoloji seçimleri ve kurulum adımları ilerleyen haftalarda bu bölüme eklenecektir.
+- Backend kurulumu: [backend/README.md](backend/README.md) (FastAPI + SQLAlchemy, `uvicorn app.main:app --reload`)
+- Frontend kurulumu: [frontend/README.md](frontend/README.md) (düz HTML/CSS/JS, Live Server veya XAMPP ile açılır)
+- Deploy: [docs/deploy.md](docs/deploy.md)
 
 ## Geliştirme Süreci
 
 Geliştirme süreci GitHub Issues ve commit geçmişi üzerinden takip edilir. Her haftalık görev
 bir Issue olarak açılır ve ilgili commit'ler açıklayıcı mesajlarla bu Issue'lara referans verir.
+Ayrıntılı, tarih sıralı çalışma kaydı için bkz. [docs/worklog.md](docs/worklog.md).
+Her push ve `main`'e açılan pull request'te backend testleri GitHub Actions ile otomatik çalışır
+(`.github/workflows/backend-tests.yml`).
 
 ## Takım Üyeleri
 
