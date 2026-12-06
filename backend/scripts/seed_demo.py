@@ -22,12 +22,13 @@ from app.models import Category, Event, Favorite, Interest, Rating, User, Venue
 
 CATEGORIES = ["konser", "tiyatro", "sinema", "bale", "sergi"]
 
+# (ad, adres, enlem, boylam) -- koordinatlar harita görünümü (İrem) için yaklaşık değerler
 VENUES = [
-    ("CSO Ada Ankara", "Talatpaşa Bulvarı No:38, Altındağ"),
-    ("Ankara Devlet Tiyatrosu Büyük Tiyatro", "Ulus, Altındağ"),
-    ("Kızılay Büyülü Fener", "Kızılay, Çankaya"),
-    ("Erimtan Arkeoloji ve Sanat Müzesi", "Kale, Altındağ"),
-    ("IF Performance Hall Tunus", "Tunus Caddesi, Çankaya"),
+    ("CSO Ada Ankara", "Talatpaşa Bulvarı No:38, Altındağ", 39.9400, 32.8550),
+    ("Ankara Devlet Tiyatrosu Büyük Tiyatro", "Ulus, Altındağ", 39.9420, 32.8560),
+    ("Kızılay Büyülü Fener", "Kızılay, Çankaya", 39.9208, 32.8541),
+    ("Erimtan Arkeoloji ve Sanat Müzesi", "Kale, Altındağ", 39.9410, 32.8630),
+    ("IF Performance Hall Tunus", "Tunus Caddesi, Çankaya", 39.9040, 32.8610),
 ]
 
 # (başlık, kategori, mekân sırası, kaç gün sonra, fiyat)
@@ -70,7 +71,12 @@ def main():
     now = datetime.now(timezone.utc).replace(hour=20, minute=0, second=0, microsecond=0)
 
     cats = {name: get_or_create(db, Category, name=name) for name in CATEGORIES}
-    venues = [get_or_create(db, Venue, name=n, defaults={"city": "Ankara", "address": a}) for n, a in VENUES]
+    venues = [
+        get_or_create(
+            db, Venue, name=n, defaults={"city": "Ankara", "address": a, "latitude": str(lat), "longitude": str(lng)}
+        )
+        for n, a, lat, lng in VENUES
+    ]
     events = {
         title: get_or_create(
             db,

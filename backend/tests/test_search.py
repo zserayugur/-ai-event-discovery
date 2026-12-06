@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.database import SessionLocal
-from app.models import Category, Event
+from app.models import Category, Event, Venue
 
 
 @pytest.fixture()
@@ -107,3 +107,28 @@ def test_explicit_price_overrides_parsed_price(client, seed):
 def test_leftover_keywords_still_match_title(client, seed):
     res = client.get("/api/search", params={"q": "caz"})
     assert titles(res) == ["Caz Gecesi"]
+
+
+# --- Harita görünümü (İrem): mekân koordinatları ---
+
+def test_search_includes_venue_coordinates_for_map(client, seed):
+    db = SessionLocal()
+    venue = Venue(name="IF Performance Hall", city="Ankara", latitude="39.9040", longitude="32.8610")
+    db.add(venue)
+    db.flush()
+    event = db.get(Event, seed["caz"])
+    event.venue_id = venue.id
+    db.add(event)
+    db.commit()
+    db.close()
+
+    res = client.get("/api/search", params={"q": "caz"})
+    venue_out = res.json()["data"][0]["venue"]
+    assert venue_out["name"] == "IF Performance Hall"
+    assert venue_out["latitude"] == 39.9040
+    assert venue_out["longitude"] == 32.8610
+
+
+def test_search_venue_is_null_when_event_has_no_venue(client, seed):
+    res = client.get("/api/search", params={"q": "caz"})
+    assert res.json()["data"][0]["venue"] is None

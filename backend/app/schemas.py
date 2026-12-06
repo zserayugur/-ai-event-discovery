@@ -72,6 +72,19 @@ class InterestsIn(BaseModel):
     category_ids: list[int] = Field(min_length=1)
 
 
+class VenueOut(BaseModel):
+    """Harita görünümü (İrem) için mekân konumu."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    address: str | None
+    city: str
+    latitude: float | None
+    longitude: float | None
+
+
 class EventSummaryOut(BaseModel):
     """Favori ve öneri listelerinde kullanılan kısa etkinlik formatı.
     Elifnaz /events için kendi formatını belirleyince buna uyarlanacak."""
@@ -84,6 +97,7 @@ class EventSummaryOut(BaseModel):
     start_date: datetime
     price: float | None
     image_url: str | None
+    venue: VenueOut | None = None
 
 
 class RatingIn(BaseModel):
