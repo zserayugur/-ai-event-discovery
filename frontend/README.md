@@ -15,7 +15,8 @@ Düz HTML + CSS + JavaScript. Sayfalar FastAPI backend'ine (`http://127.0.0.1:80
 | `events/` | Elifnaz | Etkinlik listesi, arama/filtre, detay sayfası, ortak stil (`style.css`) |
 | `user/` | Seray | Giriş, kayıt, ilgi alanı seçimi (cold start), "Senin için" önerileri |
 | `js/` | Ortak | `api.js`: FastAPI istemcisi (token, otomatik yenileme, hata formatı) |
-| `prototypes/` | — | Harita prototipi |
+| `search/` | İrem | Harita görünümü (`map.html`), takvim görünümü (`calendar.html`), doğal dil arama çubuğu |
+| `prototypes/` | — | Harita prototipi (referans, gerçek veriye bağlı değil) |
 
 ## Ortak API istemcisi (`js/api.js`)
 
@@ -37,3 +38,12 @@ Hatalar `Api.ApiError` olarak gelir: `error.status`, `error.code`, `error.messag
 `user/register.html` → `user/interests.html` (ilgi alanı seçimi) → `user/for-you.html`
 Giriş yapmadan `for-you.html` açılırsa popüler etkinlikler gösterilir.
 Kartlardaki "Favori", "İlgilenmiyorum" ve "Detayları Gör" butonları öneri motoruna sinyal gönderir.
+
+## Harita ve takvim görünümü (İrem)
+
+`search/map.html` ve `search/calendar.html`, `/api/search` endpoint'ini kullanır (kategori,
+tarih aralığı, doğal dil `q` filtreleri). Harita görünümü etkinlikleri mekân koordinatında
+(`event.venue.latitude/longitude`) gösterir; koordinatı olmayan etkinlikler listede ayrı
+belirtilir. Ankara ilçe sınırları `js/ankara-districts.js`'ten gelir (harita prototipinden
+çıkarılan paylaşılan veri). Takvim görünümü aydaki etkinlikleri günlere dağıtır; bir etkinliğe
+tıklamak `events/detail.html?id=` sayfasına yönlendirir.

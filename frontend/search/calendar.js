@@ -1,0 +1,199 @@
+/* Takvim görünümü (İrem): /api/search üzerinden ay bazlı etkinlikleri çeker. */
+(function () {
+  const CATEGORY_COLORS = {
+    konser: "#FF8A4C",
+    tiyatro: "#F06595",
+    sinema: "#9775FA",
+    bale: "#3BC9DB",
+    sergi: "#51CF66",
+  };
+  const DEFAULT_COLOR = "#7EA8F2";
+  const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+  const MONTHS = [
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+  ];
+  const colorFor = (name) => CATEGORY_COLORS[name] || DEFAULT_COLOR;
+  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  const state = {
+    view: new Date(),       // ayın herhangi bir günü
+    selectedKey: null,
+    categoryId: null,
+    categories: [],
+    q: "",
+    eventsByDay: {},         // "YYYY-MM-DD" -> [event, ...]
+  };
+
+  function monthBounds(view) {
+    const start = new Date(view.getFullYear(), view.getMonth(), 1);
+    const end = new Date(view.getFullYear(), view.getMonth() + 1, 0, 23, 59, 59, 999);
+    return [start, end];
+  }
+
+  async function loadMonth() {
+    const [start, end] = monthBounds(state.view);
+    const params = new URLSearchParams({
+      limit: "100",
+      date_from: start.toISOString(),
+      date_to: end.toISOString(),
+    });
+    if (state.categoryId !== null) params.set("category_id", state.categoryId);
+    if (state.q) params.set("q", state.q);
+
+    state.eventsByDay = {};
+    try {
+      const res = await Api.get("/search?" + params.toString());
+      res.data.forEach((e) => {
+        const key = dateKey(new Date(e.start_date));
+        (state.eventsByDay[key] = state.eventsByDay[key] || []).push(e);
+      });
+    } catch (err) {
+      document.getElementById("dayTitle").textContent = "Etkinlikler yüklenemedi.";
+    }
+  }
+
+  function renderWeekdays() {
+    const el = document.getElementById("weekdays");
+    el.innerHTML = WEEKDAYS.map((d) => `<div>${d}</div>`).join("");
+  }
+
+  function renderGrid() {
+    document.getElementById("monthLabel").textContent = `${MONTHS[state.view.getMonth()]} ${state.view.getFullYear()}`;
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+
+    const first = new Date(state.view.getFullYear(), state.view.getMonth(), 1);
+    const startOffset = (first.getDay() + 6) % 7; // Pazartesi=0
+    const daysInMonth = new Date(state.view.getFullYear(), state.view.getMonth() + 1, 0).getDate();
+    const today = dateKey(new Date());
+
+    for (let i = 0; i < startOffset; i++) {
+      grid.appendChild(dayCell(null));
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = new Date(state.view.getFullYear(), state.view.getMonth(), d);
+      grid.appendChild(dayCell(date, dateKey(date) === today));
+    }
+  }
+
+  function dayCell(date, isToday) {
+    const cell = document.createElement("div");
+    cell.className = "day" + (date ? "" : " outside") + (isToday ? " today" : "");
+    if (!date) return cell;
+
+    const key = dateKey(date);
+    if (key === state.selectedKey) cell.classList.add("selected");
+    const events = state.eventsByDay[key] || [];
+    const dots = events
+      .slice(0, 6)
+      .map((e) => `<span class="dot" style="background:${colorFor(e.category.name)}"></span>`)
+      .join("");
+    const more = events.length > 6 ? `<span class="more">+${events.length - 6}</span>` : "";
+    cell.innerHTML = `<span class="num">${date.getDate()}</span><div class="dots">${dots}${more}</div>`;
+    cell.onclick = () => {
+      state.selectedKey = key;
+      renderGrid();
+      renderDayPanel();
+    };
+    return cell;
+  }
+
+  function renderDayPanel() {
+    const title = document.getElementById("dayTitle");
+    const list = document.getElementById("dayList");
+    if (!state.selectedKey) {
+      title.textContent = "Bir gün seçin";
+      list.innerHTML = "";
+      return;
+    }
+    const [y, m, d] = state.selectedKey.split("-").map(Number);
+    title.textContent = `${d} ${MONTHS[m - 1]} ${y}`;
+    const events = (state.eventsByDay[state.selectedKey] || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
+    if (!events.length) {
+      list.innerHTML = '<li style="color:#64748b">Bu gün için etkinlik yok.</li>';
+      return;
+    }
+    list.innerHTML = events
+      .map((e) => {
+        const time = new Date(e.start_date).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        const venue = e.venue ? e.venue.name : "";
+        return `<li>
+          <span class="time">${time}</span>
+          <span class="cat-dot" style="background:${colorFor(e.category.name)}"></span>
+          <div>
+            <a href="../events/detail.html?id=${e.id}">${e.title}</a>
+            <div class="venue">${venue}</div>
+          </div>
+        </li>`;
+      })
+      .join("");
+  }
+
+  function renderCategoryChips() {
+    const el = document.getElementById("cats");
+    el.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.className = "chip";
+    allBtn.setAttribute("aria-pressed", state.categoryId === null);
+    allBtn.textContent = "Hepsi";
+    allBtn.onclick = () => {
+      state.categoryId = null;
+      refresh();
+    };
+    el.appendChild(allBtn);
+    state.categories.forEach((cat) => {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.setAttribute("aria-pressed", state.categoryId === cat.id);
+      b.innerHTML = `<span class="dot" style="background:${colorFor(cat.name)}"></span>${cat.name}`;
+      b.onclick = () => {
+        state.categoryId = cat.id;
+        refresh();
+      };
+      el.appendChild(b);
+    });
+  }
+
+  async function refresh() {
+    renderCategoryChips();
+    await loadMonth();
+    renderGrid();
+    renderDayPanel();
+  }
+
+  document.getElementById("prevMonth").onclick = () => {
+    state.view = new Date(state.view.getFullYear(), state.view.getMonth() - 1, 1);
+    refresh();
+  };
+  document.getElementById("nextMonth").onclick = () => {
+    state.view = new Date(state.view.getFullYear(), state.view.getMonth() + 1, 1);
+    refresh();
+  };
+  document.getElementById("todayBtn").onclick = () => {
+    state.view = new Date();
+    state.selectedKey = dateKey(new Date());
+    refresh();
+  };
+
+  let searchTimer;
+  document.getElementById("q").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.q = e.target.value.trim();
+      refresh();
+    }, 350);
+  });
+
+  (async function init() {
+    renderWeekdays();
+    try {
+      const res = await Api.get("/categories");
+      state.categories = res.data;
+    } catch (err) {
+      state.categories = [];
+    }
+    state.selectedKey = dateKey(new Date());
+    await refresh();
+  })();
+})();

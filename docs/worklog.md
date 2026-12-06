@@ -7,6 +7,21 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ---
 
+## 3. Hafta
+
+### 6 Aralık 2026 · İrem
+- `/api/search` yanıtına mekân konumu eklendi (`EventSummaryOut.venue`, lat/lng dahil)
+- Harita görünümü eklendi: `frontend/search/map.html` — gerçek etkinlik verisini mekân
+  konumunda gösterir, kategori ve tarih (bugün/yarın/hafta sonu/hafta/ay) filtreleri,
+  doğal dil arama çubuğu. Ankara ilçe sınırları Seray'ın prototipinden (`js/ankara-districts.js`
+  olarak) çıkarıldı; mahalle balonu kümelemesi gerçek veride mahalle bilgisi olmadığı için
+  kaldırıldı, tek mekan-pini modeline geçildi.
+- Takvim görünümü eklendi: `frontend/search/calendar.html` — aylık ızgara, gün bazlı
+  etkinlik listesi, kategori filtreleri; etkinlikler `events/detail.html`'e bağlanır.
+- Demo seed verisindeki mekânlara yaklaşık koordinat eklendi (harita demoda boş görünmesin diye)
+
+---
+
 ## 2. Hafta
 
 ### 3 Aralık 2026 · Seray (2)
@@ -63,7 +78,7 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 ## Sıradaki işler
 - **Elifnaz:** Scraper'ın düzenli çalışması, kategorizasyon, liste ve detay sayfaları
 - **Seray:** Favoriler/profil sayfası, ana sayfaya giriş ve "Senin için" bağlantısı, öneri değerlendirmesi ve rapor birleştirme
-- **İrem:** Harita ekranını gerçek etkinlik verisine bağlamak, takvim görünümü, deploy ve CI
+- **İrem:** Deploy ve CI süreci, responsive tasarım kontrolü
 
 ---
 

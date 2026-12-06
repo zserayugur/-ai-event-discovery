@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takvim · Ankara Etkinlik Platformu</title>
+<link rel="stylesheet" href="calendar.css">
+</head>
+<body>
+<header>
+  <h1>Ankara'da ne var?</h1>
+  <nav class="tabs">
+    <a href="map.html">Harita</a>
+    <a href="calendar.html" aria-current="page">Takvim</a>
+    <a href="../events/index.html">Liste</a>
+  </nav>
+</header>
+
+<main>
+  <section id="controls">
+    <div class="month-nav">
+      <button id="prevMonth" aria-label="Önceki ay">‹</button>
+      <h2 id="monthLabel"></h2>
+      <button id="nextMonth" aria-label="Sonraki ay">›</button>
+      <button id="todayBtn">Bugün</button>
+    </div>
+    <input type="search" id="q" placeholder='Ara: "bu hafta sonu ucuz bir konser"'>
+    <div class="chips" id="cats"></div>
+  </section>
+
+  <section id="grid-wrap">
+    <div class="weekdays" id="weekdays"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="day-panel">
+    <h3 id="dayTitle">Bir gün seçin</h3>
+    <ul id="dayList"></ul>
+  </section>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="calendar.js"></script>
+</body>
+</html>
