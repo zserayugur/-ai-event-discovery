@@ -9,6 +9,11 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 6 Aralık 2026 · İrem (3)
+- Demo ve sunum planı eklendi: `docs/demo-plan.md` — demo akışı (kim ne sunar,
+  hangi sırada), demo öncesi hazırlık adımları, olası sorular ve dürüst
+  cevaplar (örn. verinin demo seed olduğu, scraper'ın henüz ölçeklenmediği)
+
 ### 6 Aralık 2026 · İrem (2)
 - CI eklendi: `.github/workflows/backend-tests.yml` — her push ve `main`'e PR'da backend testleri otomatik çalışır
 - Deploy dokümantasyonu eklendi: `docs/deploy.md` (Render.com örneği; takım henüz bir hosting hesabı seçmedi, gerçek deploy yapılmadı)
