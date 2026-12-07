@@ -9,6 +9,11 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 7 Aralık 2026 · Seray (2)
+- Rota Ankara tasarımı İrem'in harita sayfasıyla birleştirildi: tek harita artık `frontend/search/map.html`
+  (+ `map.css`, `map.js`, `map-icons.js`). Ayrı `rota.*` dosyaları kaldırıldı. İrem'in koyu altlığı
+  "Koyu" seçeneği olarak korundu; ortak üst menüdeki "Harita" linki bu sayfayı açıyor.
+
 ### 7 Aralık 2026 · Seray
 - Rota Ankara keşif haritası eklendi: `frontend/search/rota.html` (+ `rota.css`, `rota.js`, `rota-icons.js`).
   Tasarım taslağı Tailwind'den düz CSS'e çevrildi; elle yazılmış veriler kaldırıldı.

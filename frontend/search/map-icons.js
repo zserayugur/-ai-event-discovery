@@ -1,4 +1,4 @@
-/* Rota Ankara ikonları (Seray).
+/* Harita ikonları (Seray).
  * Taslakta unpkg'den "lucide@latest" yükleniyordu; sürüm sabit olmadığı için
  * kullanılan birkaç ikon burada düz SVG olarak tutuluyor (dış bağımlılık yok).
  * Kullanım: <span class="ic" data-icon="search"></span>  ->  RotaIcons.render(root)

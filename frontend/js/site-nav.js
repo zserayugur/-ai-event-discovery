@@ -1,7 +1,7 @@
 /*
  * Ortak üst menü (Seray): bütün sayfaların en üstüne aynı menüyü ekler.
  *
- * Kullanım (frontend/events/ veya frontend/user/ içindeki bir sayfada):
+ * Kullanım (frontend/events/, frontend/user/ veya frontend/search/ içindeki bir sayfada):
  *   <link rel="stylesheet" href="../js/site-nav.css">
  *   <script src="../js/api.js"></script>
  *   <script src="../js/site-nav.js"></script>
@@ -12,7 +12,11 @@
 (function () {
     const user = window.Api ? Api.currentUser() : null;
 
-    const links = [["../events/index.html", "Etkinlikler"]];
+    const links = [
+        ["../events/index.html", "Etkinlikler"],
+        ["../search/map.html", "Harita"],
+        ["../search/calendar.html", "Takvim"],
+    ];
     if (user) {
         links.push(["../user/for-you.html", "Senin için"]);
         links.push(["../user/interests.html", "İlgi alanlarım"]);
