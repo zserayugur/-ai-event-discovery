@@ -151,3 +151,33 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Frontend'in diğer ekip modülleriyle birleştirilmesi
 
 ---
+
+### 8 Aralık 2026 · Elifnaz
+
+**Gerçek Ankara etkinliklerinin toplanması**
+- Biletix scraper'ının tarama limiti 10 etkinlikten 50 etkinliğe çıkarıldı.
+- Ankara şehir filtresi kullanılarak Ankara dışındaki veya şehir bilgisi belirlenemeyen etkinlikler atlandı.
+- 3 gerçek Ankara etkinliği veritabanına kaydedildi: Nurettin Rençber, Çizmeli Kedi ve Cyrano de Bergerac (Cyrano Rock).
+- Etkinliklerin mekân bilgileriyle ilişkilendirilmesi ve mükerrer kayıt kontrolü doğrulandı.
+- Ankara etkinliklerinin backend API üzerinden listelenmesi kontrol edildi.
+
+**Scraper'ın otomatik çalıştırılması**
+- `backend/run_scraper.bat` dosyası oluşturuldu.
+- Çalıştırma dosyasındaki bilgisayara özel klasör yolları kaldırılarak taşınabilir hâle getirildi.
+- Windows Görev Zamanlayıcısı üzerinden `Ankara Event Discovery Scraper` adlı günlük görev oluşturuldu.
+- Görev her gün saat 12.00'de çalışacak şekilde yapılandırıldı.
+- Otomatik görev manuel olarak tetiklendi ve `0x0` başarı sonucu alındı.
+- Zamanlamanın şu an yalnızca yerel Windows ortamında çalıştığı belgelendi.
+
+**Yapılan testler**
+- 50 etkinliklik tarama başarıyla çalıştırıldı.
+- Ankara etkinliklerinin ayrıştırılması doğrulandı.
+- Mevcut etkinliklerin tekrar eklenmediği kontrol edildi.
+- Güncellenmiş `.bat` dosyası terminal üzerinden test edildi.
+- Windows Görev Zamanlayıcısı çalıştırma sonucu kontrol edildi.
+
+**Devam edilecek işler**
+- Ankara etkinliklerinin daha kapsamlı kaynaklardan toplanması.
+- Otomatik çalıştırmanın ortak sunucu ortamına taşınması.
+- Etkinlik kategorilerinin iyileştirilmesi (ör. Çizmeli Kedi).
+- Etkinlik detay sayfası tasarımının tamamlanması.

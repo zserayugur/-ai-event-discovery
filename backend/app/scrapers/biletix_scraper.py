@@ -404,7 +404,7 @@ def main():
     print("Biletix etkinlikleri toplaniyor...")
 
 
-    event_urls = get_event_urls(limit=10)
+    event_urls = get_event_urls(limit=50)
 
 
     for index, url in enumerate(event_urls, start=1):
