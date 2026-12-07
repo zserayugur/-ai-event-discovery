@@ -9,6 +9,14 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 7 Aralık 2026 · Seray
+- Rota Ankara keşif haritası eklendi: `frontend/search/rota.html` (+ `rota.css`, `rota.js`, `rota-icons.js`).
+  Tasarım taslağı Tailwind'den düz CSS'e çevrildi; elle yazılmış veriler kaldırıldı.
+  Kategoriler `/api/categories`'ten, etkinlikler `/api/search`'ten, "Neden öneriyoruz?" gerekçesi
+  öneri motorundan (`/api/recommendations`), benzer etkinlikler `/api/events/{id}/similar`'dan geliyor.
+  Uydu altlığı, ilçe sınırları ve zoom 14+ mahalle sınırları prototipten korundu; ilçe sayıları
+  mekân koordinatından hesaplanıyor. Dış metinler escape ediliyor, Lucide yerine sabit SVG ikonlar.
+
 ### 6 Aralık 2026 · İrem (3)
 - Demo ve sunum planı eklendi: `docs/demo-plan.md` — demo akışı (kim ne sunar,
   hangi sırada), demo öncesi hazırlık adımları, olası sorular ve dürüst
