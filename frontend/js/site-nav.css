@@ -1,0 +1,90 @@
+/* Ortak üst menü (bütün sayfalar). js/site-nav.js tarafından kullanılır. */
+.site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background-color: white;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    font-family: Arial, sans-serif;
+}
+
+.site-nav-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.site-nav-brand {
+    font-weight: bold;
+    font-size: 17px;
+    color: #1e3a8a;
+    text-decoration: none;
+}
+
+.site-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.site-nav-links a,
+.site-nav-links button {
+    padding: 9px 14px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: #1e293b;
+    font: inherit;
+    font-size: 15px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.site-nav-links a:hover,
+.site-nav-links button:hover {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+}
+
+.site-nav-links a[aria-current="page"] {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+    font-weight: bold;
+}
+
+.site-nav-links .site-nav-cta {
+    background-color: #2563eb;
+    color: white;
+}
+
+.site-nav-links .site-nav-cta:hover {
+    background-color: #1d4ed8;
+    color: white;
+}
+
+.site-nav-user {
+    color: #64748b;
+    font-size: 14px;
+    padding: 0 6px;
+}
+
+@media (max-width: 600px) {
+    .site-nav-inner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .site-nav-links a,
+    .site-nav-links button {
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+}
