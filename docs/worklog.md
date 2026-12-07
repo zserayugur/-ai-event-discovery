@@ -9,6 +9,12 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 7 Aralık 2026 · Seray (3)
+- Yeni ana sayfa: `frontend/index.html` (+ `home.css`, `home.js`), "Rota Ankara" tasarımı düz CSS/JS ile.
+  Arama (doğal dil), kategori ve ilçe filtreleri, fiyat/tarihten hesaplanan "Fırsatlar", öneri gerekçeli
+  etkinlik kartları, detay penceresi, favorilere bağlı "Kaydedilenler" ve liste + harita bölümü.
+- Harita altlığı sadeleştirildi: OpenFreeMap "Liberty" vektör stili, yollar beyaz, yol tabelaları gizli.
+
 ### 7 Aralık 2026 · Seray (2)
 - Rota Ankara tasarımı İrem'in harita sayfasıyla birleştirildi: tek harita artık `frontend/search/map.html`
   (+ `map.css`, `map.js`, `map-icons.js`). Ayrı `rota.*` dosyaları kaldırıldı. İrem'in koyu altlığı

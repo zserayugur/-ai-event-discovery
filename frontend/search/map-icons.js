@@ -1,4 +1,5 @@
 /* Harita ikonları (Seray).
+ * Ana sayfa (index.html) ve harita sayfası ortak kullanır.
  * Taslakta unpkg'den "lucide@latest" yükleniyordu; sürüm sabit olmadığı için
  * kullanılan birkaç ikon burada düz SVG olarak tutuluyor (dış bağımlılık yok).
  * Kullanım: <span class="ic" data-icon="search"></span>  ->  RotaIcons.render(root)
@@ -19,6 +20,8 @@
     "arrow-up-right": '<path d="M7 17 17 7M8 7h9v9"/>',
     "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
     navigation: '<path d="M3 11 21 3l-8 18-2-8z"/>',
+    heart: '<path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5C19 15.6 12 20 12 20z"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   };
 
   function svg(name) {

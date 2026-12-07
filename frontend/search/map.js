@@ -166,11 +166,14 @@
   const bases = {
     // İrem'in koyu görünümü: Esri sokak haritasının renkleri ters çevrilir
     dark: esri("World_Street_Map", { className: "dark-tiles", attribution: esriAttr }),
-    light: L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: "© OpenStreetMap katkıcıları © CARTO",
-      subdomains: "abcd",
-      maxZoom: 19,
-    }),
+    // Varsayılan görünüm: OpenFreeMap "liberty" vektör stili (Apple Haritalar'a yakın sade görünüm,
+    // anahtar gerekmez). MapLibre yüklenemezse Esri sokak haritasına düşer.
+    light: L.maplibreGL
+      ? L.maplibreGL({
+          style: "https://tiles.openfreemap.org/styles/liberty",
+          attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenStreetMap katkıcıları',
+        })
+      : esri("World_Street_Map", { attribution: esriAttr }),
     sat: L.layerGroup([
       esri("World_Imagery", { attribution: "Uydu: Esri, Maxar, Earthstar Geographics" }),
       esri("Reference/World_Boundaries_and_Places", { pane: "overlayPane" }),
@@ -178,6 +181,26 @@
   };
   let currentBase = "light";
   bases.light.addTo(map);
+  softenRoads(bases.light);
+
+  // Liberty stilinde yollar sarı/turuncu ve çok belirgin. Apple Haritalar'daki gibi yolları beyaz,
+  // kenar çizgilerini soluk gri yapar ve yol numarası tabelalarını (D140, O-20...) gizler.
+  function softenRoads(layer) {
+    if (!layer.getMaplibreMap) return; // Esri yedeğine düşüldüyse yapılacak bir şey yok
+    const gl = layer.getMaplibreMap();
+    const apply = () => {
+      (gl.getStyle().layers || []).forEach((ly) => {
+        const id = ly.id;
+        if (ly.type === "line" && /road|highway|bridge|tunnel/.test(id) && !/rail|path|track|ferry/.test(id)) {
+          gl.setPaintProperty(id, "line-color", /casing/.test(id) ? "#DEDBD5" : "#FFFFFF");
+        } else if (ly.type === "symbol" && /shield/.test(id)) {
+          gl.setLayoutProperty(id, "visibility", "none");
+        }
+      });
+    };
+    if (gl.isStyleLoaded()) apply();
+    else gl.once("load", apply);
+  }
   map.getContainer().classList.add("base-light");
 
   function setBase(name) {
@@ -196,7 +219,7 @@
   const districtLayer = L.geoJSON(window.ANKARA_DISTRICTS, {
     style: () => ({}),
     onEachFeature: (f, layer) => {
-      layer.bindTooltip(f.properties.name, { permanent: true, direction: "center", className: "dist-label" });
+      layer.bindTooltip(f.properties.name, { sticky: true, direction: "top", className: "ev-tip" });
       layer.on("click", () => selectDistrict(f.properties.id));
       layer.on("mouseover", () => {
         if (map.getZoom() < MAH_ZOOM && state.districtId !== f.properties.id) layer.setStyle({ fillOpacity: 0.06 });
@@ -212,9 +235,9 @@
       const sel = l.feature.properties.id === state.districtId;
       l.setStyle({
         color: line,
-        weight: sel ? 2.5 : 1.5,
-        opacity: zoomedIn ? 0 : sel ? 0.9 : 0.45,
-        dashArray: sel ? null : "6 4",
+        weight: sel ? 2.5 : 1,
+        opacity: zoomedIn ? 0 : sel ? 0.9 : 0.22,
+        dashArray: null,
         fillColor: "#C84B31",
         fillOpacity: sel && !zoomedIn ? 0.05 : 0,
       });
@@ -286,10 +309,6 @@
   function syncZoom() {
     const z = map.getZoom();
     map.getContainer().classList.toggle("z-low", z < LABEL_ZOOM);
-    districtLayer.eachLayer((l) => {
-      const t = l.getTooltip();
-      if (t) t.setOpacity(z <= LABEL_ZOOM ? 1 : 0);
-    });
     styleDistricts();
     if (z >= MAH_ZOOM) {
       if (!map.hasLayer(mahLayer)) mahLayer.addTo(map);
@@ -305,8 +324,10 @@
 
   // ---------- durum mesajı ----------
   let statusTimer;
+  let loadError = false; // etkinlikler yüklenemediyse bu mesaj ekranda kalır
   function setStatus(text, isError, hideAfter) {
     const s = $("mapStatus");
+    if (loadError && !s.hidden && s.classList.contains("error")) return;
     clearTimeout(statusTimer);
     s.textContent = text || "";
     s.hidden = !text;
@@ -925,6 +946,11 @@
 
   (async function init() {
     RotaIcons.render();
+    if (location.protocol === "file:") {
+      // file:// ile açılınca tarayıcı backend isteklerini (CORS) engeller
+      setStatus("Sayfayı http://localhost/... adresinden (XAMPP) veya Live Server ile aç; file:// ile backend'e bağlanılamaz.", true);
+      loadError = true;
+    }
     syncZoom();
     setStatus("Etkinlikler yükleniyor…");
     try {
@@ -936,7 +962,8 @@
       else if (noCoord) setStatus(`${noCoord} etkinliğin mekân konumu olmadığı için haritada gösterilemiyor.`, false, 5000);
       else setStatus("");
     } catch (err) {
-      setStatus(err.message || "Etkinlikler yüklenemedi.", true);
+      if (!loadError) setStatus(err.message || "Etkinlikler yüklenemedi.", true);
+      loadError = true;
     }
     update();
   })();

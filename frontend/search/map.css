@@ -43,7 +43,6 @@ a { color: inherit; }
 .dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
 #map.base-dark .dist-label { color: #F2B8A8; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 #map.base-dark .mah-label { color: #FDE68A; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
-#map.base-light .leaflet-tile-pane { filter: sepia(0.08) contrast(1.02) brightness(0.99); }
 .leaflet-control-attribution {
   background: rgba(255, 255, 255, 0.78) !important; font-size: 10px !important;
   color: var(--muted) !important; border-top-left-radius: 8px; padding: 2px 8px !important;
