@@ -54,11 +54,27 @@ def normalize_category(schema_type):
     return category_map.get(schema_type, "Diğer")
 
 
+
 def classify_event_category(title, description, current_category):
     if current_category != "Diğer":
         return current_category
 
     text = f"{title} {description}".casefold()
+
+    if any(word in text for word in [
+        "çocuk tiyatrosu", "çocuk oyunu",
+        "tiyatro oyunu", "oyuncular:",
+        "sahneye uyarlanan"
+    ]):
+        return "Tiyatro"
+
+    if any(word in text for word in [
+        "resim atölyesi",
+        "yağlıboya",
+        "tablonuzu yaratın",
+        "sanat atölyesi"
+    ]):
+        return "Atölye"
 
     if any(word in text for word in [
         "akvaryum", "sualtı hayvanat bahçesi"
@@ -78,6 +94,7 @@ def classify_event_category(title, description, current_category):
     return current_category
 
 
+
 def extract_event_tags(title, description):
     text = f"{title} {description}".casefold()
 
@@ -90,7 +107,6 @@ def extract_event_tags(title, description):
         "Hayvanat Bahçesi": ["hayvanat bahçesi"],
         "Müze": ["müze", "müzesi", "müzeler", "müzeleri"],
         "Sanat": ["sanat"],
-        "Tiyatro": ["tiyatro"],
         "Festival": ["festival"],
         "Çocuk": ["çocuk"],
         "Dans": ["dans"],
@@ -106,6 +122,16 @@ def extract_event_tags(title, description):
         ):
 
             tags.append(tag)
+    
+    theater_keywords = [
+        "çocuk tiyatrosu",
+        "çocuk oyunu",
+        "tiyatro oyunu",
+        "sahneye uyarlanan",
+    ]
+
+    if any(keyword in text for keyword in theater_keywords):
+        tags.append("Tiyatro")
 
     return tags
 
@@ -373,7 +399,7 @@ def save_event_to_database(event_data):
             category_id=category_id,
             start_date=event_data["start_date"],
             end_date=event_data.get("end_date"),
-            source="Biletix",
+            source=event_data.get("source") or "Biletix",
             source_url=source_url,
             venue_id=event_data.get("venue_id")
         )
