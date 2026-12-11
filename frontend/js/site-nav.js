@@ -1,28 +1,52 @@
 /*
  * Ortak üst menü (Seray): bütün sayfaların en üstüne aynı menüyü ekler.
+ * Sitede başka üst menü yok; marka, bağlantılar ve giriş/çıkış alanı yalnızca buradan gelir.
  *
- * Kullanım (frontend/events/, frontend/user/ veya frontend/search/ içindeki bir sayfada):
- *   <link rel="stylesheet" href="../js/site-nav.css">
- *   <script src="../js/api.js"></script>
- *   <script src="../js/site-nav.js"></script>
+ * Kullanım (yollar sayfanın klasörüne göre yazılır):
+ *   frontend/index.html          -> js/site-nav.css, js/api.js, js/site-nav.js
+ *   frontend/events|user|search/ -> ../js/site-nav.css, ../js/api.js, ../js/site-nav.js
  *
- * Bütün sayfalar frontend/ altında tek seviye klasörde olduğu için
- * bağlantılar ../events/... ve ../user/... şeklinde her yerden çalışır.
+ * Bağlantılar script'in kendi adresinden (document.currentScript) hesaplanır:
+ * .../frontend/js/site-nav.js -> kök .../frontend/. Böylece sayfa hangi derinlikte olursa olsun çalışır.
+ *
+ * Menünün yüksekliği <html> üzerinde --site-nav-h değişkenine yazılır
+ * (harita gibi tam ekran sayfalar kendi alanlarını bunun altına yerleştirir).
  */
 (function () {
+    const script = document.currentScript;
+    const root = new URL("../", script ? script.src : window.location.href);
+    const url = (path) => new URL(path, root).href;
+
     const user = window.Api ? Api.currentUser() : null;
 
-    // Harita sayfasındaki üst bar ile aynı sıra ve adlar
     const links = [
-        ["../search/map.html", "Harita"],
-        ["../events/index.html", "Liste"],
-        ["../search/calendar.html", "Takvim"],
+        ["search/map.html", "Harita"],
+        ["events/index.html", "Liste"],
+        ["search/calendar.html", "Takvim"],
     ];
     if (user) {
-        links.push(["../user/for-you.html", "Senin için"]);
-        links.push(["../user/interests.html", "İlgi alanlarım"]);
+        links.push(["user/for-you.html", "Senin için"]);
+        links.push(["user/profile.html", "Profilim"]);
     } else {
-        links.push(["../user/for-you.html", "Popüler"]);
+        links.push(["user/for-you.html", "Popüler"]);
+    }
+
+    function samePage(path) {
+        return new URL(url(path)).pathname === window.location.pathname;
+    }
+
+    function makeLink(path, text, extraClass) {
+        const a = document.createElement("a");
+        a.href = url(path);
+        a.textContent = text;
+        a.dataset.text = text; // site-nav.css: kalın hâlin genişliği baştan ayrılır
+        if (extraClass) {
+            a.className = extraClass;
+        }
+        if (samePage(path)) {
+            a.setAttribute("aria-current", "page");
+        }
+        return a;
     }
 
     const nav = document.createElement("nav");
@@ -32,55 +56,91 @@
     const inner = document.createElement("div");
     inner.className = "site-nav-inner";
 
+    // Marka -> ana sayfa
     const brand = document.createElement("a");
     brand.className = "site-nav-brand";
-    brand.href = "../index.html";
+    brand.href = url("index.html");
     const dot = document.createElement("span");
     dot.className = "site-nav-dot";
     const brandName = document.createElement("span");
     brandName.textContent = "Rota Ankara";
     brand.append(dot, brandName);
 
+    // Sayfa bağlantıları (mobilde "Menü" butonuyla açılan panel)
     const list = document.createElement("div");
     list.className = "site-nav-links";
-
-    const here = window.location.pathname;
-    function addLink(href, text, extraClass) {
-        const a = document.createElement("a");
-        a.href = href;
-        a.textContent = text;
-        if (extraClass) {
-            a.className = extraClass;
-        }
-        // "../user/login.html" -> "/user/login.html" ile biten sayfa şu anki sayfa
-        if (here.endsWith(href.replace("..", ""))) {
-            a.setAttribute("aria-current", "page");
-        }
-        list.appendChild(a);
+    list.id = "siteNavLinks";
+    links.forEach(([path, text]) => list.appendChild(makeLink(path, text)));
+    if (!user) {
+        // Mobilde Kayıt Ol panelde görünür; masaüstünde sağdaki butonda
+        list.appendChild(makeLink("user/register.html", "Kayıt Ol", "site-nav-mobile-only"));
     }
 
-    links.forEach(([href, text]) => addLink(href, text));
-
+    // Giriş / çıkış alanı (her ekran boyutunda görünür)
+    const auth = document.createElement("div");
+    auth.className = "site-nav-auth";
     if (user) {
         const name = document.createElement("span");
         name.className = "site-nav-user";
         name.textContent = user.name;
-        list.appendChild(name);
+        auth.appendChild(name);
 
         const logout = document.createElement("button");
         logout.type = "button";
+        logout.className = "site-nav-logout";
         logout.textContent = "Çıkış";
         logout.addEventListener("click", async () => {
-            await Api.logout();
-            window.location.href = "../user/login.html";
+            try {
+                await Api.logout();
+            } finally {
+                window.location.href = url("user/login.html");
+            }
         });
-        list.appendChild(logout);
+        auth.appendChild(logout);
     } else {
-        addLink("../user/login.html", "Giriş Yap");
-        addLink("../user/register.html", "Kayıt Ol", "site-nav-cta");
+        const login = makeLink("user/login.html", "Giriş Yap", "site-nav-login");
+        if (!samePage("user/login.html") && !samePage("user/register.html")) {
+            login.href += "?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        }
+        auth.appendChild(login);
+        auth.appendChild(makeLink("user/register.html", "Kayıt Ol", "site-nav-cta site-nav-desktop-only"));
     }
 
-    inner.append(brand, list);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "site-nav-toggle";
+    toggle.setAttribute("aria-controls", list.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.innerHTML = '<span class="site-nav-burger" aria-hidden="true"></span><span>Menü</span>';
+    auth.appendChild(toggle);
+
+    function setOpen(open) {
+        nav.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+    }
+    toggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setOpen(!nav.classList.contains("is-open"));
+    });
+    document.addEventListener("click", (e) => {
+        if (!nav.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setOpen(false);
+    });
+
+    inner.append(brand, list, auth);
     nav.appendChild(inner);
     document.body.prepend(nav);
+
+    // Menü yüksekliğini CSS'e ver (harita sayfası bunu kullanır)
+    function syncHeight() {
+        document.documentElement.style.setProperty("--site-nav-h", nav.offsetHeight + "px");
+    }
+    syncHeight();
+    if (window.ResizeObserver) {
+        new ResizeObserver(syncHeight).observe(nav);
+    } else {
+        window.addEventListener("resize", syncHeight);
+    }
 })();

@@ -70,9 +70,19 @@ Yanıtlar `{ "data": ... }`, hatalar `app.core.errors.ApiError` ile
 | GET | `/api/users/me/favorites` |
 | POST / DELETE | `/api/users/me/favorites/{event_id}` |
 | POST | `/api/events/{event_id}/rating` |
+| GET | `/api/users/me/ratings` |
 | POST | `/api/interactions` |
 | GET | `/api/recommendations` (giriş opsiyonel) |
 | GET | `/api/categories` (ilgi alanı ekranı için) |
+
+## Öneri motorunu ölçmek
+
+```bash
+python -m scripts.evaluate_recommender          # sentetik veriyle precision/recall@k tablosu
+python -m scripts.evaluate_recommender --db     # .env'deki veritabanıyla
+```
+
+Yöntem ve sonuçlar: `docs/oneri-degerlendirme.md`.
 
 `app/models/event.py` içindeki `Category` ve `Event` minimal sürümdür; Elifnaz kendi
 alanlarıyla genişletebilir.

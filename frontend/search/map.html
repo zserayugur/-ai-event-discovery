@@ -20,15 +20,14 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
       integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="../js/site-nav.css?v=20261211-9">
+<link rel="stylesheet" href="map-shared.css?v=20261211-9">
+<link rel="stylesheet" href="map.css?v=20261211-9">
 </head>
 <body>
 
-<!-- Üst bar -->
+<!-- Ortak üst menü js/site-nav.js ile en üste eklenir. Bu şerit haritaya özel: filtre ve arama. -->
 <header class="topbar">
-  <a class="brand" href="../index.html" title="Rota Ankara ana sayfa">
-    <span class="brand-dot"></span><span class="brand-name">Rota Ankara</span>
-  </a>
   <button id="filtersToggle" class="tb-btn" aria-controls="filterPanel" aria-expanded="false" title="Filtreler">
     <span class="ic" data-icon="sliders"></span><span class="tb-btn-text">Filtreler</span>
     <span id="activeFilterCount" class="tb-badge" hidden></span>
@@ -42,12 +41,6 @@
     </div>
     <div id="parsedHint" class="parsed-hint" hidden></div>
   </div>
-  <nav class="page-links" aria-label="Diğer görünümler">
-    <a href="map.html" aria-current="page">Harita</a>
-    <a href="../events/index.html">Liste</a>
-    <a href="calendar.html">Takvim</a>
-    <a id="userLink" href="../user/login.html">Giriş</a>
-  </nav>
 </header>
 
 <div class="workspace">
@@ -87,11 +80,6 @@
 
       <section class="f-section f-note">
         <p id="dataNote" class="data-note"></p>
-        <nav class="page-links-mobile" aria-label="Diğer görünümler">
-          <a href="../events/index.html">Liste</a>
-          <a href="calendar.html">Takvim</a>
-          <a id="userLinkMobile" href="../user/login.html">Giriş</a>
-        </nav>
       </section>
     </div>
     <div class="panel-foot only-overlay">
@@ -174,10 +162,12 @@
 <!-- Sade vektör altlık (OpenFreeMap) için MapLibre + Leaflet eklentisi -->
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
-<script src="../js/api.js"></script>
-<script src="../js/ankara-districts.js"></script>
-<script src="map-icons.js"></script>
-<script src="map-geo.js"></script>
-<script src="map.js"></script>
+<script src="../js/api.js?v=20261211-9"></script>
+<script src="../js/site-nav.js?v=20261211-9"></script>
+<script src="../js/ankara-districts.js?v=20261211-9"></script>
+<script src="map-icons.js?v=20261211-9"></script>
+<script src="map-geo.js?v=20261211-9"></script>
+<script src="map-shared.js?v=20261211-9"></script>
+<script src="map.js?v=20261211-9"></script>
 </body>
 </html>

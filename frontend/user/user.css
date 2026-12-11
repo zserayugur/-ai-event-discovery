@@ -1,79 +1,104 @@
 /*
- * Kullanıcı sayfaları (giriş, kayıt, ilgi alanları, Senin için) — Seray.
- * Renkler ve kart görünümü Elifnaz'ın ../events/style.css dosyasından gelir;
- * burada yalnızca bu sayfalara özel parçalar var.
+ * Kullanıcı sayfaları (giriş, kayıt, ilgi alanları, Senin için, profil) — Seray.
+ * Renkler, yazı tipleri ve ortak bileşenler ../css/rota-theme.css'ten gelir (harita sayfasıyla aynı dil);
+ * başlık, içerik genişliği ve etkinlik kartları ../events/style.css'ten. Burada yalnızca bu sayfalara özel parçalar var.
  */
 
-/* Form kartı */
+/* Form kartı (giriş / kayıt) */
 .form-card {
     max-width: 420px;
-    margin: 0 auto;
-    background-color: white;
-    padding: 30px;
-    border-radius: 14px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+    margin: 24px auto 0;
+    background: #fff;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-sm);
 }
 
-.form-card h2 {
-    margin-top: 0;
+.form-card h2,
+.panel-card h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
 }
 
-.form-card label {
+.form-card label,
+.panel-card label {
     display: block;
     margin: 16px 0 6px;
-    font-weight: bold;
-    font-size: 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2);
 }
 
-.form-card input {
+.form-card input,
+.panel-card input,
+.panel-card select {
     width: 100%;
-    padding: 13px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 15px;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.form-card input:focus {
-    outline: 2px solid #2563eb;
-    outline-offset: 1px;
+.form-card input:focus,
+.panel-card input:focus,
+.panel-card select:focus {
+    outline: 0;
+    border-color: var(--line-strong);
+    box-shadow: 0 0 0 4px rgba(27, 26, 34, 0.05);
 }
 
 .form-card .hint {
     margin: 6px 0 0;
-    font-size: 13px;
-    color: #64748b;
+    font-size: 12px;
+    color: var(--faint);
 }
 
 .form-card .switch {
     margin: 20px 0 0;
     text-align: center;
-    font-size: 14px;
+    font-size: 13px;
+    color: var(--muted);
 }
 
-.form-card .switch a {
-    color: #2563eb;
+.form-card .switch a,
+.message a,
+.section-head a {
+    color: var(--terracotta-dark);
+    font-weight: 600;
 }
 
-/* Butonlar */
+/* Butonlar (rota-theme .r-btn ile aynı görünüm) */
 .btn {
-    display: inline-block;
-    padding: 13px 25px;
-    border: none;
-    border-radius: 8px;
-    background-color: #2563eb;
-    color: white;
-    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
     cursor: pointer;
     text-decoration: none;
-    text-align: center;
+    transition: background 0.2s;
 }
 
 .btn:hover {
-    background-color: #1d4ed8;
+    background: #2C2A35;
 }
 
 .btn:disabled {
-    background-color: #94a3b8;
+    background: var(--faint);
     cursor: not-allowed;
 }
 
@@ -83,92 +108,102 @@
 }
 
 .btn.secondary {
-    background-color: #e2e8f0;
-    color: #1e293b;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
 }
 
 .btn.secondary:hover {
-    background-color: #cbd5e1;
+    background: var(--stone);
+    border-color: var(--line-strong);
 }
 
 /* Mesajlar */
 .message {
     margin: 16px 0 0;
-    padding: 12px 14px;
-    border-radius: 8px;
-    font-size: 14px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 13px;
 }
 
 .message.error {
-    background-color: #fee2e2;
-    color: #991b1b;
+    background: var(--terracotta-soft);
+    border: 1px solid #F3CFC6;
+    color: var(--terracotta-dark);
 }
 
 .message.info {
-    background-color: #dbeafe;
-    color: #1e3a8a;
+    background: var(--stone);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+}
+
+.message.success {
+    background: #F0F7F4;
+    border: 1px solid #CFE5DA;
+    color: #0F5F4B;
 }
 
 .hidden {
-    display: none;
+    display: none !important;
 }
 
-@media (max-width: 600px) {
-    .form-card {
-        padding: 22px;
-    }
-}
-
-/* İlgi alanı seçimi */
-.interests-card {
+/* İlgi alanı seçimi ve profil kutuları */
+.interests-card,
+.panel-card {
     max-width: 720px;
-    margin: 0 auto;
-    background-color: white;
-    padding: 30px;
-    border-radius: 14px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+    margin: 24px auto 0;
+    background: #fff;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-sm);
 }
 
 .interests-card h2 {
-    margin-top: 0;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
 }
 
-.interests-card > p {
-    color: #64748b;
+.interests-card > p,
+.panel-card > p {
+    margin: 8px 0 0;
+    color: var(--muted);
 }
 
 .chip-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    margin: 24px 0 8px;
-    padding: 0;
-    border: none;
+    gap: 10px;
+    margin: 22px 0 8px;
 }
 
+/* Kategori seçimi: rota-theme .r-chip görünümü, renkli nokta ile */
 .chip {
-    padding: 11px 20px;
-    border: 2px solid #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
     border-radius: 999px;
-    background-color: white;
-    color: #1e293b;
-    font-size: 15px;
+    background: #fff;
+    color: var(--ink-2);
+    font-size: 14px;
+    font-weight: 500;
     cursor: pointer;
+    transition: background 0.18s, border-color 0.18s, color 0.18s;
 }
 
 .chip:hover {
-    border-color: #2563eb;
+    border-color: var(--line-strong);
 }
 
 .chip[aria-pressed="true"] {
-    border-color: #2563eb;
-    background-color: #2563eb;
-    color: white;
-}
-
-.chip:focus-visible {
-    outline: 2px solid #1e3a8a;
-    outline-offset: 2px;
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
 }
 
 .interests-actions {
@@ -181,11 +216,11 @@
 }
 
 .selected-count {
-    color: #64748b;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: 13px;
 }
 
-/* "Senin için" sayfası */
+/* Bölüm başlığı + sağda bağlantı */
 .section-head {
     display: flex;
     justify-content: space-between;
@@ -194,14 +229,25 @@
     flex-wrap: wrap;
 }
 
-.reason {
-    display: inline-block;
-    margin: 0 0 10px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background-color: #dbeafe;
-    color: #1e3a8a;
+.section-head a {
     font-size: 13px;
+    text-decoration: none;
+}
+
+.section-head a:hover {
+    text-decoration: underline;
+}
+
+/* Öneri gerekçesi ("Konser ilgin nedeniyle") */
+.reason {
+    align-self: flex-start;
+    margin: 0 0 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--terracotta-soft);
+    color: var(--terracotta-dark) !important;
+    font-size: 11.5px !important;
+    font-weight: 600;
 }
 
 .event-card .card-actions {
@@ -209,36 +255,162 @@
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 14px;
-}
-
-.event-card .card-actions .btn {
-    padding: 9px 14px;
-    font-size: 14px;
+    margin-top: auto;
+    padding-top: 10px;
 }
 
 .icon-btn {
-    padding: 8px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    background-color: white;
-    color: #1e293b;
-    font-size: 14px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
     cursor: pointer;
+    transition: background 0.18s, border-color 0.18s;
 }
 
 .icon-btn:hover {
-    border-color: #2563eb;
+    border-color: var(--line-strong);
+    background: var(--stone);
 }
 
 .icon-btn[aria-pressed="true"] {
-    border-color: #e11d48;
-    background-color: #ffe4e6;
-    color: #9f1239;
+    border-color: #F3CFC6;
+    background: var(--terracotta-soft);
+    color: var(--terracotta-dark);
 }
 
 .event-card.removing {
     opacity: 0;
     transform: scale(0.97);
     transition: opacity 0.25s, transform 0.25s;
+}
+
+/* Yıldızla puanlama (profil sayfası) */
+.stars {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.stars button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--line-strong);
+    font-size: 19px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+
+.stars button.on {
+    color: #D99A1E;
+}
+
+.stars button:hover {
+    transform: scale(1.12);
+}
+
+/* Profil sayfası */
+.profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.profile-grid .panel-card {
+    max-width: none;
+    margin: 0;
+}
+
+.panel-card .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+}
+
+.interest-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.stat-row {
+    display: flex;
+    gap: 26px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+}
+
+.stat strong {
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.stat span {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.profile-section {
+    margin-top: 36px;
+}
+
+.profile-section h2 {
+    margin: 0 0 14px;
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+}
+
+.events-grid > p {
+    color: var(--muted);
+}
+
+@media (max-width: 760px) {
+    .profile-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .form-card,
+    .interests-card,
+    .panel-card {
+        padding: 22px;
+    }
+}
+
+/* Kart altındaki buton satırında "Detay" bağlantısı diğer butonlarla aynı hizada */
+.card-actions .detail-link {
+    margin: 0 4px 0 0;
+    padding: 0;
+    align-self: center;
+}
+
+/* "Senin için": başlık ile liste arasında boşluk */
+#events-section {
+    margin-top: 28px;
 }

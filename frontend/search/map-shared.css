@@ -1,0 +1,62 @@
+/* Ortak harita görünümü (Seray). Harita sayfası (search/map.html) ve ana sayfadaki harita aynı
+   yoğunluk renklerini, mekân işaretini ve küme stilini buradan alır. Kod: search/map-shared.js */
+:root {
+  /* Yoğunluk: çok az -> çok yüksek (pastel) */
+  --d1: #D6E9F8;
+  --d2: #9DC6EE;
+  --d3: #B7A4EC;
+  --d4: #F3A8CC;
+  --d5: #E26FA5;
+}
+
+.leaflet-container { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, .8) !important; font-size: 10px !important; color: #74717F !important;
+  border-top-left-radius: 8px; padding: 2px 8px !important;
+}
+
+/* bölge poligonları renk değişiminde yumuşak geçsin */
+path.area { transition: fill .35s ease, fill-opacity .35s ease, stroke-opacity .25s ease, stroke-width .2s ease; }
+
+/* bölge ipucu */
+.area-tip {
+  font: 12px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  border-radius: 10px; border: 0; padding: 6px 10px;
+  box-shadow: 0 8px 28px rgba(27, 26, 34, .10), 0 1px 3px rgba(27, 26, 34, .06);
+}
+.area-tip b { font-weight: 700; }
+.area-tip span { color: #74717F; }
+
+/* mekân işaretleri: bir mekân = bir işaret, birden çok etkinlik varsa sayı rozeti */
+.vm-wrap { background: transparent !important; border: 0 !important; }
+.vm {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; transform: translate(-50%, -50%);
+  background: #fff; border-radius: 999px; padding: 3px; box-shadow: 0 3px 10px rgba(27, 26, 34, .28);
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1), box-shadow .2s; cursor: pointer;
+}
+.vm .core { width: 13px; height: 13px; border-radius: 50%; background: var(--c); flex: none; }
+.vm .lbl {
+  display: none; font-size: 11.5px; font-weight: 600; color: #1B1A22; white-space: nowrap;
+  max-width: 170px; overflow: hidden; text-overflow: ellipsis; padding-right: 4px;
+}
+.vm .n {
+  position: absolute; top: -9px; right: -11px; min-width: 19px; height: 19px; border-radius: 999px; padding: 0 5px;
+  background: #1B1A22; color: #fff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff;
+}
+.vm:hover { transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 6px 16px rgba(27, 26, 34, .3); }
+.vm.is-active { box-shadow: 0 0 0 4px rgba(200, 75, 49, .35), 0 6px 16px rgba(27, 26, 34, .3); transform: translate(-50%, -50%) scale(1.12); }
+.vm.is-dim { opacity: .45; }
+.vm.is-demo .core { background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .6) 0 2px, transparent 2px 4px); }
+.z-high .vm { padding: 3px 5px 3px 3px; }
+.z-high .vm .lbl { display: inline; }
+.z-high .vm .n { position: static; border: 0; height: 17px; min-width: 17px; }
+
+/* küme */
+.cl-wrap { background: transparent !important; border: 0 !important; }
+.cl {
+  width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: rgba(27, 26, 34, .9); color: #fff; font-weight: 700; font-size: 12.5px;
+  box-shadow: 0 0 0 5px rgba(27, 26, 34, .15), 0 4px 12px rgba(27, 26, 34, .25); transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+.cl:hover { transform: scale(1.08); }

@@ -15,31 +15,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+      integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="search/map-shared.css?v=20261211-9">
+<link rel="stylesheet" href="js/site-nav.css?v=20261211-9">
+<link rel="stylesheet" href="home.css?v=20261211-9">
 </head>
 <body>
 
-<!-- 1. Üst menü -->
-<header class="site-head">
-  <div class="wrap head-inner">
-    <a href="index.html" class="logo"><span class="logo-dot"></span><span>Rota Ankara</span></a>
-    <nav class="head-nav" aria-label="Sayfa bölümleri">
-      <a href="#heroSection">Öne çıkanlar</a>
-      <a href="#dealsSection">Fırsatlar <span class="nav-badge" id="dealsNavBadge" hidden></span></a>
-      <a href="#eventsSection">Etkinlikler</a>
-      <a href="search/calendar.html">Takvim</a>
-    </nav>
-    <div class="head-actions">
-      <button id="openSavedBtn" class="pill-btn" type="button" title="Kaydedilen etkinlikler">
-        <span class="ic" data-icon="heart"></span><span class="hide-sm">Kaydedilenler</span>
-        <span id="savedCountBadge" class="count-badge" hidden>0</span>
-      </button>
-      <a id="userLink" class="pill-btn ghost" href="user/login.html">Giriş</a>
-      <a href="#mapSection" class="pill-btn dark">Haritada keşfet <span aria-hidden="true">↓</span></a>
-    </div>
-  </div>
-</header>
+<!-- 1. Üst menü: bütün sayfalardaki ortak menü (js/site-nav.js), sayfanın en üstüne eklenir. -->
 
 <!-- 2. Hero + arama -->
 <section id="heroSection" class="hero">
@@ -48,6 +33,13 @@
       <div class="eyebrow"><span class="logo-dot small"></span><span id="heroEyebrow">Başkent kültür ve sahne seçkisi</span></div>
       <h1>Ankara’nın kültür, sahne ve keşif rehberi.</h1>
       <p>Konserlerden tiyatroya, sinemadan sergilere, ilgi alanlarına göre seçilen Ankara etkinlikleri.</p>
+      <div class="hero-actions">
+        <a href="search/map.html" class="pill-btn dark">Haritada keşfet <span aria-hidden="true">→</span></a>
+        <button id="openSavedBtn" class="pill-btn" type="button" title="Kaydedilen etkinlikler">
+          <span class="ic" data-icon="heart"></span><span>Kaydedilenler</span>
+          <span id="savedCountBadge" class="count-badge" hidden>0</span>
+        </button>
+      </div>
     </div>
     <form id="heroSearchForm" class="search-card" autocomplete="off">
       <label class="field grow">
@@ -173,11 +165,16 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+        integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
-<script src="js/api.js"></script>
-<script src="js/ankara-districts.js"></script>
-<script src="search/map-icons.js"></script>
-<script src="home.js"></script>
+<script src="js/api.js?v=20261211-9"></script>
+<script src="js/site-nav.js?v=20261211-9"></script>
+<script src="js/ankara-districts.js?v=20261211-9"></script>
+<script src="search/map-icons.js?v=20261211-9"></script>
+<script src="search/map-geo.js?v=20261211-9"></script>
+<script src="search/map-shared.js?v=20261211-9"></script>
+<script src="home.js?v=20261211-9"></script>
 </body>
 </html>

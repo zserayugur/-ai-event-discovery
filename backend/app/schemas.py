@@ -111,6 +111,14 @@ class RatingOut(BaseModel):
     rating: int
 
 
+class RatedEventOut(BaseModel):
+    """Profil sayfasındaki "Puanladıklarım" listesi: etkinlik özeti + verilen puan."""
+
+    event: EventSummaryOut
+    rating: int
+    rated_at: datetime
+
+
 class InteractionIn(BaseModel):
     event_id: int
     type: Literal["view", "click", "dismiss", "ticket_click"]

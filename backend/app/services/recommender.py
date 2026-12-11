@@ -100,7 +100,14 @@ def _excluded_event_ids(db: Session, user: User | None) -> set[int]:
     return favs | dismissed
 
 
-def recommend(db: Session, user: User | None, limit: int = 20) -> list[Recommendation]:
+def recommend(
+    db: Session, user: User | None, limit: int = 20, use_collaborative: bool = True
+) -> list[Recommendation]:
+    """Kullanıcıya önerilecek yaklaşan etkinlikler.
+
+    use_collaborative=False sadece değerlendirme (scripts/evaluate_recommender.py) içindir:
+    hibrit motoru iş birlikçi sinyal olmadan, yalnızca içerik tabanlı çalıştırıp karşılaştırmayı sağlar.
+    """
     now = datetime.now(timezone.utc)
     excluded = _excluded_event_ids(db, user)
     candidates = [
@@ -115,7 +122,7 @@ def recommend(db: Session, user: User | None, limit: int = 20) -> list[Recommend
     max_pref = max(prefs.values(), default=0)
     popularity = _popularity(db, [e.id for e in candidates])
     max_pop = max(popularity.values(), default=0)
-    cf = collaborative_scores(db, user)
+    cf = collaborative_scores(db, user) if use_collaborative else {}
     cf_active = any(e.id in cf for e in candidates)
 
     results = []

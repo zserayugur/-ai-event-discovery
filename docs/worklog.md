@@ -9,6 +9,46 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 11 Aralık 2026 · Seray (2)
+- Üst menü bütün sayfalarda tek tip: tek kaynak `frontend/js/site-nav.js` (+ `site-nav.css`). Aynı marka
+  (Rota Ankara → ana sayfa), aynı sıra (Harita, Liste, Takvim, Senin için/Popüler, Profilim), aynı aktif sayfa
+  vurgusu ve giriş/çıkış alanı. Bağlantılar script'in kendi adresinden hesaplanıyor, her klasör derinliğinde çalışır.
+- Ana sayfa (`index.html`, `home.js`, `home.css`) ve harita (`search/map.html`, `map.js`, `map.css`) kendi
+  üst barlarını bıraktı. Ana sayfada menünün altında yalnızca bölüm bağlantıları + Kaydedilenler şeridi kaldı;
+  haritada filtre butonu + arama şeridi menünün altında (yükseklik `--site-nav-h` ile hesaplanıyor).
+- Mobil (≤760px): bağlantılar "Menü" butonuyla açılan panelde, Giriş Yap / Çıkış her zaman görünür; 390px'te taşma yok.
+- Menü yazı tipi/satır aralığı sayfa CSS'inden bağımsız (takvim ve liste sayfasında markanın satır aralığı farklıydı).
+- İki harita aynı görünüyor: yeni ortak dosyalar `frontend/search/map-shared.js` (altlık + sadeleştirme, ilçe
+  yoğunluk stili, mekân işareti, küme) ve `map-shared.css` (yoğunluk renkleri, işaret/küme stilleri). Harita sayfası
+  (`map.js`, `map.css`) ve ana sayfa haritası (`home.js`, `home.css`) bunları kullanıyor; ana sayfadaki eski
+  "pin-pill" işaretleri kaldırıldı. Ana sayfa haritası artık tüm Ankara'yı gösteriyor, ilçeler yoğunluğa göre
+  renkli, ilçeye tıklayınca o ilçe seçiliyor; "Haritada keşfet" harita sayfasını açıyor.
+- Ana sayfadaki menü altı şerit (Öne çıkanlar / Fırsatlar / Etkinlikler / Kaydedilenler / Haritada keşfet) ikinci bir
+  menü gibi görünüyordu, kaldırıldı. "Haritada keşfet" ve "Kaydedilenler" hero bölümüne taşındı. Artık her sayfada tek menü var.
+- Menünün yazı rengi sayfa gövdesinden geliyordu (ana sayfada farklı siyah); site-nav.css'te sabitlendi. Aktif sayfanın kalın
+  yazısı diğer bağlantıları 1px kaydırıyordu; kalın hâlin yeri baştan ayrıldı. Ana sayfa ile takvimdeki menü artık birebir aynı.
+- Ana sayfa haritasında bir mekâna tıklanınca açılan kart yalnızca ilk etkinliği büyük gösteriyordu (diğerleri altta küçük
+  satırlardı). Kart artık mekân adı + "Bu mekânda N etkinlik" başlığıyla o mekândaki bütün etkinlikleri aynı şekilde listeliyor;
+  her satır detayı açıyor (`home.js` selectVenue, `home.css` .pin-event). Harita sayfası zaten mekânın bütün etkinliklerini
+  sağ panelde/alt listede gösteriyordu.
+- Tarayıcı önbelleği eski dosyayı göstermesin diye bütün sayfalarda yerel css/js bağlantılarına `?v=20261211-9` eklendi
+  (dosya değişince bu sayı artırılmalı). HTML'in kendisi de önbellekten gelebildiği için önbelleksiz yerel sunucu eklendi:
+  `python3 frontend/dev_server.py` (`python3 -m http.server 5500` yerine, aynı adres).
+
+### 11 Aralık 2026 · Seray
+- Öneri motoru ölçüldü: `backend/app/services/evaluation.py` (precision@k, recall@k, hit rate@k; favorilerin
+  %30'unu gizleyip öneride yakalanıyor mu bakar) ve `backend/scripts/evaluate_recommender.py` (sentetik
+  80 kullanıcı ile Rastgele / Popüler / İçerik tabanlı / Hibrit karşılaştırması). Hibrit motor ilk 10 öneride
+  gizlenen favorilerin %60'ını yakalıyor (rastgele %20). Sonuçlar ve yorum: `docs/oneri-degerlendirme.md` (rapor bölümü).
+- `recommend()`'a `use_collaborative` seçeneği eklendi (sadece değerlendirme için; varsayılan davranış aynı).
+- Yeni uç: `GET /api/users/me/ratings` (puanlanan etkinlikler). API sözleşmesi güncellendi.
+- Profil sayfası: `frontend/user/profile.html` (+ `profile.js`): ad ve ilçe düzenleme, ilgi alanları özeti,
+  favoriler (favoriden çıkarma, yıldızla puanlama) ve puanlananlar. Üst menüde "İlgi alanlarım" yerine "Profilim".
+- Giriş, kayıt, ilgi alanı ve "Senin için" sayfaları Rota Ankara görünümüne geçti (`css/rota-theme.css`);
+  kartlar liste sayfasıyla aynı yapıda, ortak kart kodu `frontend/user/event-card.js`.
+- `requirements.txt`: SQLAlchemy 2.1.10 (Python 3.15'te 2.0.36 çalışmıyordu).
+- Testler: `tests/test_evaluation.py` (4), `test_personalization.py`'ye 2 test.
+
 ### 10 Aralık 2026 · Seray (2)
 - Liste, detay ve takvim sayfaları harita sayfasıyla aynı görünüme getirildi: ortak tasarım dosyası
   `frontend/css/rota-theme.css` (renkler, yazı tipleri, kategori renkleri), ortak üst menü (`js/site-nav.*`)

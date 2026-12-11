@@ -50,18 +50,12 @@ h1, h2, h3 { margin: 0; }
 .ic.filled svg path { fill: currentColor; }
 
 /* ---------- üst menü ---------- */
-.site-head { position: sticky; top: 0; z-index: 40; background: rgba(250,248,245,.9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(231,229,228,.8); }
-.head-inner { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+/* marka noktası ve alt bilgideki logo (üst menü js/site-nav.css'ten gelir) */
 .logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--font-serif); font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .logo.small { font-size: 17px; }
 .logo .muted { font-family: var(--font-sans); font-size: 12px; font-weight: 400; }
 .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--terracotta); display: inline-block; flex: none; }
 .logo-dot.small { width: 8px; height: 8px; }
-.head-nav { display: flex; gap: 26px; font-size: 13.5px; font-weight: 500; color: #52525B; }
-.head-nav a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-.head-nav a:hover { color: var(--ink); }
-.nav-badge { background: var(--terracotta); color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; }
-.head-actions { display: flex; align-items: center; gap: 8px; }
 .pill-btn {
   height: 38px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px;
   font-size: 13px; font-weight: 600; text-decoration: none; background: #fff; border: 1px solid var(--stone-line); white-space: nowrap;
@@ -77,6 +71,7 @@ h1, h2, h3 { margin: 0; }
 /* ---------- hero ---------- */
 .hero { padding: 56px 0 64px; border-bottom: 1px solid rgba(231,229,228,.7); background: linear-gradient(to bottom, #F5F1EB, var(--paper)); }
 .hero-text { max-width: 760px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--terracotta-dark); background: #fff; border: 1px solid var(--stone-line); border-radius: 999px; padding: 5px 12px; margin-bottom: 18px; }
 .hero h1 { font-family: var(--font-serif); font-weight: 500; font-size: clamp(36px, 5vw, 54px); line-height: 1.12; letter-spacing: -0.02em; }
 .hero-text p { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: #52525B; max-width: 620px; }
@@ -208,7 +203,7 @@ h1, h2, h3 { margin: 0; }
 .venue-row-text { min-width: 0; }
 .venue-row-title { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .venue-row-sub { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-area { position: relative; flex: 1; min-width: 0; }
+.map-area { position: relative; flex: 1; min-width: 0; isolation: isolate; } /* harita katmanları üst menünün üstüne çıkmasın */
 #homeMap { position: absolute; inset: 0; background: #EDEAE3; }
 .map-ctrl { position: absolute; z-index: 500; top: 16px; right: 16px; display: flex; flex-direction: column; background: rgba(255,255,255,.95); border: 1px solid var(--stone-line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-card); }
 .map-ctrl button { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); border-bottom: 1px solid #F4F4F5; }
@@ -220,22 +215,18 @@ h1, h2, h3 { margin: 0; }
 .pin-card .meta { font-size: 11.5px; font-weight: 600; color: var(--terracotta); }
 .pin-card .sub { font-size: 12px; }
 .pin-card .btn-row { margin-top: 12px; display: flex; gap: 8px; }
-.pin-card .others { margin-top: 10px; padding-top: 10px; border-top: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 4px; }
-.pin-card .others button { text-align: left; font-size: 12px; color: var(--ink-2); padding: 4px 0; }
-.pin-card .others button:hover { color: var(--terracotta); }
+.pin-events { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
+.pin-event { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; background: none; border: 0; cursor: pointer; font: inherit; color: var(--ink); }
+.pin-event:hover { background: var(--stone); }
+.pin-event .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pin-event .ic { color: var(--muted); margin-left: auto; flex: none; }
+.pin-event-text { display: flex; flex-direction: column; min-width: 0; }
+.pin-event-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin-event-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
 .round-btn { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
 .round-btn:hover { background: var(--stone); }
 
-/* harita pinleri (search/map.css ile aynı görünüm) */
-.pin-wrap { background: transparent !important; border: 0 !important; }
-.pin-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; background: #fff; color: var(--ink); border: 1.5px solid var(--stone-line); border-radius: 999px; padding: 6px 12px; font: 600 12px var(--font-sans); box-shadow: 0 4px 14px rgba(24,24,27,.14); transform: translate(-50%, -50%); transition: transform .2s, background .2s, color .2s, border-color .2s; }
-.pin-pill:hover { transform: translate(-50%, -55%) scale(1.05); border-color: var(--ink); }
-.pin-pill.is-active { background: var(--terracotta); color: #fff; border-color: var(--terracotta); transform: translate(-50%, -58%) scale(1.08); box-shadow: 0 10px 24px rgba(200,75,49,.35); }
-.pin-pill.is-active .dot { background: #fff !important; }
-.pin-count { background: var(--ink); color: #fff; border-radius: 999px; font-size: 10.5px; padding: 1px 6px; }
-#homeMap.z-low .pin-label, #homeMap.z-low .pin-count { display: none; }
-#homeMap.z-low .pin-pill { padding: 5px; }
-.leaflet-control-attribution { background: rgba(255,255,255,.85) !important; font-size: 10px !important; color: var(--muted) !important; border-top-left-radius: 8px; }
+/* harita işaretleri ve kümeler: search/map-shared.css */
 .ev-tip { font: 12px var(--font-sans); border-radius: 10px; }
 
 /* ---------- alt bilgi ---------- */
@@ -297,7 +288,6 @@ h1, h2, h3 { margin: 0; }
 /* ---------- dar ekranlar ---------- */
 @media (max-width: 1023px) {
   .events-grid { grid-template-columns: repeat(2, 1fr); }
-  .head-nav { display: none; }
   .map-frame { flex-direction: column; height: auto; }
   .map-list { width: 100%; max-height: 320px; border-right: 0; border-bottom: 1px solid var(--stone-line); }
   .map-area { height: 430px; flex: none; }
@@ -310,7 +300,6 @@ h1, h2, h3 { margin: 0; }
   .field { border-right: 0; border-bottom: 1px solid #F4F4F5; }
   .search-btn { margin: 8px 0 0; height: 48px; }
   .hide-sm { display: none; }
-  .head-actions .pill-btn.dark { display: none; }
   .hero { padding: 36px 0 40px; }
 }
 .saved-row .thumb .media-ph { font-size: 20px; }
