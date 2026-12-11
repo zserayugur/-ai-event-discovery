@@ -2,107 +2,182 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rota Ankara · Kültür ve Etkinlik Haritası</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Rota Ankara · Etkinlik Keşif Haritası</title>
 <!--
-  Harita görünümü (İrem + Seray). İrem'in harita sayfası ile Seray'ın "Rota Ankara" tasarımı
-  birleştirildi; tasarım taslağı Tailwind'liydi, ekip kararı gereği düz HTML + CSS + JS'e çevrildi. Veriler FastAPI'den gelir (js/api.js):
+  Rota Ankara keşif haritası (İrem + Seray). Düz HTML + CSS + JS, harita Leaflet,
+  altlık OpenFreeMap (MapLibre eklentisiyle). Veriler FastAPI'den gelir (js/api.js):
     /api/categories, /api/search, /api/recommendations, /api/events/{id}, /api/events/{id}/similar
-  Uydu altlığı, ilçe sınırları ve zoom 14+ mahalle sınırları prototype/harita-uydu.html'den korundu.
+  Düzen: sol filtre paneli, ortada ilçe/mahalle yoğunluk haritası, sağda seçili bölgenin etkinlikleri.
+  İlçe sınırları js/ankara-districts.js, mahalle sınırları data/mahalleler/<ilce>.json
+  (yoksa ilçe başına bir kez OpenStreetMap Overpass'tan alınır).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+      integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="map.css">
 </head>
 <body>
-<div id="map" aria-label="Ankara etkinlik haritası"></div>
 
-<!-- Üst bar: marka, arama, kategoriler, tarih -->
+<!-- Üst bar -->
 <header class="topbar">
-  <div class="topbar-left">
-    <button id="resetMapBtn" class="brand float" title="Tüm Ankara görünümüne dön">
-      <span class="brand-dot"></span><span class="brand-name">Rota Ankara</span>
-    </button>
-    <div class="search float">
+  <a class="brand" href="../index.html" title="Rota Ankara ana sayfa">
+    <span class="brand-dot"></span><span class="brand-name">Rota Ankara</span>
+  </a>
+  <button id="filtersToggle" class="tb-btn" aria-controls="filterPanel" aria-expanded="false" title="Filtreler">
+    <span class="ic" data-icon="sliders"></span><span class="tb-btn-text">Filtreler</span>
+    <span id="activeFilterCount" class="tb-badge" hidden></span>
+  </button>
+  <div class="search-wrap">
+    <div class="search">
       <span class="ic" data-icon="search"></span>
       <input id="searchInput" type="search" autocomplete="off"
-             placeholder='Ara: "bu hafta sonu ucuz konser"' aria-label="Etkinlik ara">
+             placeholder='Ara: "bu hafta sonu ücretsiz sergi"' aria-label="Etkinlik ara">
       <button id="clearSearchBtn" class="icon-btn" aria-label="Aramayı temizle" hidden><span class="ic" data-icon="x"></span></button>
     </div>
+    <div id="parsedHint" class="parsed-hint" hidden></div>
   </div>
-  <div class="topbar-right">
-    <div id="categoryBar" class="cat-bar float" role="group" aria-label="Kategori"></div>
-    <div class="date-wrap">
-      <button id="dateFilterBtn" class="date-btn float" aria-haspopup="listbox" aria-expanded="false">
-        <span class="ic accent" data-icon="calendar"></span>
-        <span id="dateFilterLabel">Tüm günler</span>
-        <span class="ic small" data-icon="chevron-down"></span>
-      </button>
-      <ul id="dateMenu" class="date-menu" role="listbox" hidden></ul>
-    </div>
-    <nav class="page-links float" aria-label="Diğer görünümler">
-      <a href="map.html" aria-current="page">Harita</a>
-      <a href="../events/index.html">Liste</a>
-      <a href="calendar.html">Takvim</a>
-      <a id="userLink" href="../user/login.html">Giriş</a>
-    </nav>
-  </div>
-  <div id="parsedHint" class="parsed-hint float" hidden></div>
+  <nav class="page-links" aria-label="Diğer görünümler">
+    <a href="map.html" aria-current="page">Harita</a>
+    <a href="../events/index.html">Liste</a>
+    <a href="calendar.html">Takvim</a>
+    <a id="userLink" href="../user/login.html">Giriş</a>
+  </nav>
 </header>
 
-<!-- Sağ: ilçeler, zoom, altlık -->
-<div class="side-controls">
-  <div class="district-panel float" id="districtPanel">
-    <span class="panel-label">İlçeler</span>
-    <div id="districtList"></div>
-  </div>
-  <div class="ctrl-stack float">
-    <button id="zoomInBtn" title="Yakınlaştır" aria-label="Yakınlaştır"><span class="ic" data-icon="plus"></span></button>
-    <button id="zoomOutBtn" title="Uzaklaştır" aria-label="Uzaklaştır"><span class="ic" data-icon="minus"></span></button>
-    <button id="recenterBtn" title="Ankara merkezine dön" aria-label="Ankara merkezine dön"><span class="ic accent" data-icon="compass"></span></button>
-  </div>
-  <div class="base-toggle float" role="group" aria-label="Harita altlığı">
-    <button data-base="light" aria-pressed="true">Harita</button>
-    <button data-base="sat" aria-pressed="false">Uydu</button>
-    <button data-base="dark" aria-pressed="false">Koyu</button>
-  </div>
+<div class="workspace">
+  <!-- Sol: filtreler -->
+  <aside id="filterPanel" class="panel panel-left" aria-label="Filtreler">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">Keşfet</p>
+        <h2 class="panel-title">Filtreler</h2>
+      </div>
+      <div class="panel-head-actions">
+        <button id="clearFiltersBtn" class="link-btn" hidden>Temizle</button>
+        <button id="closeFiltersBtn" class="icon-btn only-overlay" aria-label="Filtreleri kapat"><span class="ic" data-icon="x"></span></button>
+      </div>
+    </div>
+    <div class="panel-scroll">
+      <section class="f-section">
+        <h3 class="f-title">Kategori</h3>
+        <div id="categoryList" class="cat-list" role="group" aria-label="Kategoriler">
+          <div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div>
+        </div>
+      </section>
+
+      <section class="f-section">
+        <h3 class="f-title">Tarih</h3>
+        <div id="dateChips" class="chip-grid" role="radiogroup" aria-label="Tarih"></div>
+        <div id="customDate" class="custom-date" hidden>
+          <label>Başlangıç<input type="date" id="dateFrom"></label>
+          <label>Bitiş<input type="date" id="dateTo"></label>
+        </div>
+      </section>
+
+      <section class="f-section">
+        <h3 class="f-title">Öne çıkanlar</h3>
+        <div id="extraFilters" class="extra-list"></div>
+      </section>
+
+      <section class="f-section f-note">
+        <p id="dataNote" class="data-note"></p>
+        <nav class="page-links-mobile" aria-label="Diğer görünümler">
+          <a href="../events/index.html">Liste</a>
+          <a href="calendar.html">Takvim</a>
+          <a id="userLinkMobile" href="../user/login.html">Giriş</a>
+        </nav>
+      </section>
+    </div>
+    <div class="panel-foot only-overlay">
+      <button id="applyFiltersBtn" class="btn btn-dark btn-block">Sonuçları göster</button>
+    </div>
+  </aside>
+
+  <!-- Orta: harita -->
+  <main class="map-area">
+    <div id="map" aria-label="Ankara etkinlik yoğunluğu haritası"></div>
+
+    <div class="map-crumbs" id="mapCrumbs" aria-live="polite"></div>
+
+    <div class="ctrl-stack">
+      <button id="zoomInBtn" title="Yakınlaştır" aria-label="Yakınlaştır"><span class="ic" data-icon="plus"></span></button>
+      <button id="zoomOutBtn" title="Uzaklaştır" aria-label="Uzaklaştır"><span class="ic" data-icon="minus"></span></button>
+      <button id="recenterBtn" title="Tüm Ankara" aria-label="Tüm Ankara görünümüne dön"><span class="ic accent" data-icon="compass"></span></button>
+    </div>
+
+    <div class="legend" id="legend" aria-label="Etkinlik yoğunluğu lejantı">
+      <p class="legend-title" id="legendTitle">İlçelere göre etkinlik</p>
+      <div class="legend-scale" id="legendScale"></div>
+      <p class="legend-hint" id="legendHint"></p>
+    </div>
+
+    <div class="base-toggle" role="group" aria-label="Harita altlığı">
+      <button data-base="light" aria-pressed="true">Harita</button>
+      <button data-base="sat" aria-pressed="false">Uydu</button>
+      <button data-base="dark" aria-pressed="false">Koyu</button>
+    </div>
+
+    <button id="openListBtn" class="open-list-btn" aria-controls="eventPanel" hidden>
+      <span class="ic" data-icon="list"></span><span id="openListText">Etkinlikler</span>
+    </button>
+
+    <div id="mapStatus" class="map-status" role="status" hidden></div>
+  </main>
+
+  <!-- Sağ: etkinlikler (mobilde alttan açılan liste) -->
+  <aside id="eventPanel" class="panel panel-right" aria-label="Etkinlikler">
+    <button id="sheetHandle" class="sheet-handle" aria-label="Etkinlik listesini aç veya kapat" aria-expanded="false"><span></span></button>
+
+    <div id="listView" class="list-view">
+      <div class="panel-head list-head">
+        <div class="scope">
+          <p class="eyebrow" id="scopeEyebrow">Tüm Ankara</p>
+          <h2 class="panel-title" id="scopeTitle">Etkinlikler</h2>
+          <p class="scope-sub" id="scopeSub"></p>
+        </div>
+        <div class="panel-head-actions">
+          <button id="scopeBackBtn" class="chip-btn" hidden><span class="ic small" data-icon="chevron-left"></span><span id="scopeBackText">Geri</span></button>
+          <button id="collapseListBtn" class="icon-btn only-tablet" aria-label="Listeyi gizle"><span class="ic" data-icon="chevron-right"></span></button>
+        </div>
+      </div>
+      <div class="list-tools">
+        <label class="sort">
+          <span>Sırala</span>
+          <select id="sortSelect">
+            <option value="recommended">Önerilen</option>
+            <option value="date">Tarih</option>
+            <option value="price">Fiyat</option>
+          </select>
+        </label>
+        <span id="listCount" class="list-count"></span>
+      </div>
+      <div id="listNotes"></div>
+      <div id="eventList" class="event-list" aria-live="polite"></div>
+    </div>
+
+    <div id="previewView" class="preview-view" hidden></div>
+  </aside>
 </div>
 
-<!-- Sol: etkinlik / mekân detayı (mobilde alttan açılır) -->
-<aside id="detailDrawer" class="drawer drawer-closed" aria-live="polite">
-  <div class="drawer-handle"></div>
-  <div id="drawerContent" class="drawer-inner"></div>
-</aside>
-
-<!-- Alt: öneri şeridi -->
-<section id="curatedBar" class="curated float">
-  <div class="curated-head">
-    <div class="curated-title">
-      <span class="brand-dot small"></span>
-      <strong id="curatedTitle">Öne çıkanlar</strong>
-      <span id="visibleCountBadge" class="muted"></span>
-    </div>
-    <button id="toggleCuratedBtn" class="link-btn" aria-expanded="true">
-      <span id="toggleCuratedText">Gizle</span><span class="ic small" data-icon="chevron-down" id="toggleCuratedIcon"></span>
-    </button>
-  </div>
-  <div id="curatedStripContent" class="curated-strip"></div>
-</section>
-
-<div id="mapStatus" class="map-status" hidden></div>
+<div id="backdrop" class="backdrop" hidden></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<!-- Sade vektör harita altlığı (OpenFreeMap) için MapLibre + Leaflet eklentisi -->
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+        integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
+<!-- Sade vektör altlık (OpenFreeMap) için MapLibre + Leaflet eklentisi -->
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
 <script src="../js/api.js"></script>
 <script src="../js/ankara-districts.js"></script>
 <script src="map-icons.js"></script>
+<script src="map-geo.js"></script>
 <script src="map.js"></script>
 </body>
 </html>

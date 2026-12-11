@@ -12,9 +12,10 @@
 (function () {
     const user = window.Api ? Api.currentUser() : null;
 
+    // Harita sayfasındaki üst bar ile aynı sıra ve adlar
     const links = [
-        ["../events/index.html", "Etkinlikler"],
         ["../search/map.html", "Harita"],
+        ["../events/index.html", "Liste"],
         ["../search/calendar.html", "Takvim"],
     ];
     if (user) {
@@ -33,8 +34,12 @@
 
     const brand = document.createElement("a");
     brand.className = "site-nav-brand";
-    brand.href = "../events/index.html";
-    brand.textContent = "Ankara Etkinlik Keşif";
+    brand.href = "../index.html";
+    const dot = document.createElement("span");
+    dot.className = "site-nav-dot";
+    const brandName = document.createElement("span");
+    brandName.textContent = "Rota Ankara";
+    brand.append(dot, brandName);
 
     const list = document.createElement("div");
     list.className = "site-nav-links";

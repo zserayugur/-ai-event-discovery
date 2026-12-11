@@ -1,4 +1,11 @@
 
+// Kategori renkleri harita sayfasıyla aynı (css/rota-theme.css)
+function categoryColor(name) {
+    const key = String(name || "").toLocaleLowerCase("tr-TR");
+    const value = getComputedStyle(document.documentElement).getPropertyValue("--c-" + key).trim();
+    return value || getComputedStyle(document.documentElement).getPropertyValue("--c-default").trim() || "#64616E";
+}
+
 async function loadEvents(searchText = "", category = "") {
 
 
@@ -46,27 +53,51 @@ const response = await fetch(
             const card = document.createElement("div");
             card.className = "event-card";
 
+            // Görselsiz kart üst kısmı: kategori renginde, baş harfli (harita sayfasıyla aynı)
+            const color = categoryColor(event.category);
+            const thumb = document.createElement("div");
+            thumb.className = "event-thumb";
+            thumb.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
+            thumb.textContent = (event.category || "?").charAt(0).toLocaleUpperCase("tr-TR");
+
+            const body = document.createElement("div");
+            body.className = "event-body";
+
+            const category = document.createElement("span");
+            category.className = "event-tag";
+            const dot = document.createElement("span");
+            dot.className = "r-dot";
+            dot.style.background = color;
+            const categoryName = document.createElement("span");
+            categoryName.textContent = event.category
+                ? event.category.charAt(0).toLocaleUpperCase("tr-TR") + event.category.slice(1)
+                : "";
+            category.append(dot, categoryName);
+
             const title = document.createElement("h3");
             title.textContent = event.title;
 
-            const category = document.createElement("p");
-            category.textContent = "Kategori: " + event.category;
-
             const date = document.createElement("p");
-            date.textContent = "Tarih: " +
-                new Date(event.start_date).toLocaleString("tr-TR");
+            date.textContent = new Date(event.start_date).toLocaleString("tr-TR", {
+                weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+            });
 
-            
-            card.appendChild(title);
-            card.appendChild(category);
-            card.appendChild(date);
+            body.append(category, title, date);
+
+            if (event.description) {
+                const desc = document.createElement("p");
+                desc.className = "event-desc";
+                desc.textContent = event.description;
+                body.appendChild(desc);
+            }
 
             const detailLink = document.createElement("a");
             detailLink.href = `detail.html?id=${event.id}`;
-            detailLink.textContent = "Detayları Gör";
+            detailLink.textContent = "Detayları Gör →";
             detailLink.className = "detail-link";
+            body.appendChild(detailLink);
 
-            card.appendChild(detailLink);
+            card.append(thumb, body);
 
             container.appendChild(card);
 

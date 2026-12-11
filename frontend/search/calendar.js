@@ -1,19 +1,22 @@
 /* Takvim görünümü (İrem): /api/search üzerinden ay bazlı etkinlikleri çeker. */
 (function () {
+  // Kategori renkleri harita sayfasıyla aynı (css/rota-theme.css)
   const CATEGORY_COLORS = {
-    konser: "#FF8A4C",
-    tiyatro: "#F06595",
-    sinema: "#9775FA",
-    bale: "#3BC9DB",
-    sergi: "#51CF66",
+    konser: "#C84B31",
+    tiyatro: "#7C3AED",
+    sinema: "#0F766E",
+    bale: "#BE185D",
+    sergi: "#B45309",
   };
-  const DEFAULT_COLOR = "#7EA8F2";
+  const DEFAULT_COLOR = "#64616E";
   const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   const MONTHS = [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
     "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
   ];
   const colorFor = (name) => CATEGORY_COLORS[name] || DEFAULT_COLOR;
+  // innerHTML'e giren dış metinler (başlık, mekân, kategori adı) kaçışlanır
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
   const state = {
@@ -111,7 +114,7 @@
     title.textContent = `${d} ${MONTHS[m - 1]} ${y}`;
     const events = (state.eventsByDay[state.selectedKey] || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
     if (!events.length) {
-      list.innerHTML = '<li style="color:#64748b">Bu gün için etkinlik yok.</li>';
+      list.innerHTML = '<li class="empty">Bu gün için etkinlik yok.</li>';
       return;
     }
     list.innerHTML = events
@@ -122,8 +125,8 @@
           <span class="time">${time}</span>
           <span class="cat-dot" style="background:${colorFor(e.category.name)}"></span>
           <div>
-            <a href="../events/detail.html?id=${e.id}">${e.title}</a>
-            <div class="venue">${venue}</div>
+            <a href="../events/detail.html?id=${encodeURIComponent(e.id)}">${esc(e.title)}</a>
+            <div class="venue">${esc(venue)}</div>
           </div>
         </li>`;
       })
@@ -146,7 +149,7 @@
       const b = document.createElement("button");
       b.className = "chip";
       b.setAttribute("aria-pressed", state.categoryId === cat.id);
-      b.innerHTML = `<span class="dot" style="background:${colorFor(cat.name)}"></span>${cat.name}`;
+      b.innerHTML = `<span class="dot" style="background:${colorFor(cat.name)}"></span>${esc(cat.name.charAt(0).toLocaleUpperCase("tr-TR") + cat.name.slice(1))}`;
       b.onclick = () => {
         state.categoryId = cat.id;
         refresh();
