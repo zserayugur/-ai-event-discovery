@@ -1,137 +1,257 @@
-
-/* Genel sayfa tasarımı */
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background-color: #f5f7fb;
-    color: #1e293b;
-}
+/* Etkinlik listesi ve detay sayfası (Elifnaz).
+   Görünüm Rota Ankara harita sayfasıyla aynı dilde: renkler, yazı tipleri ve ortak
+   bileşenler ../css/rota-theme.css'ten gelir; burada sadece bu sayfaların düzeni var. */
 
 /* Üst başlık */
 header {
-    background: linear-gradient(135deg, #172554, #2563eb);
-    color: white;
-    text-align: center;
-    padding: 60px 20px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 20px 8px;
 }
 
 header h1 {
-    margin: 0 0 12px;
+    margin: 0;
+    font-family: var(--font-serif);
     font-size: 36px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
 }
 
 header p {
-    margin: 0;
-    font-size: 17px;
-    color: #dbeafe;
+    margin: 8px 0 0;
+    font-size: 15px;
+    color: var(--muted);
 }
 
 /* Ana içerik */
 main {
-    max-width: 1100px;
-    margin: 35px auto;
+    max-width: 1180px;
+    margin: 0 auto 48px;
     padding: 0 20px;
 }
 
-/* Arama alanı */
+main > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 16px 0 4px;
+    padding: 6px 12px 6px 10px;
+    border-radius: 999px;
+    background: var(--stone);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+main > a:hover {
+    background: var(--stone-2);
+    color: var(--ink);
+}
+
+/* Arama alanı: tek satırda arama kutusu, buton ve kategori */
 #search-section {
-    background-color: white;
-    padding: 25px;
-    border-radius: 14px;
-    margin-bottom: 30px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 220px;
+    gap: 10px;
+    align-items: center;
+    margin: 24px 0 28px;
+    padding: 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
 }
 
 #search-section h2 {
-    margin-top: 0;
+    grid-column: 1 / -1;
+    margin: 0 0 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
 }
 
-#search-input {
-    width: 75%;
-    padding: 13px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 15px;
+#search-input,
+#category-filter {
+    height: 42px;
+    width: 100%;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 13.5px;
+    color: var(--ink);
+}
+
+#search-input:focus,
+#category-filter:focus {
+    outline: 0;
+    border-color: var(--line-strong);
+    box-shadow: 0 0 0 4px rgba(27, 26, 34, 0.05);
+}
+
+#category-filter {
+    cursor: pointer;
 }
 
 #search-button {
-    padding: 13px 25px;
-    margin-left: 8px;
+    height: 42px;
+    padding: 0 20px;
     border: none;
-    border-radius: 8px;
-    background-color: #2563eb;
-    color: white;
-    font-size: 15px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
     cursor: pointer;
 }
 
 #search-button:hover {
-    background-color: #1d4ed8;
+    background: #2C2A35;
 }
 
 /* Etkinlik alanı */
 #events-section h2 {
-    margin-bottom: 20px;
+    margin: 0 0 14px;
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
 }
 
 #events-container {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
 }
 
-/* İleride oluşturacağımız etkinlik kartları */
+#events-container > p {
+    color: var(--muted);
+}
+
+/* Etkinlik kartı (harita sayfasındaki kartlarla aynı dil) */
 .event-card {
-    background-color: white;
-    border-radius: 14px;
-    padding: 20px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s var(--ease);
+}
+
+.event-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-float);
+    transform: translateY(-2px);
+}
+
+.event-thumb {
+    height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.92);
+    font: 600 44px var(--font-serif);
+}
+
+.event-body {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+}
+
+.event-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-2);
 }
 
 .event-card h3 {
-    margin-top: 0;
-    color: #1e3a8a;
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 650;
+    line-height: 1.3;
+    color: var(--ink);
 }
 
 .event-card p {
-    color: #64748b;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.event-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.detail-link {
+    margin-top: auto;
+    padding-top: 8px;
+    align-self: flex-start;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--terracotta-dark);
+    text-decoration: none;
+}
+
+.detail-link:hover {
+    text-decoration: underline;
+}
+
+/* Detay sayfası */
+#event-detail {
+    margin-top: 16px;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    max-width: 760px;
+}
+
+#event-detail h2 {
+    margin: 0 0 12px;
+    font-family: var(--font-serif);
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+#event-detail p {
+    margin: 0 0 10px;
+    color: var(--ink-2);
+    line-height: 1.65;
 }
 
 /* Telefon ekranları */
-@media (max-width: 600px) {
-    header h1 {
-        font-size: 26px;
+@media (max-width: 700px) {
+    header {
+        padding-top: 28px;
     }
 
-    #search-input {
-        width: 100%;
+    header h1 {
+        font-size: 28px;
+    }
+
+    #search-section {
+        grid-template-columns: 1fr;
     }
 
     #search-button {
         width: 100%;
-        margin: 12px 0 0;
     }
-}
 
-/* Kategori filtreleme alanı */
-#category-filter {
-    display: block;
-    width: 100%;
-    margin-top: 16px;
-    padding: 13px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    background-color: white;
-    color: #1e293b;
-    font-size: 15px;
-    cursor: pointer;
-}
-
-#category-filter:focus {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
+    .event-thumb {
+        height: 84px;
+        font-size: 34px;
+    }
 }

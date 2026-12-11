@@ -132,3 +132,28 @@ def test_search_includes_venue_coordinates_for_map(client, seed):
 def test_search_venue_is_null_when_event_has_no_venue(client, seed):
     res = client.get("/api/search", params={"q": "caz"})
     assert res.json()["data"][0]["venue"] is None
+
+
+def test_search_results_include_source_and_venue_coordinates(client):
+    """Harita, demo veriyi işaretlemek ve mekânı yerleştirmek için bu alanları kullanır."""
+    db = SessionLocal()
+    cat = Category(name="sergi")
+    venue = Venue(name="Test Galeri", city="Ankara", latitude="39.92", longitude="32.85")
+    db.add_all([cat, venue])
+    db.flush()
+    db.add(
+        Event(
+            title="Demo Sergi",
+            category_id=cat.id,
+            start_date=datetime.now(timezone.utc) + timedelta(days=2),
+            source="demo",
+            venue_id=venue.id,
+        )
+    )
+    db.commit()
+    db.close()
+
+    item = client.get("/api/search").json()["data"][0]
+    assert item["source"] == "demo"
+    assert item["venue"]["latitude"] == 39.92
+    assert item["venue"]["longitude"] == 32.85

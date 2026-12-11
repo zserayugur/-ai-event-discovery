@@ -1,57 +1,76 @@
-/* Harita görünümü (İrem + Seray).
- * İrem'in ilk harita sayfası (gerçek /api/search verisi, doğal dil arama, tarih filtreleri,
- * koyu altlık) ile Seray'ın "Rota Ankara" tasarımı birleştirildi; tek harita sayfası budur.
+/* Rota Ankara keşif haritası (İrem + Seray).
  *
- * Her şey backend'den gelir:
- *   GET /api/categories                kategori çubuğu
- *   GET /api/search                    etkinlikler (doğal dil araması dahil, İrem)
- *   GET /api/recommendations           "Neden öneriyoruz?" gerekçesi + alt şerit (Seray)
- *   GET /api/events/{id}               açıklama ve bilet bağlantısı (Elifnaz)
- *   GET /api/events/{id}/similar       benzer etkinlikler (İrem)
- *   POST /api/interactions             giriş yapılmışsa tıklama sinyali (öneri motoru için)
+ * Sol panel: kategori / tarih / ek filtreler. Orta: Ankara'nın 25 ilçesi etkinlik yoğunluğuna göre
+ * renkli; ilçe seçilince ya da yakınlaşınca mahalleler de yoğunluğa göre renklenir. Sağ panel: seçili
+ * bölgenin (ilçe, mahalle ya da mekân) etkinlikleri. Aynı mekândaki etkinlikler tek işarette toplanır,
+ * yakın mekânlar kümelenir (Leaflet.markercluster).
  *
- * Güvenlik: dış kaynaktan gelen metinler (başlık, mekân, açıklama...) hiçbir zaman
- * innerHTML ile basılmaz; DOM'a textContent ile, Leaflet ikonlarına esc() ile girer.
+ * Veri (hepsi mevcut uçlar, js/api.js üzerinden):
+ *   GET /api/categories               kategori listesi
+ *   GET /api/search                   bugünden sonraki etkinlikler (sayfalı) + doğal dil arama (İrem)
+ *   GET /api/recommendations          "Önerilen" sıralaması ve "Neden öneriyoruz?" gerekçesi (Seray)
+ *   GET /api/events/{id}              açıklama ve bilet bağlantısı (Elifnaz)
+ *   GET /api/events/{id}/similar      benzer etkinlikler (İrem)
+ *   POST /api/interactions            giriş yapılmışsa tıklama sinyali
+ * Etkinlikler bir kez yüklenir; filtreler tarayıcıda uygulanır (her tıklamada istek atılmaz).
+ *
+ * İlçe: mekân koordinatı ilçe poligonunun içinde mi (js/ankara-districts.js); koordinat yoksa adresteki
+ * ilçe adı. Mahalle: data/mahalleler/<ilce>.json (backend/scripts/build_neighborhoods.py üretir);
+ * dosya yoksa o ilçe için OpenStreetMap Overpass'a bir kez istek atılır ve sonuç saklanır.
+ * Koordinatı olmayan etkinlik haritaya konmaz, listede "Konum yok" diye görünür.
+ * Demo verisi (source = "demo") kartlarda ve işaretlerde "Demo" diye ayrılır.
+ *
+ * Güvenlik: dış kaynaktan gelen metinler (başlık, mekân, mahalle adı...) innerHTML'e girmez;
+ * DOM'a textContent ile, Leaflet ikon HTML'ine esc() ile girer.
  */
 (function () {
   "use strict";
 
+  const G = window.MapGeo;
+
   // ---------- sabitler ----------
-  const CATEGORY_COLOR_VARS = {
-    konser: "--c-konser",
-    tiyatro: "--c-tiyatro",
-    sinema: "--c-sinema",
-    bale: "--c-bale",
-    sergi: "--c-sergi",
-  };
+  const CATEGORY_COLOR_VARS = { konser: "--c-konser", tiyatro: "--c-tiyatro", sinema: "--c-sinema", bale: "--c-bale", sergi: "--c-sergi" };
   const DATE_PRESETS = [
-    { id: "all", name: "Tüm günler" },
+    { id: "all", name: "Tümü" },
     { id: "today", name: "Bugün" },
     { id: "tomorrow", name: "Yarın" },
     { id: "weekend", name: "Bu hafta sonu" },
     { id: "week", name: "Bu hafta" },
     { id: "month", name: "Bu ay" },
+    { id: "custom", name: "Özel tarih" },
   ];
-  const ANKARA_VIEW = { center: [39.925, 32.845], zoom: 12 };
-  const LABEL_ZOOM = 13; // bunun altında pinler sadece nokta
-  const MAH_ZOOM = 14; // bunun üstünde ilçe yerine mahalle sınırları
+  const EXTRAS = [
+    { id: "free", name: "Ücretsiz", sub: "Fiyatı 0 ₺ olanlar", icon: "gift" },
+    { id: "popular", name: "Popüler", sub: "Kullanıcıların en çok kaydettikleri", icon: "flame" },
+    { id: "upcoming", name: "Yaklaşan", sub: "Önümüzdeki 72 saat içinde", icon: "hourglass" },
+  ];
+  const UPCOMING_MS = 72 * 3600 * 1000;
+  const MAH_ZOOM = 13; // bu zoom ve üstünde görünen ilçelerin mahalleleri de çizilir
+  const LABEL_ZOOM = 15; // mekân adları bu zoomdan sonra görünür
+  const MARKER_ZOOM = 10; // il geneli görünümde sadece yoğunluk renkleri; mekânlar yakınlaşınca çıkar
+  const MAH_LABEL_ZOOM = 14; // etkinliği olan mahallelerin adları bu zoomdan sonra yazılır
   const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
   const DAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+  const OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+  ];
+  const MAH_CACHE_PREFIX = "rota-mahalle-v1-";
+  const MAH_CACHE_DAYS = 30;
 
   // ---------- yardımcılar ----------
   const $ = (id) => document.getElementById(id);
   const cssVar = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const colorFor = (catName) => cssVar(CATEGORY_COLOR_VARS[catName] || "--c-default");
+  const catColor = (name) => cssVar(CATEGORY_COLOR_VARS[String(name || "").toLocaleLowerCase("tr-TR")] || "--c-default");
   const titleCase = (s) => (s ? s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) : "");
+  const shortMah = (n) => (n || "").replace(/\s+Mahallesi$/i, " Mh.");
+  const hasCoords = (v) => !!v && v.latitude != null && v.longitude != null && !isNaN(v.latitude) && !isNaN(v.longitude);
+  const isDemo = (e) => String(e.source || "").toLowerCase() === "demo";
 
-  // innerHTML'e girecek her dış metin buradan geçer
   function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[c]);
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
-
-  // Küçük DOM kurucu: el("p", "sinif", "metin") -> metin her zaman textContent
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -61,113 +80,83 @@
   function icon(name, extra) {
     const s = el("span", "ic" + (extra ? " " + extra : ""));
     s.dataset.icon = name;
-    s.innerHTML = RotaIcons.svg(name);
+    s.innerHTML = RotaIcons.svg(name); // sabit ikon listesi, dış veri değil
     return s;
   }
-
-  function formatPrice(p) {
-    if (p === null || p === undefined) return "Fiyat yok";
-    return Number(p) === 0 ? "Ücretsiz" : `₺${Math.round(Number(p))}`;
+  function priceInfo(p) {
+    if (p === null || p === undefined) return { cls: "unknown", text: "Fiyat yok" };
+    return Number(p) === 0 ? { cls: "free", text: "Ücretsiz" } : { cls: "paid", text: `₺${Math.round(Number(p))}` };
   }
-  function startOfDay(d) {
-    const x = new Date(d);
-    x.setHours(0, 0, 0, 0);
-    return x;
-  }
-  function addDays(d, n) {
-    const x = new Date(d);
-    x.setDate(x.getDate() + n);
-    return x;
-  }
-  function timeOf(d) {
-    return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  }
-  // "Bugün • 20:00", "Yarın • 19:30", "Cmt 12 Ara • 20:00"
-  function dateLabel(iso) {
+  const timeOf = (d) => d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  function dayLabel(iso) {
     const d = new Date(iso);
-    const diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
-    const day = diff === 0 ? "Bugün" : diff === 1 ? "Yarın" : `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-    return `${day} • ${timeOf(d)}`;
-  }
-  function relativeDay(iso) {
-    const diff = Math.round((startOfDay(new Date(iso)) - startOfDay(new Date())) / 86400000);
-    if (diff < 0) return "Geçti";
+    const diff = Math.round((G.startOfDay(d) - G.startOfDay(new Date())) / 86400000);
     if (diff === 0) return "Bugün";
     if (diff === 1) return "Yarın";
-    return `${diff} gün sonra`;
+    return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   }
+  const dateLabel = (iso) => `${dayLabel(iso)} • ${timeOf(new Date(iso))}`;
+  const plural = (n, word) => `${n} ${word}`;
 
-  // Tarih aralıkları etkinliğin kendi tarihinden hesaplanır (taslaktaki elle yazılmış "Bugün" etiketleri yerine)
-  function rangeFor(id) {
-    const now = new Date();
-    const today = startOfDay(now);
-    if (id === "today") return [today, addDays(today, 1)];
-    if (id === "tomorrow") return [addDays(today, 1), addDays(today, 2)];
-    if (id === "weekend") {
-      const dow = today.getDay(); // 0 pazar, 6 cumartesi
-      const sat = dow === 0 ? addDays(today, -1) : addDays(today, 6 - dow);
-      return [dow === 0 ? today : sat, addDays(sat, 2)];
-    }
-    if (id === "week") {
-      const dow = today.getDay();
-      return [today, addDays(today, dow === 0 ? 1 : 8 - dow)]; // pazar gecesine kadar
-    }
-    if (id === "month") return [today, new Date(today.getFullYear(), today.getMonth() + 1, 1)];
-    return null;
-  }
-
-  // ---------- ilçe bulma (mekân koordinatı -> ilçe poligonu) ----------
-  function inRing(x, y, ring) {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-  }
-  function inFeature(lng, lat, f) {
-    const g = f.geometry;
-    const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
-    return polys.some((p) => inRing(lng, lat, p[0]) && !p.slice(1).some((hole) => inRing(lng, lat, hole)));
-  }
+  // ---------- ilçeler ----------
   const DISTRICTS = (window.ANKARA_DISTRICTS && window.ANKARA_DISTRICTS.features) || [];
   const districtById = {};
-  DISTRICTS.forEach((f) => (districtById[f.properties.id] = f));
-  function districtOf(venue) {
-    if (!venue || venue.latitude == null || venue.longitude == null) return null;
-    const f = DISTRICTS.find((x) => inFeature(venue.longitude, venue.latitude, x));
-    return f ? f.properties.id : null;
+  DISTRICTS.forEach((f) => {
+    f._bbox = G.bboxOf(f.geometry);
+    districtById[f.properties.id] = f;
+  });
+  const districtList = DISTRICTS.map((f) => ({ id: f.properties.id, name: f.properties.name }));
+  const dName = (id) => (districtById[id] ? districtById[id].properties.name : "");
+
+  function districtOfEvent(e) {
+    const v = e.venue;
+    if (hasCoords(v)) {
+      const f = DISTRICTS.find((x) => G.inBbox(v.longitude, v.latitude, x._bbox) && G.inGeometry(v.longitude, v.latitude, x.geometry));
+      if (f) return f.properties.id;
+      return null; // Ankara dışında
+    }
+    // Koordinat yoksa adresteki ilçe adına bak (yalnızca listede kullanılır, haritaya işaret konmaz)
+    return v ? G.districtFromText(v.address, districtList) : null;
   }
 
   // ---------- durum ----------
   const state = {
     categories: [],
-    events: [], // yaklaşan bütün etkinlikler
-    searchIds: null, // arama yapılmışsa eşleşen id'ler (Set)
+    events: [],
+    loaded: false,
+    loadFailed: false,
+    searchIds: null,
     parsed: null,
-    categoryId: null,
+    catIds: new Set(),
     dateId: "all",
-    districtId: null,
-    activeId: null,
-    activeVenueId: null,
-    relatedIds: new Set(),
-    recs: {}, // eventId -> { reason, score }
-    recOrder: [],
+    custom: { from: "", to: "" },
+    extras: new Set(),
+    scope: { district: null, mah: null, venue: null },
+    sort: "recommended",
+    recs: {},
+    recRank: {},
+    popularIds: new Set(),
+    popularKnown: false,
     detailCache: {},
-    collapsed: false,
+    similarCache: {},
+    searchCache: new Map(),
+    previewId: null,
+    extra: {}, // benzer etkinliklerden gelen, ana listede olmayan özetler
   };
   const user = Api.currentUser();
 
   // ---------- harita ----------
-  const map = L.map("map", { zoomControl: false, minZoom: 8, maxZoom: 19 }).setView(ANKARA_VIEW.center, ANKARA_VIEW.zoom);
+  const map = L.map("map", { zoomControl: false, minZoom: 7, maxZoom: 19, zoomSnap: 0.25, wheelPxPerZoomLevel: 90 });
+  map.createPane("districtPane").style.zIndex = 405;
+  map.createPane("mahPane").style.zIndex = 410;
+  map.createPane("labelPane").style.zIndex = 590;
+  map.getPane("labelPane").style.pointerEvents = "none";
+
   const esri = (svc, opts) =>
     L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, Object.assign({ maxZoom: 19 }, opts));
   const esriAttr = "Esri, HERE, Garmin, © OpenStreetMap katkıcıları";
   const bases = {
-    // İrem'in koyu görünümü: Esri sokak haritasının renkleri ters çevrilir
-    dark: esri("World_Street_Map", { className: "dark-tiles", attribution: esriAttr }),
-    // Varsayılan görünüm: OpenFreeMap "liberty" vektör stili (Apple Haritalar'a yakın sade görünüm,
-    // anahtar gerekmez). MapLibre yüklenemezse Esri sokak haritasına düşer.
+    // Varsayılan: OpenFreeMap "liberty" vektör stili (anahtar gerekmez); MapLibre yoksa Esri sokak.
     light: L.maplibreGL
       ? L.maplibreGL({
           style: "https://tiles.openfreemap.org/styles/liberty",
@@ -178,513 +167,1013 @@
       esri("World_Imagery", { attribution: "Uydu: Esri, Maxar, Earthstar Geographics" }),
       esri("Reference/World_Boundaries_and_Places", { pane: "overlayPane" }),
     ]),
+    dark: esri("World_Street_Map", { className: "dark-tiles", attribution: esriAttr }), // İrem'in koyu görünümü
   };
   let currentBase = "light";
+  // Harita görünümü belli olmadan MapLibre katmanı kurulmaz: önce Ankara'ya odaklan
+  const ANKARA_BOUNDS = L.geoJSON(window.ANKARA_DISTRICTS).getBounds();
+  map.fitBounds(ANKARA_BOUNDS, { padding: [16, 16] });
+  // Katman her eklendiğinde (altlık değiştirip geri dönünce de) sadeleştir
+  if (bases.light.getMaplibreMap) bases.light.on("add", () => softenBasemap(bases.light));
   bases.light.addTo(map);
-  softenRoads(bases.light);
+  map.getContainer().classList.add("base-light");
 
-  // Liberty stilinde yollar sarı/turuncu ve çok belirgin. Apple Haritalar'daki gibi yolları beyaz,
-  // kenar çizgilerini soluk gri yapar ve yol numarası tabelalarını (D140, O-20...) gizler.
-  function softenRoads(layer) {
-    if (!layer.getMaplibreMap) return; // Esri yedeğine düşüldüyse yapılacak bir şey yok
-    const gl = layer.getMaplibreMap();
+  // Liberty stilini sadeleştir: yollar beyaz, yol numarası tabelaları gizli, POI simgeleri kapalı.
+  // Böylece yoğunluk renkleri ve mekân işaretleri öne çıkar.
+  function softenBasemap(layer) {
+    const gl = layer.getMaplibreMap && layer.getMaplibreMap();
+    if (!gl) return;
     const apply = () => {
       (gl.getStyle().layers || []).forEach((ly) => {
         const id = ly.id;
-        if (ly.type === "line" && /road|highway|bridge|tunnel/.test(id) && !/rail|path|track|ferry/.test(id)) {
-          gl.setPaintProperty(id, "line-color", /casing/.test(id) ? "#DEDBD5" : "#FFFFFF");
-        } else if (ly.type === "symbol" && /shield/.test(id)) {
-          gl.setLayoutProperty(id, "visibility", "none");
+        try {
+          if (ly.type === "line" && /road|highway|bridge|tunnel/.test(id) && !/rail|path|track|ferry/.test(id)) {
+            gl.setPaintProperty(id, "line-color", /casing/.test(id) ? "#DEDBD5" : "#FFFFFF");
+          } else if (ly.type === "symbol" && /shield|poi/.test(id)) {
+            gl.setLayoutProperty(id, "visibility", "none");
+          }
+        } catch (err) {
+          /* stil değişmişse o katmanı atla */
         }
       });
     };
     if (gl.isStyleLoaded()) apply();
     else gl.once("load", apply);
   }
-  map.getContainer().classList.add("base-light");
 
   function setBase(name) {
     if (name === currentBase) return;
     map.removeLayer(bases[currentBase]);
     bases[name].addTo(map);
-    map.getContainer().classList.remove("base-" + currentBase);
-    map.getContainer().classList.add("base-" + name);
+    map.getContainer().classList.replace("base-" + currentBase, "base-" + name);
     currentBase = name;
-    document.querySelectorAll(".base-toggle button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.base === name));
-    styleDistricts();
+    document.querySelectorAll(".base-toggle button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.base === name)));
+    restyleAreas();
   }
   document.querySelectorAll(".base-toggle button").forEach((b) => (b.onclick = () => setBase(b.dataset.base)));
 
-  // İlçe sınırları (gerçek sınırlar, js/ankara-districts.js)
+  // ---------- yoğunluk renkleri ----------
+  let DENSITY = [];
+  function densityColors() {
+    DENSITY = ["", cssVar("--d1"), cssVar("--d2"), cssVar("--d3"), cssVar("--d4"), cssVar("--d5")];
+  }
+  densityColors();
+  const fillAlpha = () => (currentBase === "sat" ? 0.5 : currentBase === "dark" ? 0.42 : 0.55);
+  const edgeColor = () => (currentBase === "light" ? "#FFFFFF" : "rgba(255,255,255,.85)");
+
+  // ---------- ilçe katmanı ----------
+  let hoverDistrict = null;
   const districtLayer = L.geoJSON(window.ANKARA_DISTRICTS, {
+    pane: "districtPane",
+    className: "area",
     style: () => ({}),
     onEachFeature: (f, layer) => {
-      layer.bindTooltip(f.properties.name, { sticky: true, direction: "top", className: "ev-tip" });
-      layer.on("click", () => selectDistrict(f.properties.id));
-      layer.on("mouseover", () => {
-        if (map.getZoom() < MAH_ZOOM && state.districtId !== f.properties.id) layer.setStyle({ fillOpacity: 0.06 });
+      layer.on("add", () => {
+        const p = layer.getElement();
+        if (p) {
+          p.setAttribute("data-district", f.properties.id);
+          p.setAttribute("aria-label", f.properties.name + " ilçesi");
+        }
       });
-      layer.on("mouseout", () => styleDistricts());
+      layer.bindTooltip(() => areaTip(f.properties.name, state.counts ? state.counts.district[f.properties.id] || 0 : 0), {
+        sticky: true,
+        direction: "top",
+        className: "area-tip",
+        offset: [0, -6],
+      });
+      layer.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        selectDistrict(f.properties.id, true);
+      });
+      layer.on("mouseover", () => {
+        hoverDistrict = f.properties.id;
+        styleDistrict(layer);
+      });
+      layer.on("mouseout", () => {
+        hoverDistrict = null;
+        styleDistrict(layer);
+      });
     },
   }).addTo(map);
 
-  function styleDistricts() {
-    const zoomedIn = map.getZoom() >= MAH_ZOOM;
-    const line = currentBase === "sat" ? "#FFFFFF" : currentBase === "dark" ? "#F2B8A8" : "#C84B31";
-    districtLayer.eachLayer((l) => {
-      const sel = l.feature.properties.id === state.districtId;
-      l.setStyle({
-        color: line,
-        weight: sel ? 2.5 : 1,
-        opacity: zoomedIn ? 0 : sel ? 0.9 : 0.22,
-        dashArray: null,
-        fillColor: "#C84B31",
-        fillOpacity: sel && !zoomedIn ? 0.05 : 0,
-      });
-      if (l._path) l._path.style.pointerEvents = zoomedIn ? "none" : "";
-    });
+  function areaTip(name, n) {
+    const box = el("div");
+    box.append(el("b", null, name), el("span", null, ` · ${n ? plural(n, "etkinlik") : "etkinlik yok"}`));
+    return box;
   }
 
-  // Mahalle sınırları: zoom 14+ olunca OpenStreetMap'ten (Overpass API) canlı çekilir (prototipten)
-  const mahLayer = L.layerGroup();
-  const seenRel = new Set();
-  const loadedBoxes = [];
-  let mahLoading = false;
-  const OVERPASS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-  ];
-  const shortName = (n) => (n || "").replace(/\s+Mahallesi$/i, " Mh.");
-  async function loadMahalleBounds() {
-    if (mahLoading || map.getZoom() < MAH_ZOOM) return;
-    const view = map.getBounds();
-    if (loadedBoxes.some((b) => b.contains(view))) return;
-    const box = view.pad(0.3);
-    const q = `[out:json][timeout:25];rel["boundary"="administrative"]["admin_level"~"^(8|9|10)$"]["name"](${box.getSouth()},${box.getWest()},${box.getNorth()},${box.getEast()});out geom;`;
-    mahLoading = true;
-    setStatus("Mahalle sınırları yükleniyor…");
+  function styleDistrict(layer) {
+    const id = layer.feature.properties.id;
+    const c = state.counts || { district: {}, maxDistrict: 0 };
+    const n = c.district[id] || 0;
+    const cls = G.densityClass(n, c.maxDistrict);
+    const sel = state.scope.district === id;
+    const other = !!state.scope.district && !sel;
+    const mahShown = mahVisible.has(id) && mahData[id] && mahData[id].status === "ready" && mahData[id].features.length;
+    const hover = hoverDistrict === id;
+    let fillOpacity = cls ? fillAlpha() : currentBase === "light" ? 0.0 : 0.05;
+    if (other) fillOpacity *= 0.35;
+    if (mahShown) fillOpacity = 0; // mahalle renkleri görünsün
+    if (hover && !mahShown) fillOpacity = Math.min(0.85, fillOpacity + 0.18);
+    layer.setStyle({
+      fillColor: cls ? DENSITY[cls] : "#FFFFFF",
+      fillOpacity: fillOpacity,
+      color: sel ? "#1B1A22" : hover ? "#3D3B47" : cls ? edgeColor() : "#8E8A99",
+      weight: sel ? 2.6 : hover ? 1.8 : cls ? 1.2 : 0.8,
+      opacity: sel ? 0.95 : hover ? 0.9 : cls ? 0.95 : 0.45,
+    });
+    if (sel) layer.bringToFront();
+  }
+  function styleDistricts() {
+    districtLayer.eachLayer(styleDistrict);
+  }
+
+  // ---------- mahalle katmanları ----------
+  const mahData = {}; // ilçe id -> { status: loading|ready|failed, features, layer, source, failedAt }
+  const mahVisible = new Set(); // mahallesi şu an çizili ilçeler
+  const mahLabels = L.layerGroup().addTo(map);
+  let hoverMah = null;
+  let overpassBusy = Promise.resolve();
+
+  function readMahCache(id) {
+    try {
+      const raw = localStorage.getItem(MAH_CACHE_PREFIX + id);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || Date.now() - obj.ts > MAH_CACHE_DAYS * 86400000) return null;
+      return obj.fc;
+    } catch (err) {
+      return null;
+    }
+  }
+  function writeMahCache(id, fc) {
+    try {
+      localStorage.setItem(MAH_CACHE_PREFIX + id, JSON.stringify({ ts: Date.now(), fc: fc }));
+    } catch (err) {
+      /* depolama dolu olabilir; sadece bu oturumda bellekte kalır */
+    }
+  }
+
+  // data/mahalleler/index.json hangi ilçelerin dosyası olduğunu söyler (olmayan dosyaya istek atıp
+  // konsolda 404 hatası üretmemek için). Betik çalıştırılmadıysa liste boştur.
+  let localIndex = null;
+  async function localMahalleIds() {
+    if (!localIndex) {
+      localIndex = fetch("../data/mahalleler/index.json", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : { districts: [] }))
+        .then((j) => new Set((j && j.districts) || []))
+        .catch(() => new Set());
+    }
+    return localIndex;
+  }
+
+  async function fetchLocalMahalle(id) {
+    if (location.protocol === "file:") return null;
+    if (!(await localMahalleIds()).has(id)) return null;
+    try {
+      const r = await fetch(`../data/mahalleler/${encodeURIComponent(id)}.json`, { cache: "force-cache" });
+      if (!r.ok) return null;
+      const fc = await r.json();
+      return fc && Array.isArray(fc.features) ? fc : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // Overpass: ilçenin kutusundaki mahalle (admin_level 8) ilişkileri; iç noktası ilçede olanlar kalır.
+  async function fetchOverpassMahalle(id) {
+    const f = districtById[id];
+    const [w, s, e, n] = f._bbox;
+    const q = `[out:json][timeout:60];rel["boundary"="administrative"]["admin_level"="8"]["name"](${s},${w},${n},${e});out geom;`;
+    let lastErr = null;
     for (const url of OVERPASS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 65000);
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 20000);
         const r = await fetch(url, {
           method: "POST",
           body: "data=" + encodeURIComponent(q),
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           signal: ctrl.signal,
         });
-        clearTimeout(timer);
-        if (!r.ok) throw new Error(String(r.status));
+        if (!r.ok) throw new Error("HTTP " + r.status);
         const j = await r.json();
-        j.elements.forEach((rel) => {
-          if (seenRel.has(rel.id) || !rel.members) return;
-          seenRel.add(rel.id);
-          const lines = rel.members
+        const features = [];
+        (j.elements || []).forEach((rel) => {
+          const ways = (rel.members || [])
             .filter((m) => m.type === "way" && m.geometry && m.role !== "inner")
-            .map((m) => m.geometry.map((p) => [p.lat, p.lon]));
-          if (!lines.length) return;
-          const pl = L.polyline(lines, { color: "#B45309", weight: 1.2, opacity: 0.7, interactive: false }).addTo(mahLayer);
-          const c = rel.bounds
-            ? [(rel.bounds.minlat + rel.bounds.maxlat) / 2, (rel.bounds.minlon + rel.bounds.maxlon) / 2]
-            : pl.getBounds().getCenter();
-          // setContent'e string yerine element veriyoruz: mahalle adı dış veri
-          L.tooltip({ permanent: true, direction: "center", className: "mah-label", interactive: false })
-            .setLatLng(c)
-            .setContent(el("span", null, shortName(rel.tags && rel.tags.name)))
-            .addTo(mahLayer);
+            .map((m) => m.geometry.map((p) => [p.lon, p.lat]));
+          const rings = G.assembleRings(ways);
+          if (!rings.length) return;
+          const geom = { type: "MultiPolygon", coordinates: rings.map((ring) => [ring]) };
+          const ip = G.interiorPoint(geom);
+          if (!ip || !G.inGeometry(ip[0], ip[1], f.geometry)) return;
+          features.push({ type: "Feature", properties: { osm_id: rel.id, name: (rel.tags && rel.tags.name) || "" }, geometry: geom });
         });
-        loadedBoxes.push(box);
-        setStatus("");
-        mahLoading = false;
-        return;
+        features.sort((a, b) => a.properties.name.localeCompare(b.properties.name, "tr"));
+        return { type: "FeatureCollection", district: id, features: features };
       } catch (err) {
-        /* sıradaki sunucuyu dene */
+        lastErr = err;
+      } finally {
+        clearTimeout(timer);
       }
     }
-    mahLoading = false;
-    setStatus("Mahalle sınırları alınamadı, biraz sonra tekrar dene", true, 4000);
+    throw lastErr || new Error("Overpass");
   }
 
-  function syncZoom() {
-    const z = map.getZoom();
-    map.getContainer().classList.toggle("z-low", z < LABEL_ZOOM);
-    styleDistricts();
-    if (z >= MAH_ZOOM) {
-      if (!map.hasLayer(mahLayer)) mahLayer.addTo(map);
-      loadMahalleBounds();
-    } else {
-      map.removeLayer(mahLayer);
-    }
+  function ensureMahalle(id) {
+    const cur = mahData[id];
+    if (cur && (cur.status === "ready" || cur.status === "loading")) return;
+    if (cur && cur.status === "failed" && Date.now() - cur.failedAt < 60000) return; // hemen tekrar deneme
+    mahData[id] = { status: "loading", features: [] };
+    renderLegend();
+    (async () => {
+      let fc = await fetchLocalMahalle(id);
+      let source = "local";
+      if (!fc) {
+        fc = readMahCache(id);
+        source = "cache";
+      }
+      if (!fc) {
+        // Overpass'a aynı anda tek istek
+        const job = overpassBusy.then(() => fetchOverpassMahalle(id));
+        overpassBusy = job.catch(() => {});
+        try {
+          fc = await job;
+          source = "overpass";
+          writeMahCache(id, fc);
+        } catch (err) {
+          mahData[id] = { status: "failed", features: [], failedAt: Date.now() };
+          renderLegend();
+          return;
+        }
+      }
+      buildMahalle(id, fc, source);
+    })();
   }
-  map.on("zoomend", syncZoom);
+
+  function buildMahalle(id, fc, source) {
+    const features = fc.features.filter((f) => f.geometry && (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon"));
+    features.forEach((f, i) => {
+      f.properties._key = `${id}:${i}`;
+      f._bbox = G.bboxOf(f.geometry);
+    });
+    const layer = L.geoJSON(
+      { type: "FeatureCollection", features: features },
+      {
+        pane: "mahPane",
+        className: "area",
+        style: () => ({}),
+        smoothFactor: 1.2,
+        onEachFeature: (f, lyr) => {
+          lyr.bindTooltip(() => areaTip(shortMah(f.properties.name), state.counts ? state.counts.mah[f.properties._key] || 0 : 0), {
+            sticky: true,
+            direction: "top",
+            className: "area-tip",
+            offset: [0, -6],
+          });
+          lyr.on("click", (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            selectMahalle(f.properties._key, true);
+          });
+          lyr.on("mouseover", () => {
+            hoverMah = f.properties._key;
+            styleMah(lyr);
+          });
+          lyr.on("mouseout", () => {
+            hoverMah = null;
+            styleMah(lyr);
+          });
+        },
+      }
+    );
+    mahData[id] = { status: "ready", features: features, layer: layer, source: source };
+    // bu ilçedeki etkinliklere mahalle ata
+    state.events.concat(Object.values(state.extra)).forEach((e) => {
+      if (e._district === id && hasCoords(e.venue)) assignMah(e, id);
+    });
+    syncMahalleVisibility();
+    refresh({ list: true, markers: false });
+  }
+
+  function assignMah(e, id) {
+    const d = mahData[id];
+    if (!d || d.status !== "ready") return;
+    const v = e.venue;
+    const f = d.features.find((x) => G.inBbox(v.longitude, v.latitude, x._bbox) && G.inGeometry(v.longitude, v.latitude, x.geometry));
+    e._mah = f ? f.properties._key : null;
+    e._mahName = f ? f.properties.name : null;
+  }
+  function mahFeature(key) {
+    if (!key) return null;
+    const id = key.split(":")[0];
+    const d = mahData[id];
+    return d && d.features ? d.features.find((f) => f.properties._key === key) || null : null;
+  }
+
+  function styleMah(lyr) {
+    const key = lyr.feature.properties._key;
+    const c = state.counts || { mah: {}, maxMah: 0 };
+    const n = c.mah[key] || 0;
+    const cls = G.densityClass(n, c.maxMah);
+    const sel = state.scope.mah === key;
+    const hover = hoverMah === key;
+    let fo = cls ? fillAlpha() : currentBase === "light" ? 0.12 : 0.06;
+    if (hover) fo = Math.min(0.85, fo + 0.2);
+    lyr.setStyle({
+      fillColor: cls ? DENSITY[cls] : "#FFFFFF",
+      fillOpacity: fo,
+      color: sel ? "#1B1A22" : hover ? "#3D3B47" : cls ? edgeColor() : "#9C98A6",
+      weight: sel ? 2.4 : hover ? 1.6 : 0.8,
+      opacity: sel ? 0.95 : hover ? 0.9 : cls ? 0.95 : 0.55,
+    });
+    if (sel || hover) lyr.bringToFront();
+  }
+
+  function syncMahalleVisibility() {
+    const want = new Set();
+    if (state.scope.district) want.add(state.scope.district);
+    if (map.getZoom() >= MAH_ZOOM) {
+      const vb = map.getBounds();
+      DISTRICTS.forEach((f) => {
+        const b = f._bbox;
+        if (vb.intersects(L.latLngBounds([b[1], b[0]], [b[3], b[2]]))) want.add(f.properties.id);
+      });
+    }
+    want.forEach((id) => ensureMahalle(id));
+    Object.keys(mahData).forEach((id) => {
+      const d = mahData[id];
+      if (!d.layer) return;
+      const show = want.has(id);
+      if (show && !map.hasLayer(d.layer)) d.layer.addTo(map);
+      if (!show && map.hasLayer(d.layer)) map.removeLayer(d.layer);
+    });
+    mahVisible.clear();
+    want.forEach((id) => mahVisible.add(id));
+    restyleAreas();
+  }
+
+  // Etkinliği olan mahallelerin adları (yalnızca çizili olanlar)
+  function renderMahLabels() {
+    mahLabels.clearLayers();
+    if (!state.counts || map.getZoom() < MAH_LABEL_ZOOM) return; // uzaktan bakınca ad yerine ipucu yeterli
+    mahVisible.forEach((id) => {
+      const d = mahData[id];
+      if (!d || d.status !== "ready" || !map.hasLayer(d.layer)) return;
+      d.features.forEach((f) => {
+        const n = state.counts.mah[f.properties._key] || 0;
+        if (!n && state.scope.mah !== f.properties._key) return;
+        if (!f._center) {
+          const p = G.interiorPoint(f.geometry);
+          f._center = p ? [p[1], p[0]] : null;
+        }
+        if (!f._center) return;
+        L.tooltip({ permanent: true, direction: "center", className: "mah-label", interactive: false, pane: "labelPane" })
+          .setLatLng(f._center)
+          .setContent(el("span", null, shortMah(f.properties.name)))
+          .addTo(mahLabels);
+      });
+    });
+  }
+
+  function restyleAreas() {
+    styleDistricts();
+    Object.keys(mahData).forEach((id) => {
+      const d = mahData[id];
+      if (d.layer && map.hasLayer(d.layer)) d.layer.eachLayer(styleMah);
+    });
+    renderMahLabels();
+    renderLegend();
+  }
+
+  let moveTimer;
+  function syncMarkerZoom() {
+    const z = map.getZoom();
+    map.getContainer().classList.toggle("z-high", z >= LABEL_ZOOM);
+    if (z >= MARKER_ZOOM && !map.hasLayer(markerLayer)) markerLayer.addTo(map);
+    if (z < MARKER_ZOOM && map.hasLayer(markerLayer)) map.removeLayer(markerLayer);
+  }
+  map.on("zoomend", () => {
+    syncMarkerZoom();
+    renderLegend();
+  });
   map.on("moveend", () => {
-    if (map.getZoom() >= MAH_ZOOM) loadMahalleBounds();
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(syncMahalleVisibility, 250); // kaydırma bitince, tek sefer
+  });
+  map.on("click", () => {
+    if (state.previewId) closePreview();
   });
 
-  // ---------- durum mesajı ----------
-  let statusTimer;
-  let loadError = false; // etkinlikler yüklenemediyse bu mesaj ekranda kalır
-  function setStatus(text, isError, hideAfter) {
-    const s = $("mapStatus");
-    if (loadError && !s.hidden && s.classList.contains("error")) return;
-    clearTimeout(statusTimer);
-    s.textContent = text || "";
-    s.hidden = !text;
-    s.classList.toggle("error", !!isError);
-    if (text && hideAfter) statusTimer = setTimeout(() => (s.hidden = true), hideAfter);
+  // ---------- mekân işaretleri ----------
+  const clusterOk = typeof L.markerClusterGroup === "function";
+  const markerLayer = clusterOk
+    ? L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 46,
+        spiderfyOnMaxZoom: true,
+        disableClusteringAtZoom: 16,
+        chunkedLoading: true,
+        iconCreateFunction: (cluster) => {
+          const total = cluster.getAllChildMarkers().reduce((s, m) => s + (m.options.evCount || 1), 0);
+          const size = total < 10 ? 36 : total < 50 ? 42 : 50;
+          return L.divIcon({ html: `<div class="cl">${total}</div>`, className: "cl-wrap", iconSize: [size, size] });
+        },
+      })
+    : L.layerGroup();
+  const markerByVenue = {};
+
+  function renderMarkers(list) {
+    markerLayer.clearLayers();
+    Object.keys(markerByVenue).forEach((k) => delete markerByVenue[k]);
+    const byVenue = {};
+    list.forEach((e) => {
+      if (hasCoords(e.venue) && e._district) (byVenue[e.venue.id] = byVenue[e.venue.id] || []).push(e);
+    });
+    const activeVenue = activeVenueId();
+    const markers = Object.values(byVenue).map((evs) => {
+      const v = evs[0].venue;
+      const n = evs.length;
+      const main = evs.slice().sort((a, b) => new Date(a.start_date) - new Date(b.start_date))[0];
+      const inScope = evs.some(inScopeEvent);
+      const demo = evs.every(isDemo);
+      const cls = "vm" + (v.id === activeVenue ? " is-active" : "") + (!inScope ? " is-dim" : "") + (demo ? " is-demo" : "");
+      const html =
+        `<div class="${cls}" style="--c:${esc(catColor(main.category.name))}">` +
+        `<span class="core"></span><span class="lbl">${esc(v.name)}</span>` +
+        (n > 1 ? `<span class="n">${n}</span>` : "") +
+        `</div>`;
+      const m = L.marker([v.latitude, v.longitude], {
+        icon: L.divIcon({ html: html, className: "vm-wrap", iconSize: [0, 0], iconAnchor: [0, 0] }),
+        title: `${v.name} · ${plural(n, "etkinlik")}${demo ? " (demo)" : ""}`,
+        keyboard: true,
+        zIndexOffset: v.id === activeVenue ? 1000 : inScope ? 100 : 0,
+        evCount: n,
+      });
+      m.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        selectVenue(v.id, true);
+      });
+      markerByVenue[v.id] = m;
+      return m;
+    });
+    if (clusterOk) markerLayer.addLayers(markers);
+    else markers.forEach((m) => markerLayer.addLayer(m));
+  }
+
+  function activeVenueId() {
+    if (state.scope.venue) return state.scope.venue;
+    if (state.previewId) {
+      const e = findEvent(state.previewId);
+      if (e && e.venue) return e.venue.id;
+    }
+    return null;
   }
 
   // ---------- filtreleme ----------
-  // except: sayıları hesaplarken o filtreyi yok say (ör. kategori çubuğundaki sayılar)
-  function filtered(except) {
-    const range = except === "date" ? null : rangeFor(state.dateId);
-    return state.events.filter((e) => {
-      if (state.searchIds && !state.searchIds.has(e.id)) return false;
-      if (except !== "category" && state.categoryId !== null && e.category.id !== state.categoryId) return false;
-      if (except !== "district" && state.districtId && e._district !== state.districtId) return false;
-      if (range) {
+  function passes(e, except) {
+    if (state.searchIds && !state.searchIds.has(e.id)) return false;
+    if (except !== "category" && state.catIds.size && !state.catIds.has(e.category.id)) return false;
+    if (except !== "date") {
+      const r = G.dateRange(state.dateId, new Date(), state.custom);
+      if (r) {
         const d = new Date(e.start_date);
-        if (d < range[0] || d >= range[1]) return false;
+        if (d < r[0] || d >= r[1]) return false;
       }
-      return true;
-    });
-  }
-
-  // ---------- pinler ----------
-  const pinLayer = L.layerGroup().addTo(map);
-  function renderPins() {
-    pinLayer.clearLayers();
-    const byVenue = {};
-    filtered().forEach((e) => {
-      if (e.venue && e.venue.latitude != null && e.venue.longitude != null) {
-        (byVenue[e.venue.id] = byVenue[e.venue.id] || []).push(e);
-      }
-    });
-    Object.values(byVenue).forEach((evs) => {
-      const main = evs[0];
-      const isActive = evs.some((e) => e.id === state.activeId) || main.venue.id === state.activeVenueId;
-      const isRelated = !isActive && evs.some((e) => state.relatedIds.has(e.id));
-      const label = evs.length === 1 ? `${main.venue.name} • ${timeOf(new Date(main.start_date))}` : main.venue.name;
-      const html =
-        `<div class="pin-pill${isActive ? " is-active" : ""}${isRelated ? " is-related" : ""}">` +
-        `<span class="pin-dot" style="background:${colorFor(main.category.name)}"></span>` +
-        `<span class="pin-label">${esc(label)}</span>` +
-        (evs.length > 1 ? `<span class="pin-count">${evs.length}</span>` : "") +
-        `</div>`;
-      const marker = L.marker([main.venue.latitude, main.venue.longitude], {
-        icon: L.divIcon({ html, className: "pin-wrap", iconSize: [0, 0], iconAnchor: [0, 0] }),
-        zIndexOffset: isActive ? 1000 : isRelated ? 500 : 100,
-        keyboard: true,
-        title: main.venue.name,
-      });
-      marker.on("click", (ev) => {
-        L.DomEvent.stopPropagation(ev);
-        if (evs.length === 1) selectEvent(main.id, true);
-        else openVenue(main.venue, evs);
-      });
-      marker.addTo(pinLayer);
-    });
-  }
-
-  // ---------- kategori çubuğu ----------
-  function renderCategoryBar() {
-    const bar = $("categoryBar");
-    bar.textContent = "";
-    const base = filtered("category");
-    const mk = (label, id, color) => {
-      const b = el("button", "cat-btn");
-      b.setAttribute("aria-pressed", state.categoryId === id);
-      if (color) {
-        const d = el("span", "dot");
-        d.style.background = color;
-        b.appendChild(d);
-      }
-      b.appendChild(el("span", null, label));
-      const n = id === null ? base.length : base.filter((e) => e.category.id === id).length;
-      b.appendChild(el("span", "count", String(n)));
-      b.onclick = () => {
-        state.categoryId = id;
-        update();
-      };
-      return b;
-    };
-    bar.appendChild(mk("Tümü", null));
-    state.categories.forEach((c) => bar.appendChild(mk(titleCase(c.name), c.id, colorFor(c.name))));
-  }
-
-  // ---------- tarih menüsü ----------
-  const dateBtn = $("dateFilterBtn");
-  const dateMenu = $("dateMenu");
-  function renderDateMenu() {
-    const base = filtered("date");
-    dateMenu.textContent = "";
-    DATE_PRESETS.forEach((p) => {
-      const r = rangeFor(p.id);
-      const n = r ? base.filter((e) => new Date(e.start_date) >= r[0] && new Date(e.start_date) < r[1]).length : base.length;
-      const li = el("li");
-      const b = el("button");
-      b.setAttribute("role", "option");
-      b.setAttribute("aria-selected", state.dateId === p.id);
-      b.append(el("span", null, p.name), el("span", "count", String(n)));
-      b.onclick = () => {
-        state.dateId = p.id;
-        closeDateMenu();
-        update();
-      };
-      li.appendChild(b);
-      dateMenu.appendChild(li);
-    });
-    $("dateFilterLabel").textContent = DATE_PRESETS.find((p) => p.id === state.dateId).name;
-  }
-  function openDateMenu() {
-    renderDateMenu();
-    const r = dateBtn.getBoundingClientRect();
-    dateMenu.style.top = r.bottom + 6 + "px";
-    dateMenu.style.left = Math.min(r.left, window.innerWidth - 216) + "px";
-    dateMenu.hidden = false;
-    dateBtn.setAttribute("aria-expanded", "true");
-  }
-  function closeDateMenu() {
-    dateMenu.hidden = true;
-    dateBtn.setAttribute("aria-expanded", "false");
-  }
-  dateBtn.onclick = (e) => {
-    e.stopPropagation();
-    dateMenu.hidden ? openDateMenu() : closeDateMenu();
-  };
-  document.addEventListener("click", (e) => {
-    if (!dateMenu.hidden && !dateMenu.contains(e.target)) closeDateMenu();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (!dateMenu.hidden) closeDateMenu();
-    else if (state.activeId || state.activeVenueId) closeDrawer();
-  });
-
-  // ---------- ilçe paneli ----------
-  function renderDistricts() {
-    const list = $("districtList");
-    list.textContent = "";
-    const base = filtered("district");
-    const counts = {};
-    base.forEach((e) => {
-      if (e._district) counts[e._district] = (counts[e._district] || 0) + 1;
-    });
-    const mk = (label, id, n) => {
-      const b = el("button", "district-btn");
-      b.setAttribute("aria-pressed", state.districtId === id);
-      b.append(el("span", null, label), el("span", "count", String(n)));
-      b.onclick = () => selectDistrict(id);
-      return b;
-    };
-    list.appendChild(mk("Tümü", null, base.length));
-    const ids = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-    // seçili ilçe filtre yüzünden 0'a düşse de listede kalsın
-    if (state.districtId && !counts[state.districtId]) ids.push(state.districtId);
-    ids.forEach((id) => list.appendChild(mk(districtById[id].properties.name, id, counts[id] || 0)));
-    if (!ids.length) list.appendChild(el("div", "district-empty", "Bu filtrede etkinlik yok"));
-  }
-
-  function selectDistrict(id) {
-    state.districtId = state.districtId === id ? null : id;
-    closeDrawer(true);
-    if (state.districtId) {
-      const layer = districtLayer.getLayers().find((l) => l.feature.properties.id === state.districtId);
-      if (layer) map.flyToBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 14, duration: 0.8 });
-    } else {
-      map.flyTo(ANKARA_VIEW.center, ANKARA_VIEW.zoom, { duration: 0.8 });
     }
-    update();
+    for (const x of state.extras) {
+      if (except === x) continue;
+      if (!passesExtra(e, x)) return false;
+    }
+    return true;
+  }
+  function passesExtra(e, id) {
+    if (id === "free") return e.price !== null && e.price !== undefined && Number(e.price) === 0;
+    if (id === "popular") return state.popularIds.has(e.id);
+    if (id === "upcoming") {
+      const t = new Date(e.start_date).getTime() - Date.now();
+      return t >= -3 * 3600 * 1000 && t <= UPCOMING_MS;
+    }
+    return true;
+  }
+  const filtered = (except) => state.events.filter((e) => passes(e, except));
+
+  function inScopeEvent(e) {
+    const s = state.scope;
+    if (s.venue) return !!e.venue && e.venue.id === s.venue;
+    if (s.mah) return e._mah === s.mah;
+    if (s.district) return e._district === s.district;
+    return true;
   }
 
-  // ---------- alt şerit ----------
-  function renderStrip() {
-    const strip = $("curatedStripContent");
-    const list = filtered();
-    $("visibleCountBadge").textContent = `• ${list.length} etkinlik haritada`;
-    $("curatedTitle").textContent = user ? "Senin için" : "Öne çıkanlar";
-    strip.textContent = "";
-    if (!list.length) {
-      strip.appendChild(
-        el("div", "strip-empty", state.events.length ? "Bu filtrelere uyan etkinlik yok. Filtreleri gevşetmeyi dene." : "Gösterilecek etkinlik yok.")
-      );
+  function computeCounts(list) {
+    const district = {};
+    const mah = {};
+    list.forEach((e) => {
+      if (e._district) district[e._district] = (district[e._district] || 0) + 1;
+      if (e._mah) mah[e._mah] = (mah[e._mah] || 0) + 1;
+    });
+    const maxOf = (o) => Object.values(o).reduce((m, v) => Math.max(m, v), 0);
+    return { district: district, mah: mah, maxDistrict: maxOf(district), maxMah: maxOf(mah) };
+  }
+
+  // ---------- sol panel: filtreler ----------
+  function renderCategories() {
+    const box = $("categoryList");
+    box.textContent = "";
+    const base = filtered("category");
+    if (!state.categories.length) {
+      box.appendChild(el("p", "muted-small", state.loadFailed ? "Kategoriler alınamadı." : "Kategori yok."));
       return;
     }
-    // Önce öneri motorunun sırası, sonra tarihe göre
-    const rank = (e) => (state.recs[e.id] ? state.recOrder.indexOf(e.id) : 1000 + new Date(e.start_date).getTime() / 1e12);
-    list
-      .slice()
-      .sort((a, b) => rank(a) - rank(b))
-      .slice(0, 8)
-      .forEach((e) => {
-        const card = el("button", "card" + (e.id === state.activeId ? " is-active" : ""));
-        card.appendChild(thumb(e));
-        const t = el("div", "card-text");
-        const meta = el("div", "card-meta");
-        const d = el("span", "dot");
-        d.style.background = colorFor(e.category.name);
-        meta.append(d, el("span", null, dateLabel(e.start_date)));
-        t.append(meta, el("p", "card-title", e.title), el("p", "card-sub", e.venue ? e.venue.name : "Mekân belirtilmemiş"));
-        if (state.recs[e.id]) t.appendChild(el("p", "card-reason", state.recs[e.id].reason));
-        card.appendChild(t);
-        card.onclick = () => selectEvent(e.id, true);
-        strip.appendChild(card);
-      });
+    state.categories.forEach((c) => {
+      const n = base.filter((e) => e.category.id === c.id).length;
+      const b = el("button", "cat-row" + (n ? "" : " is-empty"));
+      b.setAttribute("aria-pressed", String(state.catIds.has(c.id)));
+      b.style.setProperty("--cat", catColor(c.name));
+      const dot = el("span", "dot");
+      dot.style.background = catColor(c.name);
+      b.append(el("span", "check"), dot, el("span", "name", titleCase(c.name)), el("span", "count", String(n)));
+      b.onclick = () => {
+        if (state.catIds.has(c.id)) state.catIds.delete(c.id);
+        else state.catIds.add(c.id);
+        refresh();
+      };
+      box.appendChild(b);
+    });
   }
 
-  function thumb(e) {
-    const box = el("div", "thumb");
-    if (e.image_url) {
+  function renderDates() {
+    const box = $("dateChips");
+    box.textContent = "";
+    const base = filtered("date");
+    DATE_PRESETS.forEach((p) => {
+      const b = el("button", "chip");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(state.dateId === p.id));
+      b.appendChild(el("span", null, p.name));
+      if (p.id !== "custom" && p.id !== "all") {
+        const r = G.dateRange(p.id, new Date());
+        const n = base.filter((e) => {
+          const d = new Date(e.start_date);
+          return d >= r[0] && d < r[1];
+        }).length;
+        b.appendChild(el("span", "count", String(n)));
+      }
+      b.onclick = () => {
+        state.dateId = p.id;
+        refresh();
+      };
+      box.appendChild(b);
+    });
+    $("customDate").hidden = state.dateId !== "custom";
+  }
+  $("dateFrom").addEventListener("change", (ev) => {
+    state.custom.from = ev.target.value;
+    if (state.custom.to && state.custom.from > state.custom.to) $("dateTo").value = state.custom.to = state.custom.from;
+    refresh();
+  });
+  $("dateTo").addEventListener("change", (ev) => {
+    state.custom.to = ev.target.value;
+    if (state.custom.from && state.custom.to < state.custom.from) $("dateFrom").value = state.custom.from = state.custom.to;
+    refresh();
+  });
+
+  function renderExtras() {
+    const box = $("extraFilters");
+    box.textContent = "";
+    EXTRAS.forEach((x) => {
+      const disabled = x.id === "popular" && state.loaded && !state.popularIds.size;
+      const n = filtered(x.id).filter((e) => passesExtra(e, x.id)).length;
+      const b = el("button", "extra-row");
+      b.setAttribute("aria-pressed", String(state.extras.has(x.id)));
+      if (disabled) {
+        b.setAttribute("aria-disabled", "true");
+        b.title = "Henüz kaydedilen etkinlik yok; popülerlik kullanıcıların kaydetmelerinden hesaplanır.";
+      }
+      const txt = el("span", "txt", x.name);
+      txt.appendChild(el("span", "sub", disabled ? "Henüz yeterli veri yok" : x.sub));
+      b.append(icon(x.icon), txt, el("span", "count", String(n)), el("span", "switch"));
+      b.onclick = () => {
+        if (disabled) return;
+        if (state.extras.has(x.id)) state.extras.delete(x.id);
+        else state.extras.add(x.id);
+        refresh();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function activeFilterCount() {
+    return state.catIds.size + (state.dateId !== "all" ? 1 : 0) + state.extras.size;
+  }
+  function renderFilterMeta() {
+    const n = activeFilterCount();
+    $("clearFiltersBtn").hidden = !n;
+    const badge = $("activeFilterCount");
+    badge.hidden = !n;
+    badge.textContent = String(n);
+  }
+  $("clearFiltersBtn").onclick = () => {
+    state.catIds.clear();
+    state.dateId = "all";
+    state.custom = { from: "", to: "" };
+    $("dateFrom").value = $("dateTo").value = "";
+    state.extras.clear();
+    refresh();
+  };
+
+  function renderDataNote() {
+    const box = $("dataNote");
+    box.textContent = "";
+    if (!state.loaded) return;
+    const all = state.events.length;
+    const onMap = state.events.filter((e) => hasCoords(e.venue) && e._district).length;
+    const demo = state.events.filter(isDemo).length;
+    box.append(el("b", null, plural(all, "yaklaşan etkinlik")), `; ${onMap} tanesinin mekân konumu var ve haritada.`);
+    if (all - onMap) box.append(` ${all - onMap} etkinliğin konumu olmadığı için yalnızca listede.`);
+    if (demo) box.append(` ${demo} etkinlik demo verisidir.`);
+  }
+
+  // ---------- lejant ----------
+  function renderLegend() {
+    const c = state.counts || { maxDistrict: 0, maxMah: 0 };
+    const mahLevel = Array.from(mahVisible).some((id) => mahData[id] && mahData[id].status === "ready" && mahData[id].features.length);
+    const max = mahLevel ? c.maxMah : c.maxDistrict;
+    $("legendTitle").textContent = mahLevel ? "Mahallelere göre etkinlik" : "İlçelere göre etkinlik";
+    const scale = $("legendScale");
+    scale.textContent = "";
+    const ranges = G.densityRanges(max);
+    const names = ["Çok az", "Az", "Orta", "Yüksek", "Çok yüksek"];
+    for (let k = 1; k <= 5; k++) {
+      const r = ranges.find((x) => x.cls === k);
+      const step = el("div", "legend-step" + (r ? "" : " is-empty"));
+      step.title = names[k - 1];
+      const sw = el("i");
+      sw.style.background = DENSITY[k];
+      step.append(sw, el("span", null, r ? (r.min === r.max ? String(r.min) : `${r.min}–${r.max}`) : "–"));
+      scale.appendChild(step);
+    }
+    let hint = "";
+    const loading = Array.from(mahVisible).some((id) => mahData[id] && mahData[id].status === "loading");
+    const failed = Array.from(mahVisible).filter((id) => mahData[id] && mahData[id].status === "failed");
+    const emptyDistricts = Array.from(mahVisible).filter((id) => mahData[id] && mahData[id].status === "ready" && !mahData[id].features.length);
+    if (loading) hint = "Mahalle sınırları yükleniyor…";
+    else if (failed.length) hint = `${failed.map(dName).join(", ")} için mahalle sınırları alınamadı. İnternet bağlantısını kontrol edip haritayı biraz kaydır.`;
+    else if (emptyDistricts.length) hint = `${emptyDistricts.map(dName).join(", ")} için mahalle sınırı verisi yok.`;
+    else if (!mahLevel) hint = map.getZoom() < MARKER_ZOOM ? "Mahalleleri ve mekânları görmek için bir ilçeye tıkla ya da yakınlaştır." : "Mahalleleri görmek için bir ilçeye tıkla ya da yakınlaştır.";
+    else if (!max) hint = "Seçili filtrelerde bu mahallelerde etkinlik yok.";
+    $("legendHint").textContent = hint;
+  }
+
+  // ---------- kapsam (ilçe / mahalle / mekân) ----------
+  function fitArea(layerOrBounds, maxZoom) {
+    const b = layerOrBounds.getBounds ? layerOrBounds.getBounds() : layerOrBounds;
+    if (!b || !b.isValid()) return;
+    map.flyToBounds(b, Object.assign({ maxZoom: maxZoom, duration: 0.8 }, fitPadding()));
+  }
+  // Mobilde alt liste haritanın altını kapattığı için o kısım boşluk sayılır
+  function fitPadding() {
+    if (!mqMobile.matches) return { padding: [48, 48] };
+    return { paddingTopLeft: [16, 64], paddingBottomRight: [16, Math.round(window.innerHeight * 0.46) + 16] };
+  }
+
+  function selectDistrict(id, fly) {
+    state.scope = { district: id, mah: null, venue: null };
+    state.previewId = null;
+    openSheet("half");
+    if (fly) {
+      const lyr = districtLayer.getLayers().find((l) => l.feature.properties.id === id);
+      if (lyr) fitArea(lyr, 14);
+    }
+    syncMahalleVisibility();
+    refresh();
+  }
+
+  function selectMahalle(key, fly) {
+    const id = key.split(":")[0];
+    state.scope = { district: id, mah: key, venue: null };
+    state.previewId = null;
+    openSheet("half");
+    if (fly) {
+      const f = mahFeature(key);
+      if (f) fitArea(L.geoJSON(f), 15.5);
+    }
+    syncMahalleVisibility();
+    refresh();
+  }
+
+  function selectVenue(venueId, fly) {
+    const evs = state.events.filter((e) => e.venue && e.venue.id === venueId);
+    const any = evs[0] || Object.values(state.extra).find((e) => e.venue && e.venue.id === venueId);
+    if (!any) return;
+    state.scope = { district: any._district || null, mah: any._mah || null, venue: venueId };
+    state.previewId = null;
+    openSheet("half");
+    if (fly && hasCoords(any.venue)) map.flyTo([any.venue.latitude, any.venue.longitude], Math.max(map.getZoom(), 15), { duration: 0.7 });
+    syncMahalleVisibility();
+    refresh();
+  }
+
+  function goUp() {
+    const s = state.scope;
+    if (s.venue) {
+      if (s.mah) selectMahalle(s.mah, false);
+      else if (s.district) selectDistrict(s.district, false);
+      else goAll();
+    } else if (s.mah) selectDistrict(s.district, true);
+    else if (s.district) goAll();
+  }
+  function goAll() {
+    state.scope = { district: null, mah: null, venue: null };
+    state.previewId = null;
+    openSheet("peek");
+    map.flyToBounds(ANKARA_BOUNDS, Object.assign({ duration: 0.8 }, mqMobile.matches ? fitPadding() : { padding: [24, 24] }));
+    syncMahalleVisibility();
+    refresh();
+  }
+
+  function venueName(id) {
+    const e = state.events.find((x) => x.venue && x.venue.id === id) || Object.values(state.extra).find((x) => x.venue && x.venue.id === id);
+    return e ? e.venue.name : "Mekân";
+  }
+  function mahName(key) {
+    const f = mahFeature(key);
+    return f ? f.properties.name : "Mahalle";
+  }
+
+  // [{label, go}] — son öğe bulunulan yer
+  function crumbs() {
+    const s = state.scope;
+    const out = [{ label: "Ankara", go: goAll }];
+    if (s.district) out.push({ label: dName(s.district), go: () => selectDistrict(s.district, true) });
+    if (s.mah) out.push({ label: shortMah(mahName(s.mah)), go: () => selectMahalle(s.mah, true) });
+    if (s.venue) out.push({ label: venueName(s.venue), go: () => selectVenue(s.venue, true) });
+    return out;
+  }
+  function renderCrumbs() {
+    const box = $("mapCrumbs");
+    box.textContent = "";
+    const cs = crumbs();
+    cs.forEach((c, i) => {
+      if (i) box.appendChild(icon("chevron-right", "small sep"));
+      if (i === cs.length - 1) box.appendChild(el("span", "cur", c.label));
+      else {
+        const b = el("button", null, c.label);
+        b.onclick = c.go;
+        box.appendChild(b);
+      }
+    });
+  }
+
+  // ---------- sağ panel: liste ----------
+  function sortList(list) {
+    const byDate = (a, b) => new Date(a.start_date) - new Date(b.start_date);
+    if (state.sort === "date") return list.sort(byDate);
+    if (state.sort === "price") {
+      const p = (e) => (e.price === null || e.price === undefined ? Infinity : Number(e.price));
+      return list.sort((a, b) => p(a) - p(b) || byDate(a, b));
+    }
+    const rank = (e) => (e.id in state.recRank ? state.recRank[e.id] : Infinity);
+    return list.sort((a, b) => rank(a) - rank(b) || byDate(a, b));
+  }
+
+  function renderListHead(list) {
+    const s = state.scope;
+    const cs = crumbs();
+    const cur = cs[cs.length - 1];
+    $("scopeEyebrow").textContent = cs.length > 1 ? cs.slice(0, -1).map((c) => c.label).join(" · ") : "Tüm ilçeler";
+    $("scopeTitle").textContent = s.district || s.mah || s.venue ? (s.mah && !s.venue ? mahName(s.mah) : cur.label) : "Ankara'da etkinlikler";
+    const venues = new Set(list.filter((e) => e.venue).map((e) => e.venue.id)).size;
+    $("scopeSub").textContent = state.loaded ? `${plural(list.length, "etkinlik")} · ${plural(venues, "mekân")}` : "";
+    const back = $("scopeBackBtn");
+    back.hidden = cs.length < 2;
+    if (cs.length >= 2) $("scopeBackText").textContent = cs[cs.length - 2].label;
+    $("listCount").textContent = state.loaded ? (activeFilterCount() || state.searchIds ? "Filtreli" : "") : "";
+    $("openListText").textContent = state.loaded ? `Etkinlikler (${list.length})` : "Etkinlikler";
+  }
+  $("scopeBackBtn").onclick = goUp;
+
+  function renderNotes(list) {
+    const box = $("listNotes");
+    box.textContent = "";
+    if (!state.loaded) return;
+    const demo = list.filter(isDemo).length;
+    const noCoord = list.filter((e) => !hasCoords(e.venue)).length;
+    if (demo) {
+      const n = el("div", "note warn");
+      n.append(icon("alert-circle"), el("span", null, `${demo === list.length ? "Bu listedeki etkinlikler" : plural(demo, "etkinlik")} demo verisidir (scripts/seed_demo.py), gerçek bir etkinlik değil.`));
+      box.appendChild(n);
+    }
+    if (noCoord && !state.scope.mah && !state.scope.venue) {
+      const n = el("div", "note");
+      n.append(icon("map-pin"), el("span", null, `${plural(noCoord, "etkinliğin")} mekân konumu yok; listede gösteriliyor ama haritada işaretlenmiyor.`));
+      box.appendChild(n);
+    }
+  }
+
+  function renderList() {
+    const box = $("eventList");
+    box.textContent = "";
+    if (!state.loaded) {
+      if (state.loadFailed) box.appendChild(errorBox());
+      else for (let i = 0; i < 4; i++) box.appendChild(el("div", "sk-card"));
+      renderListHead([]);
+      return;
+    }
+    const list = sortList(filtered().filter(inScopeEvent));
+    renderListHead(list);
+    renderNotes(list);
+    if (!list.length) {
+      const empty = el("div", "empty");
+      const scoped = state.scope.district || state.scope.mah || state.scope.venue;
+      empty.append(
+        el("h3", null, state.events.length ? "Burada etkinlik bulunamadı" : "Henüz yaklaşan etkinlik yok"),
+        el(
+          "p",
+          null,
+          !state.events.length
+            ? "Veritabanında bugünden sonraya ait etkinlik yok. Scraper çalıştırılınca burada görünecek."
+            : scoped
+            ? "Seçili filtrelere uyan etkinlik bu bölgede yok. Filtreleri gevşetebilir ya da tüm Ankara'ya dönebilirsin."
+            : "Seçili filtrelere uyan etkinlik yok. Filtreleri gevşetmeyi dene."
+        )
+      );
+      const actions = el("div");
+      if (activeFilterCount() || state.searchIds) {
+        const b = el("button", "btn btn-dark", "Filtreleri temizle");
+        b.onclick = () => {
+          $("clearFiltersBtn").onclick();
+          if (state.searchIds) $("clearSearchBtn").onclick();
+        };
+        actions.appendChild(b);
+      }
+      if (scoped) {
+        const b = el("button", "btn btn-light", "Tüm Ankara");
+        b.style.marginLeft = "6px";
+        b.onclick = goAll;
+        actions.appendChild(b);
+      }
+      empty.appendChild(actions);
+      box.appendChild(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    list.slice(0, 200).forEach((e) => frag.appendChild(card(e)));
+    box.appendChild(frag);
+    if (list.length > 200) box.appendChild(el("p", "muted-small", `İlk 200 etkinlik gösteriliyor. Bölge veya filtre seçerek daralt.`));
+  }
+
+  function errorBox() {
+    const b = el("div", "error-box");
+    b.append(
+      el("h3", null, "Etkinlikler yüklenemedi"),
+      el("p", null, location.protocol === "file:" ? "Sayfa file:// ile açılmış. http://localhost üzerinden aç (ör. python3 -m http.server 5500)." : "Backend çalışıyor mu? (uvicorn app.main:app --reload, 127.0.0.1:8000)")
+    );
+    const r = el("button", "btn btn-dark", "Tekrar dene");
+    r.onclick = () => loadData();
+    b.appendChild(r);
+    return b;
+  }
+
+  function thumb(e, cls) {
+    const box = el("div", cls);
+    const color = catColor(e.category.name);
+    const ph = () => {
+      box.textContent = titleCase(e.category.name).charAt(0);
+      box.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
+    };
+    if (e.image_url && /^https?:\/\//i.test(e.image_url)) {
       const img = el("img");
       img.src = e.image_url;
       img.alt = "";
-      img.onerror = () => img.remove();
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => {
+        img.remove();
+        ph();
+      };
       box.appendChild(img);
-    } else {
-      box.style.background = colorFor(e.category.name);
-      box.textContent = titleCase(e.category.name).charAt(0);
-    }
+    } else ph();
     return box;
   }
 
-  $("toggleCuratedBtn").onclick = () => {
-    state.collapsed = !state.collapsed;
-    $("curatedBar").classList.toggle("collapsed", state.collapsed);
-    $("toggleCuratedText").textContent = state.collapsed ? "Göster" : "Gizle";
-    $("toggleCuratedBtn").setAttribute("aria-expanded", String(!state.collapsed));
-    const ic = $("toggleCuratedIcon");
-    ic.dataset.icon = state.collapsed ? "chevron-up" : "chevron-down";
-    ic.innerHTML = RotaIcons.svg(ic.dataset.icon);
+  function card(e) {
+    const a = el("a", "ev-card" + (state.previewId === e.id ? " is-active" : ""));
+    a.href = "../events/detail.html?id=" + encodeURIComponent(e.id);
+    a.appendChild(thumb(e, "ev-thumb"));
+    const body = el("div", "ev-body");
+    const top = el("div", "ev-top");
+    const tag = el("span", "tag");
+    const dot = el("span", "dot");
+    dot.style.background = catColor(e.category.name);
+    tag.append(dot, el("span", null, titleCase(e.category.name)));
+    const pr = priceInfo(e.price);
+    top.append(tag, el("span", "pill " + pr.cls, pr.text));
+    if (isDemo(e)) top.appendChild(el("span", "pill demo", "Demo"));
+    body.append(top, el("h3", "ev-title", e.title));
+    const when = el("p", "ev-meta");
+    when.append(icon("clock"), el("span", null, dateLabel(e.start_date)));
+    const where = el("p", "ev-meta");
+    const place = [e.venue ? e.venue.name : "Mekân belirtilmemiş", e._mahName ? shortMah(e._mahName) : null, e._district ? dName(e._district) : null]
+      .filter(Boolean)
+      .join(" · ");
+    where.append(icon("map-pin"), el("span", null, place));
+    body.append(when, where);
+    if (state.recs[e.id]) {
+      const r = el("p", "ev-reason");
+      r.append(icon("sparkles"), el("span", null, state.recs[e.id].reason));
+      body.appendChild(r);
+    }
+    a.appendChild(body);
+
+    const locate = el("button", "ev-locate");
+    const can = hasCoords(e.venue) && !!e._district;
+    locate.title = can ? "Haritada göster ve hızlı bak" : "Mekân konumu yok";
+    locate.setAttribute("aria-label", locate.title);
+    if (!can) locate.setAttribute("aria-disabled", "true");
+    locate.appendChild(icon("map-pin"));
+    locate.onclick = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openPreview(e.id, can);
+    };
+    a.appendChild(locate);
+
+    // detay sayfasına gitmeden önce öneri motoruna tıklama sinyali (en fazla 250 ms bekler)
+    a.addEventListener("click", (ev) => {
+      if (!user || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      Promise.race([track(e.id, "click"), new Promise((r) => setTimeout(r, 250))]).then(() => (location.href = a.href));
+    });
+    return a;
+  }
+
+  $("sortSelect").onchange = (ev) => {
+    state.sort = ev.target.value;
+    renderList();
   };
 
-  // ---------- detay paneli ----------
-  const drawer = $("detailDrawer");
-  const content = $("drawerContent");
-
-  function closeButton() {
-    const b = el("button", "hero-close");
-    b.setAttribute("aria-label", "Kapat");
-    b.appendChild(icon("x"));
-    b.onclick = () => closeDrawer();
-    return b;
+  // ---------- sağ panel: hızlı bakış ----------
+  function findEvent(id) {
+    return state.events.find((x) => x.id === id) || state.extra[id] || null;
   }
 
-  function flyToVenue(v) {
-    if (!v || v.latitude == null) return;
-    const z = Math.max(map.getZoom(), 15);
-    if (window.innerWidth >= 768) {
-      // panel solda açıldığı için pini görünür alanın ortasına kaydır
-      const p = map.project([v.latitude, v.longitude], z);
-      p.x -= 190;
-      map.flyTo(map.unproject(p, z), z, { duration: 0.75 });
-    } else {
-      map.flyTo([v.latitude - 0.003, v.longitude], z, { duration: 0.75 });
+  function openPreview(id, fly) {
+    const e = findEvent(id);
+    if (!e) return;
+    state.previewId = id;
+    const pv = $("previewView");
+    pv.textContent = "";
+    pv.scrollTop = 0;
+
+    const bar = el("div", "pv-bar");
+    const back = el("button", "chip-btn");
+    back.append(icon("chevron-left", "small"), el("span", null, "Listeye dön"));
+    back.onclick = closePreview;
+    bar.appendChild(back);
+    if (hasCoords(e.venue) && e._district) {
+      const v = el("button", "chip-btn");
+      v.append(icon("map-pin", "small"), el("span", null, "Bu mekândaki her şey"));
+      v.onclick = () => selectVenue(e.venue.id, true);
+      bar.appendChild(v);
     }
-  }
 
-  function openVenue(venue, evs) {
-    state.activeId = null;
-    state.activeVenueId = venue.id;
-    state.relatedIds = new Set();
-    content.textContent = "";
-    const head = el("div", "venue-head");
-    const hText = el("div");
-    const vl = el("div", "venue-line");
-    vl.append(icon("map-pin", "small"), el("span", null, `${evs.length} etkinlik`));
-    hText.append(vl, el("h2", "drawer-title", venue.name));
-    if (venue.address) hText.appendChild(el("p", "muted-small", venue.address));
-    head.append(hText, closeButton());
-    const body = el("div", "drawer-body");
-    evs
-      .slice()
-      .sort((a, b) => new Date(a.start_date) - new Date(b.start_date))
-      .forEach((e) => body.appendChild(relItem(e, `${titleCase(e.category.name)} • ${dateLabel(e.start_date)}`)));
-    content.append(head, body);
-    drawer.classList.remove("drawer-closed");
-    flyToVenue(venue);
-    renderPins();
-    renderStrip();
-  }
-
-  function relItem(e, sub) {
-    const b = el("button", "rel-item");
-    const t = el("div", "rel-text");
-    t.append(el("p", "rel-title", e.title), el("p", "rel-sub", sub));
-    b.append(t, icon("arrow-right"));
-    b.onclick = () => selectEvent(e.id, true);
-    return b;
-  }
-
-  async function selectEvent(id, fly) {
-    let e = state.events.find((x) => x.id === id);
-    if (!e) {
-      // benzer etkinlik filtre dışında olabilir: özet bilgisini benzerlik yanıtından aldık
-      e = state.extra && state.extra[id];
-      if (!e) return;
-    }
-    state.activeId = id;
-    state.activeVenueId = null;
-    state.relatedIds = new Set();
-    renderDrawer(e);
-    drawer.classList.remove("drawer-closed");
-    if (fly) flyToVenue(e.venue);
-    renderPins();
-    renderStrip();
-    track(id, "click");
-
-    // açıklama + bilet linki (Elifnaz'ın detay ucu)
-    loadDetail(e);
-    // benzer etkinlikler (İrem'in benzerlik ucu)
-    loadSimilar(e);
-  }
-
-  function renderDrawer(e) {
-    content.textContent = "";
-    const color = colorFor(e.category.name);
-
-    // görsel
-    const hero = el("div", "hero");
-    if (e.image_url) {
-      const img = el("img");
-      img.src = e.image_url;
-      img.alt = e.title;
-      img.onerror = () => {
-        img.remove();
-        hero.prepend(placeholder());
-      };
-      hero.appendChild(img);
-    } else {
-      hero.appendChild(placeholder());
-    }
-    function placeholder() {
+    const hero = thumb(e, "hero");
+    if (!hero.querySelector("img")) {
+      hero.textContent = "";
       const ph = el("div", "hero-ph", titleCase(e.category.name).charAt(0));
-      ph.style.background = `linear-gradient(135deg, ${color}, ${color}cc 60%, #18181b)`;
-      return ph;
+      const c = catColor(e.category.name);
+      ph.style.background = `linear-gradient(135deg, ${c}, ${c}aa 60%, #1B1A22)`;
+      hero.appendChild(ph);
     }
-    hero.appendChild(closeButton());
     const badges = el("div", "hero-badges");
-    badges.append(el("span", "badge light", titleCase(e.category.name)), el("span", "badge dark", formatPrice(e.price)));
+    badges.append(el("span", "badge", titleCase(e.category.name)), el("span", "badge", priceInfo(e.price).text));
+    if (isDemo(e)) badges.appendChild(el("span", "badge", "Demo verisi"));
     hero.appendChild(badges);
 
-    const body = el("div", "drawer-body");
-
-    // mekân + başlık
-    const top = el("div");
+    const body = el("div", "pv-body");
+    const head = el("div");
     const vl = el("div", "venue-line");
     vl.append(icon("map-pin", "small"), el("span", null, e.venue ? e.venue.name : "Mekân belirtilmemiş"));
-    top.append(vl, el("h2", "drawer-title", e.title));
+    head.append(vl, el("h2", "pv-title", e.title));
+    body.appendChild(head);
 
-    // tarih
-    const when = el("div", "when");
-    const wm = el("div", "when-main");
-    wm.append(icon("clock"), el("span", null, dateLabel(e.start_date)));
-    const districtName = e._district ? districtById[e._district].properties.name : null;
-    when.append(wm, el("span", "when-side", [relativeDay(e.start_date), districtName].filter(Boolean).join(" · ")));
+    const facts = el("div", "facts");
+    const fact = (k, v) => {
+      const f = el("div", "fact");
+      f.append(el("span", null, k), el("b", null, v));
+      return f;
+    };
+    const d = new Date(e.start_date);
+    facts.append(
+      fact("Tarih", dayLabel(e.start_date)),
+      fact("Saat", timeOf(d)),
+      fact("Bölge", [e._mahName ? shortMah(e._mahName) : null, e._district ? dName(e._district) : null].filter(Boolean).join(", ") || "Bilinmiyor"),
+      fact("Ücret", priceInfo(e.price).text)
+    );
+    body.appendChild(facts);
 
-    body.append(top, when);
-
-    // Neden öneriyoruz? -> öneri motorunun gerekçesi
     const rec = state.recs[e.id];
     if (rec) {
       const why = el("div", "why");
@@ -702,115 +1191,118 @@
     }
 
     const desc = el("p", "desc loading", "Açıklama yükleniyor…");
-    desc.id = "drawerDesc";
     body.appendChild(desc);
 
-    // butonlar
     const actions = el("div", "actions");
-    const primary = el("a", "btn btn-dark");
-    primary.id = "drawerPrimary";
-    primary.href = "../events/detail.html?id=" + encodeURIComponent(e.id);
-    primary.append(el("span", null, "Detay sayfası"), icon("arrow-up-right"));
+    const detail = el("a", "btn btn-dark");
+    detail.href = "../events/detail.html?id=" + encodeURIComponent(e.id);
+    detail.append(el("span", null, "Etkinlik sayfası"), icon("arrow-up-right"));
+    const ticket = el("a", "btn btn-light");
+    ticket.append(icon("ticket", "small"), el("span", null, "Bilet"));
+    ticket.setAttribute("aria-disabled", "true");
     const dir = el("a", "btn btn-light");
-    if (e.venue && e.venue.latitude != null) {
+    dir.append(icon("navigation", "small"), el("span", null, "Yol tarifi"));
+    if (hasCoords(e.venue)) {
       dir.href = `https://www.google.com/maps/dir/?api=1&destination=${e.venue.latitude},${e.venue.longitude}`;
       dir.target = "_blank";
       dir.rel = "noopener noreferrer";
-    } else {
-      dir.setAttribute("aria-disabled", "true");
-      dir.style.opacity = ".5";
-    }
-    dir.append(icon("navigation", "small"), el("span", null, "Yol tarifi"));
-    actions.append(primary, dir);
+    } else dir.setAttribute("aria-disabled", "true");
+    actions.append(detail, ticket, dir);
     body.appendChild(actions);
 
-    // benzer etkinlikler
     const rel = el("div", "related");
-    const rh = el("div", "related-head");
-    rh.append(el("span", null, "Benzer etkinlikler"), el("span", "accent", "Haritada işaretli"));
+    rel.appendChild(el("h4", null, "Benzer etkinlikler"));
     const rl = el("div");
-    rl.id = "relatedList";
     rl.appendChild(el("p", "muted-small", "Yükleniyor…"));
-    rel.append(rh, rl);
+    rel.appendChild(rl);
     body.appendChild(rel);
 
-    content.append(hero, body);
+    pv.append(bar, hero, body);
+    $("listView").hidden = true;
+    pv.hidden = false;
+    openSheet("full");
+
+    if (fly && hasCoords(e.venue)) focusVenue(e.venue);
+    renderMarkers(filtered());
+    track(e.id, "view");
+
+    loadDetail(e, desc, ticket);
+    loadSimilar(e, rl);
   }
 
-  async function loadDetail(e) {
+  function focusVenue(v) {
+    const m = markerByVenue[v.id];
+    const go = () => map.flyTo([v.latitude, v.longitude], Math.max(map.getZoom(), 16), { duration: 0.8 });
+    if (m && clusterOk && map.hasLayer(markerLayer) && markerLayer.getVisibleParent(m) !== m) markerLayer.zoomToShowLayer(m, go);
+    else go();
+  }
+
+  function closePreview() {
+    state.previewId = null;
+    $("previewView").hidden = true;
+    $("listView").hidden = false;
+    renderMarkers(filtered());
+    renderList();
+  }
+
+  async function loadDetail(e, desc, ticket) {
     let d = state.detailCache[e.id];
-    if (!d) {
+    if (d === undefined) {
       try {
         d = (await Api.get(`/events/${e.id}`)).data;
-        state.detailCache[e.id] = d;
       } catch (err) {
         d = null;
       }
+      state.detailCache[e.id] = d;
     }
-    if (state.activeId !== e.id) return; // kullanıcı bu arada başka etkinliğe geçti
-    const desc = $("drawerDesc");
-    if (desc) {
-      desc.classList.remove("loading");
-      desc.textContent = d && d.description ? d.description : "Bu etkinlik için açıklama yok.";
-    }
-    const primary = $("drawerPrimary");
-    if (primary && d && d.source_url && /^https?:\/\//i.test(d.source_url)) {
-      primary.href = d.source_url;
-      primary.target = "_blank";
-      primary.rel = "noopener noreferrer";
-      primary.firstChild.textContent = "Detay ve bilet";
-      primary.onclick = () => track(e.id, "ticket_click");
+    if (state.previewId !== e.id) return;
+    desc.classList.remove("loading");
+    desc.textContent = d && d.description ? d.description : d ? "Bu etkinlik için açıklama yok." : "Açıklama alınamadı.";
+    if (d && d.source_url && /^https?:\/\//i.test(d.source_url)) {
+      ticket.href = d.source_url;
+      ticket.target = "_blank";
+      ticket.rel = "noopener noreferrer";
+      ticket.removeAttribute("aria-disabled");
+      ticket.onclick = () => track(e.id, "ticket_click");
     }
   }
 
-  async function loadSimilar(e) {
-    let items = [];
-    try {
-      items = (await Api.get(`/events/${e.id}/similar?limit=4`)).data;
-    } catch (err) {
-      items = null;
+  async function loadSimilar(e, box) {
+    let items = state.similarCache[e.id];
+    if (items === undefined) {
+      try {
+        items = (await Api.get(`/events/${e.id}/similar?limit=4`)).data;
+      } catch (err) {
+        items = null;
+      }
+      state.similarCache[e.id] = items;
     }
-    if (state.activeId !== e.id) return;
-    const rl = $("relatedList");
-    if (!rl) return;
-    rl.textContent = "";
+    if (state.previewId !== e.id) return;
+    box.textContent = "";
     if (!items || !items.length) {
-      rl.appendChild(el("p", "muted-small", items ? "Benzer etkinlik bulunamadı." : "Benzer etkinlikler alınamadı."));
+      box.appendChild(el("p", "muted-small", items ? "Benzer etkinlik bulunamadı." : "Benzer etkinlikler alınamadı."));
       return;
     }
-    state.extra = state.extra || {};
     items.forEach((it) => {
       const s = it.event;
-      const known = state.events.find((x) => x.id === s.id);
-      if (!known) {
-        s._district = districtOf(s.venue);
+      if (!state.events.find((x) => x.id === s.id) && !state.extra[s.id]) {
+        s._district = districtOfEvent(s);
+        if (s._district && hasCoords(s.venue)) assignMah(s, s._district);
         state.extra[s.id] = s;
       }
-      state.relatedIds.add(s.id);
-      rl.appendChild(relItem(s, `${s.venue ? s.venue.name + " • " : ""}${dateLabel(s.start_date)} · ${it.reason}`));
+      const b = el("button", "rel-item");
+      const t = el("div", "rel-text");
+      t.append(el("p", "rel-title", s.title), el("p", "rel-sub", `${dayLabel(s.start_date)}${s.venue ? " · " + s.venue.name : ""} · ${it.reason}`));
+      b.append(t, icon("arrow-right"));
+      b.onclick = () => openPreview(s.id, true);
+      box.appendChild(b);
     });
-    renderPins();
   }
 
-  function closeDrawer(silent) {
-    state.activeId = null;
-    state.activeVenueId = null;
-    state.relatedIds = new Set();
-    drawer.classList.add("drawer-closed");
-    if (!silent) {
-      renderPins();
-      renderStrip();
-    }
-  }
-
-  map.on("click", () => {
-    if (state.activeId || state.activeVenueId) closeDrawer();
-  });
-
-  // Öneri motoruna sinyal (sadece giriş yapılmışsa; hata önemli değil)
+  // Öneri motoruna sinyal (sadece giriş yapılmışsa)
   function track(eventId, type) {
-    if (!user) return;
-    Api.post("/interactions", { event_id: eventId, type: type }).catch(() => {});
+    if (!user) return Promise.resolve();
+    return Api.post("/interactions", { event_id: eventId, type: type }).catch(() => {});
   }
 
   // ---------- arama (doğal dil, İrem'in /search ucu) ----------
@@ -821,13 +1313,18 @@
   searchInput.addEventListener("input", () => {
     clearBtn.hidden = !searchInput.value;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(runSearch, 350);
+    searchTimer = setTimeout(runSearch, 400);
+  });
+  searchInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      clearTimeout(searchTimer);
+      runSearch();
+    }
   });
   clearBtn.onclick = () => {
     searchInput.value = "";
     clearBtn.hidden = true;
     runSearch();
-    searchInput.focus();
   };
 
   async function runSearch() {
@@ -837,29 +1334,30 @@
       state.searchIds = null;
       state.parsed = null;
       renderParsed();
-      update();
+      refresh();
       return;
     }
     try {
-      const res = await Api.get("/search?" + new URLSearchParams({ q: q, limit: "100" }));
-      if (seq !== searchSeq) return; // daha yeni bir arama başladı
+      let res = state.searchCache.get(q);
+      if (!res) {
+        res = await Api.get("/search?" + new URLSearchParams({ q: q, limit: "100" }));
+        state.searchCache.set(q, res);
+      }
+      if (seq !== searchSeq) return;
       state.searchIds = new Set(res.data.map((e) => e.id));
-      // aramada bulunup ana listede olmayanlar (ör. geçmiş tarihli) haritaya eklenmez
       state.parsed = res.meta && res.meta.parsed_filters;
       renderParsed();
-      closeDrawer(true);
-      update();
+      refresh();
     } catch (err) {
-      setStatus(err.message || "Arama yapılamadı", true, 4000);
+      if (seq === searchSeq) setStatus(err.message || "Arama yapılamadı", true, 4000);
     }
   }
 
-  // Sorgudan ne anlaşıldığını göster: "konser · 13–14 Ara · en çok ₺200"
   function renderParsed() {
     const box = $("parsedHint");
     const p = state.parsed;
     box.textContent = "";
-    if (!p) {
+    if (!p || !state.searchIds) {
       box.hidden = true;
       return;
     }
@@ -869,102 +1367,221 @@
       if (c) parts.push(titleCase(c.name));
     }
     if (p.date_from || p.date_to) {
+      const fmt = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
       const f = p.date_from ? new Date(p.date_from) : null;
       const t = p.date_to ? new Date(p.date_to) : null;
-      const fmt = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
       parts.push(f && t ? (fmt(f) === fmt(t) ? fmt(f) : `${fmt(f)}–${fmt(t)}`) : f ? `${fmt(f)} sonrası` : `${fmt(t)} öncesi`);
     }
     if (p.price_max != null) parts.push(Number(p.price_max) === 0 ? "ücretsiz" : `en çok ₺${Math.round(p.price_max)}`);
     if (p.price_min != null) parts.push(`en az ₺${Math.round(p.price_min)}`);
     if (p.keywords) parts.push(`"${p.keywords}"`);
-    if (!parts.length) {
-      box.hidden = true;
-      return;
-    }
-    box.append("Anlaşılan: ", el("b", null, parts.join(" · ")), ` → ${state.searchIds.size} sonuç`);
+    const shown = state.events.filter((e) => state.searchIds.has(e.id)).length;
+    box.append(parts.length ? "Anlaşılan: " : "Arama: ", el("b", null, parts.length ? parts.join(" · ") : searchInput.value.trim()), ` → ${plural(shown, "sonuç")}`);
     box.hidden = false;
   }
 
-  // ---------- genel ----------
-  function update() {
-    renderCategoryBar();
-    renderDistricts();
-    renderPins();
-    renderStrip();
-    $("dateFilterLabel").textContent = DATE_PRESETS.find((p) => p.id === state.dateId).name;
-    if (!dateMenu.hidden) renderDateMenu();
+  // ---------- durum mesajı ----------
+  let statusTimer;
+  function setStatus(text, isError, hideAfter) {
+    const s = $("mapStatus");
+    clearTimeout(statusTimer);
+    s.textContent = text || "";
+    s.hidden = !text;
+    s.classList.toggle("error", !!isError);
+    if (text && hideAfter) statusTimer = setTimeout(() => (s.hidden = true), hideAfter);
   }
 
-  function resetView() {
-    closeDrawer(true);
-    state.districtId = null;
-    map.flyTo(ANKARA_VIEW.center, ANKARA_VIEW.zoom, { duration: 0.8 });
-    update();
+  // ---------- panel açma/kapama (tablet ve mobil) ----------
+  const body = document.body;
+  const mqTablet = window.matchMedia("(max-width: 1180px)");
+  const mqMobile = window.matchMedia("(max-width: 760px)");
+  const afterLayout = () => setTimeout(() => map.invalidateSize({ pan: false }), 340);
+
+  function setFiltersOpen(open) {
+    if (mqTablet.matches) {
+      body.classList.toggle("filters-open", open);
+      $("backdrop").hidden = !open;
+    } else {
+      body.classList.toggle("filters-hidden", !open);
+      afterLayout();
+    }
+    $("filtersToggle").setAttribute("aria-expanded", String(open));
   }
-  $("resetMapBtn").onclick = resetView;
-  $("recenterBtn").onclick = resetView;
+  const filtersShown = () => (mqTablet.matches ? body.classList.contains("filters-open") : !body.classList.contains("filters-hidden"));
+  $("filtersToggle").onclick = () => setFiltersOpen(!filtersShown());
+  $("closeFiltersBtn").onclick = () => setFiltersOpen(false);
+  $("applyFiltersBtn").onclick = () => {
+    setFiltersOpen(false);
+    openSheet("half");
+  };
+  $("backdrop").onclick = () => setFiltersOpen(false);
+  function syncFiltersAria() {
+    $("filtersToggle").setAttribute("aria-expanded", String(filtersShown()));
+    if (!mqTablet.matches) $("backdrop").hidden = true;
+    map.invalidateSize({ pan: false });
+  }
+  mqTablet.addEventListener("change", syncFiltersAria);
+  mqMobile.addEventListener("change", syncFiltersAria);
+
+  $("collapseListBtn").onclick = () => {
+    body.classList.add("list-collapsed");
+    $("openListBtn").hidden = false;
+    afterLayout();
+  };
+  $("openListBtn").onclick = () => {
+    body.classList.remove("list-collapsed");
+    $("openListBtn").hidden = true;
+    afterLayout();
+  };
+  // Mobil alt liste: peek (sadece başlık) / half (haritanın altı) / full
+  function sheetState() {
+    return body.classList.contains("sheet-open") ? "full" : body.classList.contains("sheet-half") ? "half" : "peek";
+  }
+  function setSheet(st) {
+    body.classList.toggle("sheet-open", st === "full");
+    body.classList.toggle("sheet-half", st === "half");
+    $("sheetHandle").setAttribute("aria-expanded", String(st !== "peek"));
+  }
+  function openSheet(st) {
+    if (mqMobile.matches) setSheet(st || "half");
+    else if (st !== "peek" && body.classList.contains("list-collapsed")) $("openListBtn").onclick();
+  }
+  $("sheetHandle").onclick = () => setSheet({ peek: "half", half: "full", full: "peek" }[sheetState()]);
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || ev.target === searchInput) return;
+    if (mqTablet.matches && body.classList.contains("filters-open")) setFiltersOpen(false);
+    else if (state.previewId) closePreview();
+    else if (mqMobile.matches && sheetState() !== "peek") setSheet("peek");
+    else goUp();
+  });
+
+  // ---------- kontroller ----------
+  $("recenterBtn").onclick = goAll;
   $("zoomInBtn").onclick = () => map.zoomIn();
   $("zoomOutBtn").onclick = () => map.zoomOut();
 
-  // kullanıcı bağlantısı
-  const userLink = $("userLink");
-  if (user) {
-    userLink.textContent = "Senin için";
-    userLink.href = "../user/for-you.html";
-  } else {
-    userLink.href = "../user/login.html?next=" + encodeURIComponent(location.pathname);
+  [$("userLink"), $("userLinkMobile")].forEach((a) => {
+    if (user) {
+      a.textContent = "Senin için";
+      a.href = "../user/for-you.html";
+    } else a.href = "../user/login.html?next=" + encodeURIComponent(location.pathname);
+  });
+
+  // ---------- genel yenileme ----------
+  function refresh(opts) {
+    const o = Object.assign({ list: true, markers: true }, opts);
+    const list = filtered();
+    state.counts = computeCounts(list);
+    renderCategories();
+    renderDates();
+    renderExtras();
+    renderFilterMeta();
+    renderDataNote();
+    renderCrumbs();
+    if (o.markers) renderMarkers(list);
+    restyleAreas();
+    if (o.list) {
+      if (state.previewId && findEvent(state.previewId)) {
+        renderListHead(sortList(list.filter(inScopeEvent)));
+      } else {
+        state.previewId = null;
+        $("previewView").hidden = true;
+        $("listView").hidden = false;
+        renderList();
+      }
+    }
+    if (state.parsed) renderParsed();
   }
 
-  // ---------- veri yükleme ----------
+  // ---------- veri ----------
   async function loadAllEvents() {
-    // Bugünden sonraki etkinlikler, sayfa sayfa (uç en fazla 100 döndürüyor)
-    const from = startOfDay(new Date()).toISOString();
+    const from = G.startOfDay(new Date()).toISOString();
     const all = [];
-    for (let page = 1; page <= 20; page++) {
+    for (let page = 1; page <= 30; page++) {
       const res = await Api.get("/search?" + new URLSearchParams({ date_from: from, limit: "100", page: String(page) }));
       all.push(...res.data);
       if (all.length >= res.meta.total || !res.data.length) break;
     }
-    all.forEach((e) => (e._district = districtOf(e.venue)));
+    all.forEach((e) => {
+      if (e.venue) {
+        e.venue.latitude = e.venue.latitude == null ? null : Number(e.venue.latitude);
+        e.venue.longitude = e.venue.longitude == null ? null : Number(e.venue.longitude);
+      }
+      e._district = districtOfEvent(e);
+      e._mah = null;
+      e._mahName = null;
+    });
     return all;
+  }
+
+  function applyRecs(items) {
+    state.recs = {};
+    state.recRank = {};
+    items.forEach((r, i) => {
+      state.recs[r.event.id] = { reason: r.reason, score: r.score };
+      state.recRank[r.event.id] = i;
+    });
+  }
+
+  // Popüler: öneri motorunun giriş yapılmamış (cold start) hâli kaydedilme sayısını kullanır;
+  // gerekçesi "Şu sıralar popüler" olanlar en az bir kullanıcının kaydettiği etkinliklerdir.
+  function applyPopular(items) {
+    state.popularIds = new Set(items.filter((r) => /popüler/i.test(r.reason)).map((r) => r.event.id));
+    state.popularKnown = true;
   }
 
   async function loadRecommendations() {
     try {
       const res = await Api.get("/recommendations?limit=50");
-      state.recs = {};
-      state.recOrder = [];
-      res.data.forEach((r) => {
-        state.recs[r.event.id] = { reason: r.reason, score: r.score };
-        state.recOrder.push(r.event.id);
-      });
+      applyRecs(res.data);
+      if (!user) applyPopular(res.data);
     } catch (err) {
-      // öneri alınamazsa harita yine çalışır, sadece gerekçe kutusu görünmez
-      state.recs = {};
+      applyRecs([]);
+    }
+    if (user) {
+      try {
+        const r = await fetch(Api.BASE + "/recommendations?limit=50"); // oturumsuz istek: herkes için popülerlik
+        if (r.ok) applyPopular((await r.json()).data || []);
+      } catch (err) {
+        /* popüler filtresi devre dışı kalır */
+      }
     }
   }
 
-  (async function init() {
-    RotaIcons.render();
+  async function loadData() {
+    state.loaded = false;
+    state.loadFailed = false;
+    refresh();
     if (location.protocol === "file:") {
-      // file:// ile açılınca tarayıcı backend isteklerini (CORS) engeller
-      setStatus("Sayfayı http://localhost/... adresinden (XAMPP) veya Live Server ile aç; file:// ile backend'e bağlanılamaz.", true);
-      loadError = true;
+      state.loadFailed = true;
+      setStatus("Sayfa file:// ile açıldı; backend'e bağlanmak için http://localhost üzerinden aç.", true);
+      refresh();
+      return;
     }
-    syncZoom();
-    setStatus("Etkinlikler yükleniyor…");
     try {
       const [cats, events] = await Promise.all([Api.get("/categories"), loadAllEvents(), loadRecommendations()]);
       state.categories = cats.data;
       state.events = events;
-      const noCoord = events.filter((e) => !e.venue || e.venue.latitude == null).length;
-      if (!events.length) setStatus("Henüz yaklaşan etkinlik yok. Demo için: python -m scripts.seed_demo", false, 8000);
-      else if (noCoord) setStatus(`${noCoord} etkinliğin mekân konumu olmadığı için haritada gösterilemiyor.`, false, 5000);
-      else setStatus("");
+      state.loaded = true;
+      setStatus("");
+      // mahalle verisi zaten yüklüyse yeni etkinliklere ata
+      events.forEach((e) => {
+        if (e._district && hasCoords(e.venue) && mahData[e._district] && mahData[e._district].status === "ready") assignMah(e, e._district);
+      });
     } catch (err) {
-      if (!loadError) setStatus(err.message || "Etkinlikler yüklenemedi.", true);
-      loadError = true;
+      state.loadFailed = true;
+      setStatus(err && err.message ? `Etkinlikler yüklenemedi: ${err.message}` : "Etkinlikler yüklenemedi.", true, 6000);
     }
-    update();
-  })();
+    refresh();
+    if (state.searchIds) runSearch();
+  }
+
+  // ---------- başlat ----------
+  RotaIcons.render();
+  if (mqTablet.matches) $("filtersToggle").setAttribute("aria-expanded", "false");
+  else $("filtersToggle").setAttribute("aria-expanded", "true");
+  syncMarkerZoom();
+  refresh();
+  loadData();
 })();

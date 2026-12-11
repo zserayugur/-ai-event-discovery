@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Takvim · Ankara Etkinlik Platformu</title>
+<title>Takvim · Rota Ankara</title>
+<link rel="stylesheet" href="../css/rota-theme.css">
+<link rel="stylesheet" href="../js/site-nav.css">
 <link rel="stylesheet" href="calendar.css">
 </head>
 <body>
-<header>
-  <h1>Ankara'da ne var?</h1>
-  <nav class="tabs">
-    <a href="map.html">Harita</a>
-    <a href="calendar.html" aria-current="page">Takvim</a>
-    <a href="../events/index.html">Liste</a>
-  </nav>
+<!-- Üst menü js/site-nav.js ile eklenir (harita sayfasıyla aynı görünüm) -->
+<header class="page-head">
+  <p class="r-eyebrow">Keşfet</p>
+  <h1>Takvim</h1>
+  <p class="r-sub">Ankara'daki etkinlikleri günlere göre gör.</p>
 </header>
 
 <main>
@@ -40,6 +40,7 @@
 </main>
 
 <script src="../js/api.js"></script>
+<script src="../js/site-nav.js"></script>
 <script src="calendar.js"></script>
 </body>
 </html>

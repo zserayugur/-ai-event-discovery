@@ -98,6 +98,8 @@ class EventSummaryOut(BaseModel):
     price: float | None
     image_url: str | None
     venue: VenueOut | None = None
+    # Verinin kaynağı ("Biletix", "demo"...). Harita demo etkinlikleri gerçek gibi göstermesin diye eklendi.
+    source: str | None = None
 
 
 class RatingIn(BaseModel):

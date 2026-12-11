@@ -9,6 +9,23 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 10 Aralık 2026 · Seray (2)
+- Liste, detay ve takvim sayfaları harita sayfasıyla aynı görünüme getirildi: ortak tasarım dosyası
+  `frontend/css/rota-theme.css` (renkler, yazı tipleri, kategori renkleri), ortak üst menü (`js/site-nav.*`)
+  "Rota Ankara" markası ve Harita / Liste / Takvim sırasıyla.
+- Elifnaz'ın `events/` sayfaları: sadece görünüm ve kart düzeni değişti, veri çekme mantığı aynı.
+- İrem'in takvimi: kendi başlığı yerine ortak menü, harita renkleri; listede başlık ve mekân adları artık kaçışlanıyor.
+
+### 10 Aralık 2026 · Seray
+- Harita ekranı yeniden tasarlandı (`frontend/search/map.*`): solda filtre paneli (kategoriler API'den, tarih: bugün/yarın/
+  hafta sonu/hafta/ay/özel tarih, ücretsiz/popüler/yaklaşan), ortada ilçeleri ve mahalleleri etkinlik yoğunluğuna göre
+  pastel renklerle gösteren harita, sağda seçili ilçe/mahalle/mekânın etkinlik kartları. Mobilde alttan açılan liste.
+- Aynı mekândaki etkinlikler tek işaret + sayı rozeti; yakın mekânlar kümelenir (Leaflet.markercluster 1.5.3).
+- Mahalle sınırları: `backend/scripts/build_neighborhoods.py` OpenStreetMap'ten bir kez indirip
+  `frontend/data/mahalleler/` altına yazar; dosya yoksa ilçe başına bir kez Overpass'a gidilir ve tarayıcıda saklanır.
+- Etkinlik özetine `source` alanı eklendi; demo kayıtlar "Demo" diye işaretleniyor, konumu olmayan etkinlikler haritaya konmuyor.
+- Testler: `frontend/tests/map-geo.test.js` (Node), `backend/tests/test_build_neighborhoods.py`, `test_search.py`'ye bir test.
+
 ### 7 Aralık 2026 · Seray (3)
 - Yeni ana sayfa: `frontend/index.html` (+ `home.css`, `home.js`), "Rota Ankara" tasarımı düz CSS/JS ile.
   Arama (doğal dil), kategori ve ilçe filtreleri, fiyat/tarihten hesaplanan "Fırsatlar", öneri gerekçeli
