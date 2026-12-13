@@ -9,6 +9,30 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 13 Aralık 2026 · İrem (2)
+- **Düzeltme:** "724 gerçek etkinlik" sayısı yanlıştı — Biletix sitemap'i aynı
+  etkinliği hem `/tr/` hem `/en/` URL'siyle (aynı ID, farklı dil) listeliyordu,
+  `find_existing_event` tam URL eşleşmesine baktığı için bunlar ayrı etkinlik
+  sanılıp 2 kez kaydediliyordu. Gerçek sayı **362**. `get_event_urls` artık
+  Biletix ID'sine göre tekilleştiriyor (`/tr/` tercih edilir); veritabanındaki
+  362 kopya satır silindi (hiçbirinde favori/puan/etkileşim yoktu, güvenliydi).
+- Scraper artık fiyat (`offers.price/priceCurrency`) ve mekân koordinatını
+  (`location.geo`) da Biletix'in kendi JSON-LD verisinden çekiyor — ayrı bir
+  OpenStreetMap aramasına gerek kalmadan. Sonuç: 362 etkinlikten ~357'sinde
+  fiyat, **362'sinde de koordinat** var (%100 — önceki OSM denemesi sadece
+  42/58 mekanı bulabilmişti).
+- `/api/events` liste yanıtına `price` eklendi (detay endpoint'inde vardı,
+  listede eksikti); etkinlik kartlarında fiyat gösteriliyor.
+- Takvimdeki yoğun ay kesilmesi (`limit=100` tek istek) düzeltildi: `map.js`
+  gibi `meta.total`'a ulaşana kadar sayfalanıyor.
+- Etkinlik listesine (`events/index.html`) "Daha fazla göster" sayfalaması
+  eklendi — önceden sabit `limit=10` ile sadece ilk sayfa gösteriliyordu.
+- Haritadaki "Popüler" sekmesi gerçek veride hiç favori olmadığı için
+  "henüz yeterli veri yok" diyordu (kod doğruydu, veri eksikti) — birkaç
+  gösterişlik kullanıcı/favori eklenerek sinyal oluşturuldu. "Ücretsiz"
+  sekmesi de doğru çalışıyor; gerçekten fiyatı 0 olan etkinlik yok, bu yüzden
+  boş görünüyor (hata değil).
+
 ### 13 Aralık 2026 · İrem
 - Scraper'ın gerçek veri kapsamı düzeltildi: `get_event_urls` artık şehri URL'den
   (Biletix URL'leri her zaman şehirle bitiyor) önceden filtreleyebiliyor;
