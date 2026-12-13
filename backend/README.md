@@ -23,6 +23,13 @@ Testler: `pytest`
 python -m scripts.seed_demo   # demo kullanıcılar: ayse@demo.com ... şifre demo1234
 ```
 
+Gerçek veri (scraper çalıştırıldıktan sonra, harita için mekanlara koordinat eklemek üzere):
+
+```bash
+python -m app.scrapers.biletix_scraper   # Ankara'daki gerçek etkinlikleri çeker (~10-15 dk)
+python -m scripts.geocode_venues         # yeni mekanlara OpenStreetMap ile koordinat arar
+```
+
 ## Klasör yapısı
 
 ```
