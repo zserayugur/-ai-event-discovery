@@ -9,6 +9,19 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 3. Hafta
 
+### 13 Aralık 2026 · İrem
+- Scraper'ın gerçek veri kapsamı düzeltildi: `get_event_urls` artık şehri URL'den
+  (Biletix URL'leri her zaman şehirle bitiyor) önceden filtreleyebiliyor;
+  `main()` sitemap'teki rastgele ilk 50 URL yerine "ankara" ile biten tüm
+  URL'leri (742 adet) tarıyor. Önceden sadece 11 gerçek Ankara etkinliği
+  bulunuyordu (rastgele örneklemden şans eseri); tam taramada 713 yeni
+  etkinlik eklendi, toplam 724 gerçek etkinlik.
+- Eksik scraper bağımlılıkları (`requests`, `beautifulsoup4`, `lxml`)
+  `backend/requirements.txt`'e eklendi — önceden projeyi sıfırdan kuran biri
+  scraper'ı çalıştıramıyordu.
+- Not: scraper mekân koordinatı (lat/lng) çekmiyor; gerçek etkinlikler liste
+  ve takvimde görünüyor ama harita sayfasında pin olarak görünmüyor.
+
 ### 11 Aralık 2026 · Seray (2)
 - Üst menü bütün sayfalarda tek tip: tek kaynak `frontend/js/site-nav.js` (+ `site-nav.css`). Aynı marka
   (Rota Ankara → ana sayfa), aynı sıra (Harita, Liste, Takvim, Senin için/Popüler, Profilim), aynı aktif sayfa
