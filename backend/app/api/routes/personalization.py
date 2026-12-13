@@ -15,6 +15,7 @@ from app.schemas import (
     InterestsIn,
     PagedEnvelope,
     PageMeta,
+    RatedEventOut,
     RatingIn,
     RatingOut,
 )
@@ -120,6 +121,23 @@ def rate_event(
         rating.rating = body.rating
     db.commit()
     return Envelope(data=RatingOut(event_id=event_id, rating=body.rating))
+
+
+@router.get("/users/me/ratings", response_model=Envelope[list[RatedEventOut]])
+def list_ratings(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Kullanıcının puanladığı etkinlikler, en son puanlanan en üstte (profil sayfası)."""
+    rows = db.execute(
+        select(Event, Rating.rating, Rating.created_at)
+        .join(Rating, Rating.event_id == Event.id)
+        .where(Rating.user_id == user.id)
+        .order_by(Rating.created_at.desc(), Event.id)
+    ).all()
+    return Envelope(
+        data=[
+            RatedEventOut(event=EventSummaryOut.model_validate(e), rating=r, rated_at=at)
+            for e, r, at in rows
+        ]
+    )
 
 
 # --- Örtük geri bildirim ---

@@ -1,12 +1,11 @@
 // "Senin için" sayfası (Seray)
 // GET /api/recommendations → { event, score, reason } listesi
 // Kartlardaki butonlar favori, "ilgilenmiyorum" ve tıklama sinyallerini öneri motoruna gönderir.
+// Kart görünümü: event-card.js (UserCards)
 
 const eventsContainer = document.getElementById("events-container");
 const pageMessage = document.getElementById("page-message");
 const editInterestsLink = document.getElementById("edit-interests");
-
-const DETAIL_PAGE = "../events/detail.html";
 
 function showInfo(node) {
     pageMessage.innerHTML = "";
@@ -24,20 +23,6 @@ function infoWithLink(text, linkText, href) {
     return fragment;
 }
 
-function capitalize(text) {
-    return text.charAt(0).toLocaleUpperCase("tr-TR") + text.slice(1);
-}
-
-function formatPrice(price) {
-    if (price === null || price === undefined) {
-        return "Fiyat bilgisi yok";
-    }
-    if (Number(price) === 0) {
-        return "Ücretsiz";
-    }
-    return Number(price).toLocaleString("tr-TR") + " ₺";
-}
-
 // Örtük geri bildirim: hata olsa bile kullanıcıyı rahatsız etmeyiz.
 function sendInteraction(eventId, type) {
     if (!Api.isLoggedIn()) {
@@ -48,47 +33,14 @@ function sendInteraction(eventId, type) {
     });
 }
 
-function removeCard(card) {
-    card.classList.add("removing");
-    setTimeout(() => {
-        card.remove();
-        if (eventsContainer.children.length === 0) {
-            eventsContainer.textContent = "Şimdilik gösterecek başka öneri kalmadı.";
-        }
-    }, 250);
-}
-
 function createCard(item) {
     const event = item.event;
-    const card = document.createElement("article");
-    card.className = "event-card";
-
-    const reason = document.createElement("p");
-    reason.className = "reason";
-    reason.textContent = item.reason;
-
-    const title = document.createElement("h3");
-    title.textContent = event.title;
-
-    const category = document.createElement("p");
-    category.textContent = "Kategori: " + capitalize(event.category.name);
-
-    const date = document.createElement("p");
-    date.textContent = "Tarih: " + new Date(event.start_date).toLocaleString("tr-TR", {
-        dateStyle: "long",
-        timeStyle: "short",
-    });
-
-    const price = document.createElement("p");
-    price.textContent = "Fiyat: " + formatPrice(event.price);
-
-    const actions = document.createElement("div");
-    actions.className = "card-actions";
+    const card = UserCards.create(event, { reason: item.reason });
 
     const detail = document.createElement("a");
-    detail.className = "btn";
-    detail.href = DETAIL_PAGE + "?id=" + event.id;
-    detail.textContent = "Detayları Gör";
+    detail.className = "detail-link";
+    detail.href = UserCards.detailUrl(event);
+    detail.textContent = "Detayları Gör →";
     detail.addEventListener("click", (e) => {
         // Sinyal gönderilene kadar kısa bir süre bekleyip sayfaya geç
         e.preventDefault();
@@ -99,7 +51,7 @@ function createCard(item) {
             window.location.href = detail.href;
         });
     });
-    actions.appendChild(detail);
+    card.actions.appendChild(detail);
 
     if (Api.isLoggedIn()) {
         const favorite = document.createElement("button");
@@ -119,7 +71,7 @@ function createCard(item) {
                 favorite.setAttribute("aria-pressed", isFavorite ? "false" : "true");
                 favorite.textContent = isFavorite ? "♡ Favori" : "♥ Favoride";
             } catch (error) {
-                alertInline(card, error.message);
+                UserCards.showError(card.element, error.message);
             } finally {
                 favorite.disabled = false;
             }
@@ -133,24 +85,13 @@ function createCard(item) {
         dismiss.addEventListener("click", async () => {
             dismiss.disabled = true;
             await sendInteraction(event.id, "dismiss");
-            removeCard(card);
+            UserCards.remove(card.element, eventsContainer, "Şimdilik gösterecek başka öneri kalmadı.");
         });
 
-        actions.append(favorite, dismiss);
+        card.actions.append(favorite, dismiss);
     }
 
-    card.append(reason, title, category, date, price, actions);
-    return card;
-}
-
-function alertInline(card, text) {
-    let note = card.querySelector(".message");
-    if (!note) {
-        note = document.createElement("p");
-        note.className = "message error";
-        card.appendChild(note);
-    }
-    note.textContent = text;
+    return card.element;
 }
 
 async function loadRecommendations() {

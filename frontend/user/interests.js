@@ -17,6 +17,13 @@ function capitalize(text) {
     return text.charAt(0).toLocaleUpperCase("tr-TR") + text.slice(1);
 }
 
+// Kategori rengi harita sayfasıyla aynı (../css/rota-theme.css: --c-konser ...)
+function categoryColor(name) {
+    const style = getComputedStyle(document.documentElement);
+    return style.getPropertyValue("--c-" + name.toLocaleLowerCase("tr-TR")).trim() ||
+        style.getPropertyValue("--c-default").trim();
+}
+
 function refreshCounter() {
     selectedCount.textContent = selected.size + " tür seçildi";
     saveButton.disabled = selected.size === 0;
@@ -34,7 +41,10 @@ function renderCategories(categories) {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip";
-        chip.textContent = capitalize(category.name);
+        const dot = document.createElement("span");
+        dot.className = "r-dot";
+        dot.style.background = categoryColor(category.name);
+        chip.append(dot, capitalize(category.name));
         chip.setAttribute("aria-pressed", selected.has(category.id) ? "true" : "false");
 
         chip.addEventListener("click", () => {

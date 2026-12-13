@@ -43,7 +43,6 @@
       test: (e) => inRange(e, rangeFor("weekend")),
     },
   ];
-  const ANKARA_VIEW = { center: [39.925, 32.845], zoom: 12 };
   const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
   const DAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 
@@ -259,10 +258,8 @@
     const grid = $("dealsGrid");
     grid.textContent = "";
     const base = filtered("deal");
-    let total = 0;
     DEALS.forEach((d) => {
       const n = base.filter(d.test).length;
-      total += state.events.filter(d.test).length ? 1 : 0;
       const b = el("button", "deal " + d.theme);
       b.type = "button";
       b.setAttribute("aria-pressed", state.deal === d.id);
@@ -283,9 +280,6 @@
       grid.appendChild(b);
     });
     $("clearDealBtn").hidden = !state.deal;
-    const badge = $("dealsNavBadge");
-    badge.textContent = String(total);
-    badge.hidden = !total;
   }
   $("clearDealBtn").onclick = () => { state.deal = null; renderAll(); };
 
@@ -431,50 +425,117 @@
   }
 
   // ---------- harita ----------
+  // Harita sayfasıyla (search/map.html) aynı görünüm: ortak altlık, ilçe yoğunluk renkleri,
+  // mekân işaretleri ve kümeler search/map-shared.js (RotaMapKit) + map-shared.css'ten gelir.
+  const Kit = window.RotaMapKit;
+  const G = window.MapGeo;
   let map = null;
-  const pinLayer = L.layerGroup();
+  let districtLayer = null;
+  let hoverDistrict = null;
+  const markerLayer = Kit.clusterGroup();
+  const ANKARA_BOUNDS = L.geoJSON(window.ANKARA_DISTRICTS).getBounds();
+  const showAnkara = (animate) =>
+    animate ? map.flyToBounds(ANKARA_BOUNDS, { padding: [16, 16], duration: 0.8 }) : map.fitBounds(ANKARA_BOUNDS, { padding: [16, 16] });
 
-  function softenRoads(layer) {
-    // search/map.js ile aynı: Liberty stilinde yolları beyaz yap, yol tabelalarını gizle
-    if (!layer.getMaplibreMap) return;
-    const gl = layer.getMaplibreMap();
-    const apply = () => {
-      (gl.getStyle().layers || []).forEach((ly) => {
-        if (ly.type === "line" && /road|highway|bridge|tunnel/.test(ly.id) && !/rail|path|track|ferry/.test(ly.id)) {
-          gl.setPaintProperty(ly.id, "line-color", /casing/.test(ly.id) ? "#DEDBD5" : "#FFFFFF");
-        } else if (ly.type === "symbol" && /shield/.test(ly.id)) {
-          gl.setLayoutProperty(ly.id, "visibility", "none");
-        }
-      });
-    };
-    if (gl.isStyleLoaded()) apply();
-    else gl.once("load", apply);
+  function districtCounts() {
+    const counts = {};
+    filtered("district").forEach((e) => e._district && (counts[e._district] = (counts[e._district] || 0) + 1));
+    return counts;
   }
 
+  function styleDistricts() {
+    if (!districtLayer) return;
+    const counts = districtCounts();
+    const max = Object.values(counts).reduce((m, v) => Math.max(m, v), 0);
+    districtLayer.eachLayer((layer) => {
+      const id = layer.feature.properties.id;
+      const sel = state.district === id;
+      layer.setStyle(
+        Kit.districtStyle(G.densityClass(counts[id] || 0, max), {
+          selected: sel,
+          dim: !!state.district && !sel,
+          hover: hoverDistrict === id,
+        })
+      );
+      if (sel) layer.bringToFront();
+    });
+  }
+
+  function selectDistrict(id) {
+    userMoved = true;
+    state.district = id;
+    $("districtSelect").value = id;
+    renderAll();
+    if (!map) return;
+    const f = DISTRICTS.find((x) => x.properties.id === id);
+    if (f) map.flyToBounds(L.geoJSON(f).getBounds(), { padding: [30, 30], maxZoom: 14, duration: 0.8 });
+    else showAnkara(true);
+  }
+
+  let userMoved = false;
+
   function initMap() {
-    map = L.map("homeMap", { zoomControl: false, scrollWheelZoom: false, minZoom: 8, maxZoom: 19 }).setView(ANKARA_VIEW.center, ANKARA_VIEW.zoom);
-    let base;
-    if (L.maplibreGL) {
-      base = L.maplibreGL({
-        style: "https://tiles.openfreemap.org/styles/liberty",
-        attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenStreetMap katkıcıları',
-      }).addTo(map);
-      softenRoads(base);
-    } else {
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 19, attribution: "Esri, HERE, Garmin, © OpenStreetMap katkıcıları",
-      }).addTo(map);
+    map = L.map("homeMap", { zoomControl: false, scrollWheelZoom: false, minZoom: 7, maxZoom: 19, zoomSnap: 0.25 });
+    map.createPane("districtPane").style.zIndex = 405;
+    showAnkara(false);
+    Kit.addBasemap(map);
+
+    districtLayer = L.geoJSON(window.ANKARA_DISTRICTS, {
+      pane: "districtPane",
+      className: "area",
+      style: () => ({}),
+      onEachFeature: (f, layer) => {
+        layer.bindTooltip(
+          () => {
+            const n = districtCounts()[f.properties.id] || 0;
+            const box = el("div");
+            box.append(el("b", null, f.properties.name), el("span", null, ` · ${n ? n + " etkinlik" : "etkinlik yok"}`));
+            return box;
+          },
+          { sticky: true, direction: "top", className: "area-tip", offset: [0, -6] }
+        );
+        layer.on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          selectDistrict(state.district === f.properties.id ? "" : f.properties.id);
+        });
+        layer.on("mouseover", () => {
+          hoverDistrict = f.properties.id;
+          styleDistricts();
+        });
+        layer.on("mouseout", () => {
+          hoverDistrict = null;
+          styleDistricts();
+        });
+      },
+    }).addTo(map);
+    // harita sayfasındaki gibi: il geneli görünümde yalnızca yoğunluk renkleri, yakınlaşınca mekânlar
+    const syncMarkers = () => {
+      const show = map.getZoom() >= Kit.MARKER_ZOOM;
+      if (show && !map.hasLayer(markerLayer)) markerLayer.addTo(map);
+      if (!show && map.hasLayer(markerLayer)) map.removeLayer(markerLayer);
+    };
+    map.on("zoomend", syncMarkers);
+    syncMarkers();
+
+    // düzen oturunca (liste dolunca, pencere değişince) boyutu yeniden ölç; kullanıcı haritayı
+    // henüz oynatmadıysa tüm Ankara'yı yeniden sığdır
+    map.on("dragstart", () => (userMoved = true));
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => {
+        map.invalidateSize();
+        if (!userMoved && !state.district && !state.mapVenueId) showAnkara(false);
+      }).observe(map.getContainer());
     }
-    pinLayer.addTo(map);
+
     // sayfa kaydırırken harita yakınlaşmasın; haritaya tıklayınca tekerlek açılır
     map.on("focus click", () => map.scrollWheelZoom.enable());
     map.getContainer().addEventListener("mouseleave", () => map.scrollWheelZoom.disable());
-    map.on("zoomend", () => map.getContainer().classList.toggle("z-low", map.getZoom() < 13));
-    map.getContainer().classList.toggle("z-low", map.getZoom() < 13);
+    map.on("zoomend", () => Kit.syncZoomClass(map));
+    Kit.syncZoomClass(map);
     map.on("click", () => closePinCard());
-    $("mapZoomIn").onclick = () => map.zoomIn();
-    $("mapZoomOut").onclick = () => map.zoomOut();
-    $("mapRecenter").onclick = () => { closePinCard(); map.flyTo(ANKARA_VIEW.center, ANKARA_VIEW.zoom, { duration: 0.8 }); };
+    $("mapZoomIn").onclick = () => { userMoved = true; map.zoomIn(); };
+    $("mapZoomOut").onclick = () => { userMoved = true; map.zoomOut(); };
+    $("mapRecenter").onclick = () => { closePinCard(); showAnkara(true); };
   }
 
   function venuesOf(list) {
@@ -494,25 +555,25 @@
     if (!map) return;
     const venues = venuesOf(filtered());
     $("mapCountBadge").textContent = `${venues.length} mekân gösteriliyor`;
-    pinLayer.clearLayers();
-    venues.forEach((v) => {
+    styleDistricts();
+    markerLayer.clearLayers();
+    const markers = venues.map((v) => {
       const main = v.events[0];
-      const active = v.venue.id === state.mapVenueId;
-      const label = v.events.length === 1 ? `${v.venue.name} • ${timeOf(new Date(main.start_date))}` : v.venue.name;
-      const html =
-        `<div class="pin-pill${active ? " is-active" : ""}">` +
-        `<span class="dot" style="background:${colorFor(main.category.name)}"></span>` +
-        `<span class="pin-label">${esc(label)}</span>` +
-        (v.events.length > 1 ? `<span class="pin-count">${v.events.length}</span>` : "") +
-        `</div>`;
-      L.marker([v.venue.latitude, v.venue.longitude], {
-        icon: L.divIcon({ html, className: "pin-wrap", iconSize: [0, 0], iconAnchor: [0, 0] }),
-        zIndexOffset: active ? 1000 : 100,
-        title: v.venue.name,
-      })
-        .on("click", () => selectVenue(v, false))
-        .addTo(pinLayer);
+      const n = v.events.length;
+      const m = Kit.venueMarker(v.venue, {
+        color: colorFor(main.category.name),
+        count: n,
+        active: v.venue.id === state.mapVenueId,
+        title: `${v.venue.name} · ${n} etkinlik`,
+      });
+      m.on("click", (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        selectVenue(v, false);
+      });
+      return m;
     });
+    if (markerLayer.addLayers) markerLayer.addLayers(markers);
+    else markers.forEach((m) => markerLayer.addLayer(m));
 
     // sol liste
     const list = $("mapSidebarList");
@@ -547,15 +608,7 @@
       b.type = "button";
       b.setAttribute("aria-pressed", state.district === id);
       b.textContent = label;
-      b.onclick = () => {
-        state.district = id;
-        $("districtSelect").value = id;
-        renderAll();
-        if (!map) return;
-        const f = DISTRICTS.find((x) => x.properties.id === id);
-        if (f) map.flyToBounds(L.geoJSON(f).getBounds(), { padding: [30, 30], maxZoom: 14, duration: 0.8 });
-        else map.flyTo(ANKARA_VIEW.center, ANKARA_VIEW.zoom, { duration: 0.8 });
-      };
+      b.onclick = () => selectDistrict(id);
       return b;
     };
     row.appendChild(mk("Tüm Ankara", ""));
@@ -563,18 +616,20 @@
   }
 
   function selectVenue(v, fly) {
+    userMoved = true;
     state.mapVenueId = v.venue.id;
     renderMap();
     if (fly) map.flyTo([v.venue.latitude, v.venue.longitude], Math.max(map.getZoom(), 15), { duration: 0.75 });
+    // Mekân kartı: işaretteki sayı kadar etkinliğin hepsi aynı şekilde listelenir (rozetle aynı kaynak: v.events)
     const card = $("pinCard");
     card.textContent = "";
-    const main = v.events[0];
+    const n = v.events.length;
     const head = el("div", "pin-card-head");
     const text = el("div");
     text.append(
-      el("span", "meta", `${dateLabel(main.start_date)} · ${formatPrice(main.price)}`),
-      el("h4", null, main.title),
-      el("p", "sub", v.venue.name + (v.district ? ` · ${districtName[v.district]}` : ""))
+      el("span", "meta", n > 1 ? `Bu mekânda ${n} etkinlik` : `${dateLabel(v.events[0].start_date)} · ${formatPrice(v.events[0].price)}`),
+      el("h4", null, v.venue.name),
+      el("p", "sub", v.district ? districtName[v.district] : "")
     );
     const close = el("button", "round-btn");
     close.type = "button";
@@ -582,27 +637,29 @@
     close.appendChild(icon("x"));
     close.onclick = () => closePinCard();
     head.append(text, close);
+
+    const list = el("div", "pin-events");
+    v.events.forEach((e) => {
+      const row = el("button", "pin-event");
+      row.type = "button";
+      const dot = el("span", "dot");
+      dot.style.background = colorFor(e.category.name);
+      const t = el("span", "pin-event-text");
+      t.append(el("span", "pin-event-title", e.title), el("span", "pin-event-sub", `${dateLabel(e.start_date)} · ${formatPrice(e.price)}`));
+      row.append(dot, t, icon("arrow-right", "small"));
+      row.title = "Detayları gör";
+      row.onclick = () => openModal(e);
+      list.appendChild(row);
+    });
+
     const btns = el("div", "btn-row");
-    const det = el("button", "btn btn-dark grow", "Detayları gör");
-    det.type = "button";
-    det.onclick = () => openModal(main);
-    const dir = el("a", "btn btn-light");
+    const dir = el("a", "btn btn-light grow");
     dir.href = `https://www.google.com/maps/dir/?api=1&destination=${v.venue.latitude},${v.venue.longitude}`;
     dir.target = "_blank";
     dir.rel = "noopener noreferrer";
     dir.append(icon("navigation", "small"), el("span", null, "Yol tarifi"));
-    btns.append(det, dir);
-    card.append(head, btns);
-    if (v.events.length > 1) {
-      const others = el("div", "others");
-      v.events.slice(1).forEach((e) => {
-        const b = el("button", null, `${dateLabel(e.start_date)} · ${e.title}`);
-        b.type = "button";
-        b.onclick = () => openModal(e);
-        others.appendChild(b);
-      });
-      card.appendChild(others);
-    }
+    btns.append(dir);
+    card.append(head, list, btns);
     card.hidden = false;
   }
 
@@ -799,16 +856,6 @@
   function track(eventId, type) {
     if (!user) return;
     Api.post("/interactions", { event_id: eventId, type: type }).catch(() => {});
-  }
-
-  // ---------- kullanıcı linki ----------
-  const userLink = $("userLink");
-  if (user) {
-    userLink.textContent = user.name;
-    userLink.href = "user/for-you.html";
-    userLink.title = "Senin için";
-  } else {
-    userLink.href = "user/login.html?next=" + encodeURIComponent(location.pathname);
   }
 
   // ---------- genel ----------

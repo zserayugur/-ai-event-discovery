@@ -6,34 +6,93 @@ function categoryColor(name) {
     return value || getComputedStyle(document.documentElement).getPropertyValue("--c-default").trim() || "#64616E";
 }
 
-async function loadEvents(searchText = "", category = "") {
+const PAGE_SIZE = 10;
+const pagination = { page: 1, totalPages: 1, searchText: "", category: "" };
 
+function buildEventCard(event) {
+    const card = document.createElement("div");
+    card.className = "event-card";
 
+    // Görselsiz kart üst kısmı: kategori renginde, baş harfli (harita sayfasıyla aynı)
+    const color = categoryColor(event.category);
+    const thumb = document.createElement("div");
+    thumb.className = "event-thumb";
+    thumb.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
+    thumb.textContent = (event.category || "?").charAt(0).toLocaleUpperCase("tr-TR");
+
+    const body = document.createElement("div");
+    body.className = "event-body";
+
+    const category = document.createElement("span");
+    category.className = "event-tag";
+    const dot = document.createElement("span");
+    dot.className = "r-dot";
+    dot.style.background = color;
+    const categoryName = document.createElement("span");
+    categoryName.textContent = event.category
+        ? event.category.charAt(0).toLocaleUpperCase("tr-TR") + event.category.slice(1)
+        : "";
+    category.append(dot, categoryName);
+
+    const title = document.createElement("h3");
+    title.textContent = event.title;
+
+    const date = document.createElement("p");
+    date.textContent = new Date(event.start_date).toLocaleString("tr-TR", {
+        weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+    });
+
+    body.append(category, title, date);
+
+    if (event.description) {
+        const desc = document.createElement("p");
+        desc.className = "event-desc";
+        desc.textContent = event.description;
+        body.appendChild(desc);
+    }
+
+    const detailLink = document.createElement("a");
+    detailLink.href = `detail.html?id=${event.id}`;
+    detailLink.textContent = "Detayları Gör →";
+    detailLink.className = "detail-link";
+    body.appendChild(detailLink);
+
+    card.append(thumb, body);
+    return card;
+}
+
+async function loadEvents(searchText = "", category = "", { append = false } = {}) {
     const container = document.getElementById("events-container");
+    const loadMoreButton = document.getElementById("load-more-button");
 
-    container.innerHTML = "<p>Etkinlikler yükleniyor...</p>";
+    if (append) {
+        pagination.page += 1;
+    } else {
+        pagination.page = 1;
+        pagination.searchText = searchText;
+        pagination.category = category;
+        container.innerHTML = "<p>Etkinlikler yükleniyor...</p>";
+        loadMoreButton.hidden = true;
+    }
 
     try {
-        
-const params = new URLSearchParams({
-    city: "Ankara",
-    page: "1",
-    limit: "10"
-});
+        const params = new URLSearchParams({
+            city: "Ankara",
+            page: String(pagination.page),
+            limit: String(PAGE_SIZE)
+        });
 
-if (searchText.trim()) {
-    params.set("search", searchText.trim());
-}
+        if (pagination.searchText.trim()) {
+            params.set("search", pagination.searchText.trim());
+        }
 
-if (category) {
-    params.set("category", category);
-}
+        if (pagination.category) {
+            params.set("category", pagination.category);
+        }
 
-
-const response = await fetch(
-    `http://127.0.0.1:8000/api/events?${params.toString()}`
-);
-
+        const response = await fetch(
+            `http://127.0.0.1:8000/api/events?${params.toString()}`
+        );
 
         if (!response.ok) {
             throw new Error("API isteği başarısız: " + response.status);
@@ -41,79 +100,34 @@ const response = await fetch(
 
         const result = await response.json();
         const events = result.data;
+        pagination.totalPages = result.pagination?.total_pages || 1;
 
-        container.innerHTML = "";
+        if (!append) {
+            container.innerHTML = "";
+        }
 
-        if (events.length === 0) {
+        if (!append && events.length === 0) {
             container.textContent = "Ankara'da etkinlik bulunamadı.";
+            loadMoreButton.hidden = true;
             return;
         }
 
-        events.forEach(event => {
-            const card = document.createElement("div");
-            card.className = "event-card";
+        events.forEach(event => container.appendChild(buildEventCard(event)));
 
-            // Görselsiz kart üst kısmı: kategori renginde, baş harfli (harita sayfasıyla aynı)
-            const color = categoryColor(event.category);
-            const thumb = document.createElement("div");
-            thumb.className = "event-thumb";
-            thumb.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
-            thumb.textContent = (event.category || "?").charAt(0).toLocaleUpperCase("tr-TR");
-
-            const body = document.createElement("div");
-            body.className = "event-body";
-
-            const category = document.createElement("span");
-            category.className = "event-tag";
-            const dot = document.createElement("span");
-            dot.className = "r-dot";
-            dot.style.background = color;
-            const categoryName = document.createElement("span");
-            categoryName.textContent = event.category
-                ? event.category.charAt(0).toLocaleUpperCase("tr-TR") + event.category.slice(1)
-                : "";
-            category.append(dot, categoryName);
-
-            const title = document.createElement("h3");
-            title.textContent = event.title;
-
-            const date = document.createElement("p");
-            date.textContent = new Date(event.start_date).toLocaleString("tr-TR", {
-                weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
-            });
-
-            body.append(category, title, date);
-
-            if (event.description) {
-                const desc = document.createElement("p");
-                desc.className = "event-desc";
-                desc.textContent = event.description;
-                body.appendChild(desc);
-            }
-
-            const detailLink = document.createElement("a");
-            detailLink.href = `detail.html?id=${event.id}`;
-            detailLink.textContent = "Detayları Gör →";
-            detailLink.className = "detail-link";
-            body.appendChild(detailLink);
-
-            card.append(thumb, body);
-
-            container.appendChild(card);
-
-        });
+        loadMoreButton.hidden = pagination.page >= pagination.totalPages;
 
     } catch (error) {
         console.error("Etkinlikler alınamadı:", error);
-        container.textContent = "Etkinlikler yüklenirken hata oluştu.";
+        if (!append) {
+            container.textContent = "Etkinlikler yüklenirken hata oluştu.";
+        }
     }
 }
 
 const searchInput = document.getElementById("search-input");
 const searchButton = document.getElementById("search-button");
 const categoryFilter = document.getElementById("category-filter");
-
-
+const loadMoreButton = document.getElementById("load-more-button");
 
 searchButton.addEventListener("click", () => {
     loadEvents(searchInput.value, categoryFilter.value);
@@ -127,6 +141,10 @@ searchInput.addEventListener("keydown", (event) => {
 
 categoryFilter.addEventListener("change", () => {
     loadEvents(searchInput.value, categoryFilter.value);
+});
+
+loadMoreButton.addEventListener("click", () => {
+    loadEvents(pagination.searchText, pagination.category, { append: true });
 });
 
 loadEvents();

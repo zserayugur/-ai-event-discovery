@@ -13,7 +13,7 @@ Düz HTML + CSS + JavaScript. Sayfalar FastAPI backend'ine (`http://127.0.0.1:80
 | Klasör | Sahibi | İçerik |
 |--------|--------|--------|
 | `events/` | Elifnaz | Etkinlik listesi, arama/filtre, detay sayfası, ortak stil (`style.css`) |
-| `user/` | Seray | Giriş, kayıt, ilgi alanı seçimi (cold start), "Senin için" önerileri |
+| `user/` | Seray | Giriş, kayıt, ilgi alanı seçimi (cold start), "Senin için" önerileri, profil (favoriler ve puanlar) |
 | `js/` | Ortak | `api.js`: FastAPI istemcisi (token, otomatik yenileme, hata formatı) |
 | `search/` | İrem | Harita görünümü (`map.html`), takvim görünümü (`calendar.html`), doğal dil arama çubuğu |
 | `prototypes/` | — | Harita prototipi (referans, gerçek veriye bağlı değil) |
@@ -36,6 +36,8 @@ Hatalar `Api.ApiError` olarak gelir: `error.status`, `error.code`, `error.messag
 ## Kullanıcı akışı (Seray)
 
 `user/register.html` → `user/interests.html` (ilgi alanı seçimi) → `user/for-you.html`
+`user/profile.html`: ad/ilçe düzenleme, ilgi alanları özeti, favoriler (çıkarma, yıldızla puanlama) ve puanlananlar.
+Kullanıcı sayfaları da `css/rota-theme.css` ile harita sayfasının görünümünü kullanır; kart yapısı `user/event-card.js`'te.
 Giriş yapmadan `for-you.html` açılırsa popüler etkinlikler gösterilir.
 Kartlardaki "Favori", "İlgilenmiyorum" ve "Detayları Gör" butonları öneri motoruna sinyal gönderir.
 

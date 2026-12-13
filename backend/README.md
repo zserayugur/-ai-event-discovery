@@ -23,6 +23,13 @@ Testler: `pytest`
 python -m scripts.seed_demo   # demo kullanıcılar: ayse@demo.com ... şifre demo1234
 ```
 
+Gerçek veri (scraper çalıştırıldıktan sonra, harita için mekanlara koordinat eklemek üzere):
+
+```bash
+python -m app.scrapers.biletix_scraper   # Ankara'daki gerçek etkinlikleri çeker (~10-15 dk)
+python -m scripts.geocode_venues         # yeni mekanlara OpenStreetMap ile koordinat arar
+```
+
 ## Klasör yapısı
 
 ```
@@ -70,9 +77,19 @@ Yanıtlar `{ "data": ... }`, hatalar `app.core.errors.ApiError` ile
 | GET | `/api/users/me/favorites` |
 | POST / DELETE | `/api/users/me/favorites/{event_id}` |
 | POST | `/api/events/{event_id}/rating` |
+| GET | `/api/users/me/ratings` |
 | POST | `/api/interactions` |
 | GET | `/api/recommendations` (giriş opsiyonel) |
 | GET | `/api/categories` (ilgi alanı ekranı için) |
+
+## Öneri motorunu ölçmek
+
+```bash
+python -m scripts.evaluate_recommender          # sentetik veriyle precision/recall@k tablosu
+python -m scripts.evaluate_recommender --db     # .env'deki veritabanıyla
+```
+
+Yöntem ve sonuçlar: `docs/oneri-degerlendirme.md`.
 
 `app/models/event.py` içindeki `Category` ve `Event` minimal sürümdür; Elifnaz kendi
 alanlarıyla genişletebilir.

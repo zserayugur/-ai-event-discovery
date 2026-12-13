@@ -5,12 +5,25 @@
 .site-nav {
     position: sticky;
     top: 0;
-    z-index: 1000;
+    z-index: 900;
     background: rgba(251, 250, 247, 0.92);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid #E7E4DE;
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* sayfanın kendi CSS'i (gövde satır aralığı, harf aralığı vb.) menüyü değiştirmesin */
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: normal;
+    color: #1B1A22;
+    text-align: left;
+}
+
+.site-nav *,
+.site-nav *::before,
+.site-nav *::after {
+    box-sizing: border-box;
 }
 
 .site-nav-inner {
@@ -22,7 +35,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    flex-wrap: wrap;
 }
 
 .site-nav-brand {
@@ -34,7 +46,9 @@
     font-family: "Newsreader", Georgia, serif;
     font-size: 20px;
     font-weight: 600;
+    line-height: 1.2;
     letter-spacing: -0.01em;
+    flex: none;
 }
 
 .site-nav-dot {
@@ -49,11 +63,18 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    flex-wrap: wrap;
+    margin-left: auto;
+}
+
+.site-nav-auth {
+    display: flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .site-nav-links a,
-.site-nav-links button {
+.site-nav-auth a,
+.site-nav-auth button {
     padding: 8px 10px;
     border: none;
     border-radius: 10px;
@@ -62,29 +83,49 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
+    line-height: 1.2;
     text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
 }
 
 .site-nav-links a:hover,
-.site-nav-links button:hover {
+.site-nav-auth a:hover,
+.site-nav-auth button:hover {
     background-color: #F4F2EE;
     color: #1B1A22;
 }
 
-.site-nav-links a[aria-current="page"] {
+/* aktif sayfa kalın yazılır; genişlik değişip diğer bağlantılar kaymasın diye kalın hâlin yeri baştan ayrılır */
+.site-nav-links a {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.site-nav-links a::after {
+    content: attr(data-text);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.site-nav-links a[aria-current="page"],
+.site-nav-auth a[aria-current="page"] {
     color: #1B1A22;
     font-weight: 700;
 }
 
-.site-nav-links .site-nav-cta {
-    margin-left: 6px;
+.site-nav-auth .site-nav-cta {
+    margin-left: 4px;
     background-color: #1B1A22;
     color: white;
     padding: 8px 14px;
 }
 
-.site-nav-links .site-nav-cta:hover {
+.site-nav-auth .site-nav-cta:hover {
     background-color: #2C2A35;
     color: white;
 }
@@ -95,25 +136,111 @@
     padding: 0 6px 0 10px;
     border-left: 1px solid #E7E4DE;
     margin-left: 6px;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-@media (max-width: 600px) {
+.site-nav-mobile-only,
+.site-nav-toggle {
+    display: none !important;
+}
+
+/* ---------- dar ekran: bağlantılar "Menü" panelinde, Giriş/Çıkış hep görünür ---------- */
+@media (max-width: 760px) {
     .site-nav-inner {
-        padding: 8px 12px;
+        position: relative;
+        padding: 0 12px;
         min-height: 56px;
-        gap: 6px;
+        gap: 8px;
+        flex-wrap: nowrap;
     }
+
+    .site-nav-brand {
+        font-size: 18px;
+    }
+
+    .site-nav-user,
+    .site-nav-desktop-only {
+        display: none !important;
+    }
+
+    .site-nav-mobile-only {
+        display: block !important;
+    }
+
+    .site-nav-toggle {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 7px;
+        margin-left: 4px;
+        border: 1px solid #E7E4DE !important;
+        background: #fff !important;
+        color: #1B1A22 !important;
+        font-weight: 600 !important;
+    }
+
+    .site-nav.is-open .site-nav-toggle {
+        background: #1B1A22 !important;
+        border-color: #1B1A22 !important;
+        color: #fff !important;
+    }
+
+    .site-nav-burger,
+    .site-nav-burger::before,
+    .site-nav-burger::after {
+        display: block;
+        width: 14px;
+        height: 2px;
+        border-radius: 2px;
+        background: currentColor;
+    }
+
+    .site-nav-burger {
+        position: relative;
+    }
+
+    .site-nav-burger::before,
+    .site-nav-burger::after {
+        content: "";
+        position: absolute;
+        left: 0;
+    }
+
+    .site-nav-burger::before { top: -4px; }
+    .site-nav-burger::after { top: 4px; }
 
     .site-nav-links {
-        width: 100%;
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        scrollbar-width: none;
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        margin: 0;
+        padding: 8px 12px 12px;
+        flex-direction: column;
+        align-items: stretch;
+        background: #FBFAF7;
+        border-bottom: 1px solid #E7E4DE;
+        box-shadow: 0 16px 30px rgba(27, 26, 34, 0.10);
     }
 
-    .site-nav-links a,
-    .site-nav-links button {
-        padding: 7px 9px;
-        white-space: nowrap;
+    .site-nav.is-open .site-nav-links {
+        display: flex;
+    }
+
+    .site-nav-links a {
+        padding: 12px 10px;
+        font-size: 15px;
+        align-items: flex-start;
+    }
+
+    .site-nav-links a[aria-current="page"] {
+        background-color: #F4F2EE;
+    }
+
+    .site-nav-auth {
+        margin-left: auto;
     }
 }

@@ -83,3 +83,20 @@ def test_interactions(client, seed, auth):
     assert client.post("/api/interactions", json={"event_id": e1, "type": "click"}, headers=auth).status_code == 202
     assert client.post("/api/interactions", json={"event_id": e1, "type": "hack"}, headers=auth).status_code == 422
     assert client.post("/api/interactions", json={"event_id": e1, "type": "view"}).status_code == 401
+
+
+def test_list_ratings(client, seed, auth):
+    assert client.get("/api/users/me/ratings", headers=auth).json()["data"] == []
+
+    caz, hamlet = seed["events"]
+    client.post(f"/api/events/{caz}/rating", json={"rating": 4}, headers=auth)
+    client.post(f"/api/events/{hamlet}/rating", json={"rating": 2}, headers=auth)
+    client.post(f"/api/events/{caz}/rating", json={"rating": 5}, headers=auth)  # güncelleme
+
+    data = client.get("/api/users/me/ratings", headers=auth).json()["data"]
+    assert {d["event"]["title"]: d["rating"] for d in data} == {"Caz Gecesi": 5, "Hamlet": 2}
+    assert data[0]["event"]["category"]["name"] in {"konser", "tiyatro"}
+
+
+def test_list_ratings_requires_login(client):
+    assert client.get("/api/users/me/ratings").status_code == 401

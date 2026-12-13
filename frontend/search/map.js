@@ -27,6 +27,7 @@
   "use strict";
 
   const G = window.MapGeo;
+  const Kit = window.RotaMapKit; // ortak harita görünümü (map-shared.js)
 
   // ---------- sabitler ----------
   const CATEGORY_COLOR_VARS = { konser: "--c-konser", tiyatro: "--c-tiyatro", sinema: "--c-sinema", bale: "--c-bale", sergi: "--c-sergi" };
@@ -156,13 +157,8 @@
     L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, Object.assign({ maxZoom: 19 }, opts));
   const esriAttr = "Esri, HERE, Garmin, © OpenStreetMap katkıcıları";
   const bases = {
-    // Varsayılan: OpenFreeMap "liberty" vektör stili (anahtar gerekmez); MapLibre yoksa Esri sokak.
-    light: L.maplibreGL
-      ? L.maplibreGL({
-          style: "https://tiles.openfreemap.org/styles/liberty",
-          attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenStreetMap katkıcıları',
-        })
-      : esri("World_Street_Map", { attribution: esriAttr }),
+    // Varsayılan: OpenFreeMap "liberty" (ortak: map-shared.js); MapLibre yoksa Esri sokak.
+    light: Kit.lightBasemap(),
     sat: L.layerGroup([
       esri("World_Imagery", { attribution: "Uydu: Esri, Maxar, Earthstar Geographics" }),
       esri("Reference/World_Boundaries_and_Places", { pane: "overlayPane" }),
@@ -173,33 +169,8 @@
   // Harita görünümü belli olmadan MapLibre katmanı kurulmaz: önce Ankara'ya odaklan
   const ANKARA_BOUNDS = L.geoJSON(window.ANKARA_DISTRICTS).getBounds();
   map.fitBounds(ANKARA_BOUNDS, { padding: [16, 16] });
-  // Katman her eklendiğinde (altlık değiştirip geri dönünce de) sadeleştir
-  if (bases.light.getMaplibreMap) bases.light.on("add", () => softenBasemap(bases.light));
   bases.light.addTo(map);
   map.getContainer().classList.add("base-light");
-
-  // Liberty stilini sadeleştir: yollar beyaz, yol numarası tabelaları gizli, POI simgeleri kapalı.
-  // Böylece yoğunluk renkleri ve mekân işaretleri öne çıkar.
-  function softenBasemap(layer) {
-    const gl = layer.getMaplibreMap && layer.getMaplibreMap();
-    if (!gl) return;
-    const apply = () => {
-      (gl.getStyle().layers || []).forEach((ly) => {
-        const id = ly.id;
-        try {
-          if (ly.type === "line" && /road|highway|bridge|tunnel/.test(id) && !/rail|path|track|ferry/.test(id)) {
-            gl.setPaintProperty(id, "line-color", /casing/.test(id) ? "#DEDBD5" : "#FFFFFF");
-          } else if (ly.type === "symbol" && /shield|poi/.test(id)) {
-            gl.setLayoutProperty(id, "visibility", "none");
-          }
-        } catch (err) {
-          /* stil değişmişse o katmanı atla */
-        }
-      });
-    };
-    if (gl.isStyleLoaded()) apply();
-    else gl.once("load", apply);
-  }
 
   function setBase(name) {
     if (name === currentBase) return;
@@ -268,20 +239,17 @@
     const n = c.district[id] || 0;
     const cls = G.densityClass(n, c.maxDistrict);
     const sel = state.scope.district === id;
-    const other = !!state.scope.district && !sel;
     const mahShown = mahVisible.has(id) && mahData[id] && mahData[id].status === "ready" && mahData[id].features.length;
-    const hover = hoverDistrict === id;
-    let fillOpacity = cls ? fillAlpha() : currentBase === "light" ? 0.0 : 0.05;
-    if (other) fillOpacity *= 0.35;
-    if (mahShown) fillOpacity = 0; // mahalle renkleri görünsün
-    if (hover && !mahShown) fillOpacity = Math.min(0.85, fillOpacity + 0.18);
-    layer.setStyle({
-      fillColor: cls ? DENSITY[cls] : "#FFFFFF",
-      fillOpacity: fillOpacity,
-      color: sel ? "#1B1A22" : hover ? "#3D3B47" : cls ? edgeColor() : "#8E8A99",
-      weight: sel ? 2.6 : hover ? 1.8 : cls ? 1.2 : 0.8,
-      opacity: sel ? 0.95 : hover ? 0.9 : cls ? 0.95 : 0.45,
-    });
+    // ortak stil (map-shared.js): ana sayfadaki harita da aynısını kullanır
+    layer.setStyle(
+      Kit.districtStyle(cls, {
+        base: currentBase,
+        selected: sel,
+        dim: !!state.scope.district && !sel,
+        hover: hoverDistrict === id,
+        hideFill: !!mahShown, // mahalle renkleri görünsün
+      })
+    );
     if (sel) layer.bringToFront();
   }
   function styleDistricts() {
@@ -567,20 +535,7 @@
 
   // ---------- mekân işaretleri ----------
   const clusterOk = typeof L.markerClusterGroup === "function";
-  const markerLayer = clusterOk
-    ? L.markerClusterGroup({
-        showCoverageOnHover: false,
-        maxClusterRadius: 46,
-        spiderfyOnMaxZoom: true,
-        disableClusteringAtZoom: 16,
-        chunkedLoading: true,
-        iconCreateFunction: (cluster) => {
-          const total = cluster.getAllChildMarkers().reduce((s, m) => s + (m.options.evCount || 1), 0);
-          const size = total < 10 ? 36 : total < 50 ? 42 : 50;
-          return L.divIcon({ html: `<div class="cl">${total}</div>`, className: "cl-wrap", iconSize: [size, size] });
-        },
-      })
-    : L.layerGroup();
+  const markerLayer = Kit.clusterGroup(); // ortak küme stili (map-shared.js)
   const markerByVenue = {};
 
   function renderMarkers(list) {
@@ -597,18 +552,13 @@
       const main = evs.slice().sort((a, b) => new Date(a.start_date) - new Date(b.start_date))[0];
       const inScope = evs.some(inScopeEvent);
       const demo = evs.every(isDemo);
-      const cls = "vm" + (v.id === activeVenue ? " is-active" : "") + (!inScope ? " is-dim" : "") + (demo ? " is-demo" : "");
-      const html =
-        `<div class="${cls}" style="--c:${esc(catColor(main.category.name))}">` +
-        `<span class="core"></span><span class="lbl">${esc(v.name)}</span>` +
-        (n > 1 ? `<span class="n">${n}</span>` : "") +
-        `</div>`;
-      const m = L.marker([v.latitude, v.longitude], {
-        icon: L.divIcon({ html: html, className: "vm-wrap", iconSize: [0, 0], iconAnchor: [0, 0] }),
+      const m = Kit.venueMarker(v, {
+        color: catColor(main.category.name),
+        count: n,
+        active: v.id === activeVenue,
+        dim: !inScope,
+        demo: demo,
         title: `${v.name} · ${plural(n, "etkinlik")}${demo ? " (demo)" : ""}`,
-        keyboard: true,
-        zIndexOffset: v.id === activeVenue ? 1000 : inScope ? 100 : 0,
-        evCount: n,
       });
       m.on("click", (ev) => {
         L.DomEvent.stopPropagation(ev);
@@ -1460,13 +1410,6 @@
   $("recenterBtn").onclick = goAll;
   $("zoomInBtn").onclick = () => map.zoomIn();
   $("zoomOutBtn").onclick = () => map.zoomOut();
-
-  [$("userLink"), $("userLinkMobile")].forEach((a) => {
-    if (user) {
-      a.textContent = "Senin için";
-      a.href = "../user/for-you.html";
-    } else a.href = "../user/login.html?next=" + encodeURIComponent(location.pathname);
-  });
 
   // ---------- genel yenileme ----------
   function refresh(opts) {

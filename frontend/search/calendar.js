@@ -36,18 +36,30 @@
 
   async function loadMonth() {
     const [start, end] = monthBounds(state.view);
-    const params = new URLSearchParams({
+    const baseParams = {
       limit: "100",
       date_from: start.toISOString(),
       date_to: end.toISOString(),
-    });
-    if (state.categoryId !== null) params.set("category_id", state.categoryId);
-    if (state.q) params.set("q", state.q);
+    };
+    if (state.categoryId !== null) baseParams.category_id = String(state.categoryId);
+    if (state.q) baseParams.q = state.q;
 
     state.eventsByDay = {};
     try {
-      const res = await Api.get("/search?" + params.toString());
-      res.data.forEach((e) => {
+      // Yoğun aylarda (100'den fazla etkinlik) tek istek yetmiyor; ayın
+      // tamamı gelene kadar sayfa sayfa çekiyoruz (bkz. meta.total).
+      let page = 1;
+      let total = Infinity;
+      const all = [];
+      while (all.length < total) {
+        const params = new URLSearchParams({ ...baseParams, page: String(page) });
+        const res = await Api.get("/search?" + params.toString());
+        total = res.meta.total;
+        if (res.data.length === 0) break;
+        all.push(...res.data);
+        page += 1;
+      }
+      all.forEach((e) => {
         const key = dateKey(new Date(e.start_date));
         (state.eventsByDay[key] = state.eventsByDay[key] || []).push(e);
       });

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profilim | Rota Ankara</title>
+    <link rel="stylesheet" href="../css/rota-theme.css?v=20261211-9">
+    <link rel="stylesheet" href="../events/style.css?v=20261211-9">
+    <link rel="stylesheet" href="user.css?v=20261211-9">
+    <link rel="stylesheet" href="../js/site-nav.css?v=20261211-9">
+</head>
+<body>
+
+    <header>
+        <h1 id="page-title">Profilim</h1>
+        <p>Bilgilerin, ilgi alanların, favorilerin ve puanların. Öneriler bunlara göre hazırlanır.</p>
+    </header>
+
+    <main>
+        <p id="page-message" class="message error hidden" role="alert"></p>
+
+        <div class="profile-grid">
+            <form id="profile-form" class="panel-card" novalidate>
+                <h2>Bilgilerim</h2>
+
+                <label for="name">Ad</label>
+                <input type="text" id="name" name="name" autocomplete="name" maxlength="100" required>
+
+                <label for="email">E-posta</label>
+                <input type="email" id="email" name="email" disabled>
+
+                <label for="district">Yaşadığın ilçe</label>
+                <select id="district" name="district">
+                    <option value="">Belirtmek istemiyorum</option>
+                </select>
+
+                <p id="profile-message" class="message hidden" role="status"></p>
+
+                <div class="actions">
+                    <button type="submit" id="save-button" class="btn">Kaydet</button>
+                </div>
+            </form>
+
+            <section class="panel-card" aria-labelledby="interests-title">
+                <div class="section-head">
+                    <h2 id="interests-title">İlgi alanlarım</h2>
+                    <a href="interests.html">Düzenle</a>
+                </div>
+                <div id="interest-list" class="interest-pills">
+                    <span class="r-muted">Yükleniyor...</span>
+                </div>
+
+                <div class="stat-row">
+                    <div class="stat"><strong id="favorite-count">–</strong><span>favori</span></div>
+                    <div class="stat"><strong id="rating-count">–</strong><span>puanlanan etkinlik</span></div>
+                </div>
+
+                <div class="actions">
+                    <a href="for-you.html" class="btn secondary">Önerilerimi gör</a>
+                </div>
+            </section>
+        </div>
+
+        <section class="profile-section" aria-labelledby="favorites-title">
+            <h2 id="favorites-title">Favorilerim</h2>
+            <div id="favorites-container" class="events-grid">
+                <p>Favoriler yükleniyor...</p>
+            </div>
+        </section>
+
+        <section class="profile-section" aria-labelledby="ratings-title">
+            <h2 id="ratings-title">Puanladıklarım</h2>
+            <div id="ratings-container" class="events-grid">
+                <p>Puanlar yükleniyor...</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="../js/api.js?v=20261211-9"></script>
+    <script src="../js/site-nav.js?v=20261211-9"></script>
+    <script src="event-card.js?v=20261211-9"></script>
+    <script src="profile.js?v=20261211-9"></script>
+</body>
+</html>
