@@ -1,6 +1,7 @@
-
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db
 from app.models import Event, Venue
@@ -17,7 +18,20 @@ def get_events(
     db: Session = Depends(get_db)
 ):
 
-    query = db.query(Event)
+
+    now = datetime.now()
+
+    query = db.query(Event).filter(
+        Event.venue.has(Venue.city.ilike("Ankara")),
+        Event.source_url.is_not(None),
+        Event.source_url != "",
+        ~Event.source_url.ilike("%example.com%"),
+        or_(
+            Event.end_date >= now,
+            (Event.end_date.is_(None)) & (Event.start_date >= now),
+        ),
+    )
+
 
     if search:
         query = query.filter(
@@ -59,6 +73,7 @@ def get_events(
                 "category": event.category.name,
                 "start_date": event.start_date,
                 "end_date": event.end_date,
+                "image_url": event.image_url,
                 "venue_id": event.venue_id,
             }
             for event in events

@@ -11,4 +11,5 @@ httpx==0.28.1
 requests==2.34.2
 beautifulsoup4==4.15.0
 lxml==6.2.1
+APScheduler==3.11.3
 

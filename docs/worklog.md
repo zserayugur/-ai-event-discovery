@@ -329,3 +329,42 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Ekip modülleriyle entegrasyonun tamamlanması.
 
 ---
+### 13 Aralık 2026 · Elifnaz
+
+**Gerçek etkinlik verilerinin entegrasyonu**
+- Biletix ve Çankaya Belediyesi scraper'ları geliştirildi.
+- Çankaya Belediyesi'nden yeni etkinlikler veritabanına aktarıldı.
+- Etkinlik API'sine Ankara konumu, geçerli kaynak URL'si ve etkinlik tarihine dayalı filtreleme uygulandı.
+- Geçmiş veya geçersiz kaynak bağlantısına sahip etkinliklerin listelenmesi engellendi.
+- Etkinlik listeleme sayfasında 9 gerçek etkinliğin başarıyla görüntülendiği doğrulandı.
+
+**Frontend geliştirmeleri**
+- `frontend/events/script.js` dosyasında etkinlik kartları düzenlendi.
+- Başlangıç ve bitiş tarihi bulunan etkinlikler için tarih aralığı gösterimi eklendi.
+- Etkinlik görsellerinin ve bilgilerinin API üzerinden doğru şekilde görüntülendiği kontrol edildi.
+- Ana sayfadaki etkinlik sorgularından birine `live_only=true` parametresi eklendi.
+
+**Otomatik etkinlik güncelleme sistemi**
+- `backend/app/scheduler.py` dosyası oluşturuldu.
+- APScheduler kullanılarak 6 saatlik etkinlik güncelleme zamanlaması tanımlandı.
+- Biletix ve Çankaya scraper'larının sıralı çalışması sağlandı.
+- Scraper'lardan biri hata verdiğinde diğerinin çalışmaya devam etmesini sağlayan hata yönetimi eklendi.
+- Zamanlayıcı yapılandırması ve hata toleransı test edildi.
+
+**API ve testler**
+- Arama API'sine isteğe bağlı `live_only` parametresi eklendi.
+- Mevcut arama testleriyle uyumluluk korundu.
+- `python -m pytest -q` sonucunda 77 test başarıyla tamamlandı.
+- Etkinlik API'sinin HTTP 200 yanıtı verdiği doğrulandı.
+- `git diff --check` ile kod biçim kontrolü başarıyla tamamlandı.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Değişiklikler yerel ortamda hazırlandı.
+- Yeni commit ve push henüz yapılmadı.
+
+**Devam edilecek işler**
+- Ana sayfa, arama, harita ve takvim modüllerinin canlı veri entegrasyonunu ekip ile doğrulamak.
+- Otomatik güncelleme sisteminin sürekli çalışacağı ortamı yapılandırmak.
+- Değişiklikleri gözden geçirerek GitHub'a göndermek.
+- Ekip modülleriyle son entegrasyon kontrollerini tamamlamak.

@@ -80,6 +80,18 @@ def get_event_details(url):
 
     title = heading.get_text(" ", strip=True)
 
+    image_url = None
+
+    for img in soup.find_all("img"):
+        alt = img.get("alt", "").strip()
+        src = img.get("src", "").strip()
+
+        if alt.casefold() == title.casefold():
+            if src.startswith("https://www.cankaya.bel.tr/uploads/"):
+                image_url = src
+                break
+
+
     details = {}
 
     container = heading.parent
@@ -208,6 +220,7 @@ def get_event_details(url):
     return {
         "title": title,
         "description": description,
+        "image_url": image_url,
         "category": category or "Diğer",
         "location": "Ankara",
         "venue_name": details.get("location_on"),
