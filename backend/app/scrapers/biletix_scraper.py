@@ -12,7 +12,15 @@ EVENT_URL = (
     "TURKIYE/tr/art-paris-the-show-21-12-2026-istanbul"
 )
 
-def get_event_urls(limit=3):
+def get_event_urls(limit=3, city=None):
+    """Sitemap'teki etkinlik URL'lerini döner.
+
+    Biletix URL'leri her zaman şehir adıyla biter (ör. ".../20-12-2026-ankara").
+    `city` verilirse, her sayfayı tek tek açıp şehrini kontrol etmek yerine
+    (sitemap'te 5800+ URL var) bu bilgi URL'den okunarak önceden filtrelenir
+    — böylece sadece ilgili şehrin sayfalarına istek atılır. `limit`,
+    filtrelemeden SONRA uygulanır; tüm eşleşenleri almak için `limit=None` ver.
+    """
     sitemap_url = (
         "https://www.biletix.com/wbtxapi/api/v1/siteMap/event"
     )
@@ -29,12 +37,13 @@ def get_event_urls(limit=3):
 
     soup = BeautifulSoup(response.content, "xml")
 
-    urls = []
+    urls = [loc.get_text(strip=True) for loc in soup.find_all("loc")]
 
-    for loc in soup.find_all("loc", limit=limit):
-        urls.append(loc.get_text(strip=True))
+    if city:
+        city = city.strip().casefold()
+        urls = [u for u in urls if u.rstrip("/").split("-")[-1].casefold() == city]
 
-    return urls
+    return urls[:limit] if limit else urls
 
 
 def normalize_category(schema_type):
@@ -404,7 +413,8 @@ def main():
     print("Biletix etkinlikleri toplaniyor...")
 
 
-    event_urls = get_event_urls(limit=50)
+    event_urls = get_event_urls(limit=None, city="ankara")
+    print(f"Ankara ile biten {len(event_urls)} URL bulundu, taraniyor...")
 
 
     for index, url in enumerate(event_urls, start=1):
