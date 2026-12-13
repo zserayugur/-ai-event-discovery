@@ -27,6 +27,9 @@ HEADERS = {"User-Agent": "EventDiscoveryAcademicProject/1.0 (Ankara etkinlik pla
 # Ankara'nın kabaca etrafı (sol-üst, sağ-alt): sonuçları yanlış şehre
 # düşmekten korumak için aramayı bu kutuyla sınırlıyoruz.
 ANKARA_VIEWBOX = "32.4,40.2,33.3,39.6"
+# Tam mekan adı bulunamazsa denenecek kısa ad: çok kısa/anlamsız kelimelerle
+# (bağlaç vb.) yanlış eşleşme riskini azaltmak için en az 4 harfli olmalı.
+_SKIP_WORDS = {"ve", "ile", "the", "el", "la", "bir", "ankara"}
 
 
 def geocode(query: str) -> tuple[str, str] | None:
@@ -50,6 +53,19 @@ def geocode(query: str) -> tuple[str, str] | None:
     return results[0]["lat"], results[0]["lon"]
 
 
+def _short_name(name: str) -> str | None:
+    """Tam ad bulunamazsa denenecek kısa ad (ör. "Atakule Çim Teras" -> "Atakule").
+
+    Birçok mekan OSM'de yalnızca bina/işletme adıyla kayıtlı, içindeki özel
+    salon/teras adıyla değil. İlk kelime çok kısa veya bir bağlaçsa (yanlış
+    eşleşme riski) kısa ad denenmez.
+    """
+    first_word = name.split()[0].strip(",-")
+    if len(first_word) < 4 or first_word.casefold() in _SKIP_WORDS:
+        return None
+    return first_word
+
+
 def main():
     db = SessionLocal()
     venues = db.scalars(select(Venue).where(Venue.latitude.is_(None))).all()
@@ -59,10 +75,18 @@ def main():
     for i, venue in enumerate(venues, start=1):
         try:
             coords = geocode(f"{venue.name}, {venue.city}, Türkiye")
+            attempted_name = venue.name
+            if coords is None:
+                short_name = _short_name(venue.name)
+                if short_name:
+                    time.sleep(1)
+                    coords = geocode(f"{short_name}, {venue.city}, Türkiye")
+                    attempted_name = short_name
+
             if coords:
                 venue.latitude, venue.longitude = coords
                 found += 1
-                print(f"[{i}/{len(venues)}] {venue.name} -> {coords}")
+                print(f"[{i}/{len(venues)}] {venue.name} ('{attempted_name}' ile) -> {coords}")
             else:
                 print(f"[{i}/{len(venues)}] {venue.name} -> bulunamadi")
         except requests.RequestException as error:
