@@ -145,6 +145,8 @@ def get_event_details(url):
 
     location = data.get("location") or {}
     address = location.get("address") or {}
+    geo = location.get("geo") or {}
+    offers = data.get("offers") or {}
 
     event = {
         "title": data.get("name"),
@@ -152,9 +154,14 @@ def get_event_details(url):
         "category": normalize_category(data.get("@type")),
         "location": address.get("addressLocality"),
         "venue_name": location.get("name"),
+        "venue_lat": geo.get("latitude"),
+        "venue_lng": geo.get("longitude"),
         "start_date": data.get("startDate"),
         "end_date": data.get("endDate"),
-        "source_url": data.get("url")
+        "source_url": data.get("url"),
+        # Bazı etkinliklerde (ör. tükenmiş/ücretsiz) fiyat gelmiyor, None kalır.
+        "price": offers.get("price"),
+        "price_currency": offers.get("priceCurrency"),
     }
 
     return event
@@ -202,7 +209,10 @@ def prepare_event_for_database(event):
         "location": event.get("location"),
         "start_date": start_date,
         "end_date": end_date,
-        "source_url": event.get("source_url")
+        "source_url": event.get("source_url"),
+        # Biletix fiyatları TRY cinsinden veriyor; başka para birimi gelirse
+        # şimdilik yine sayısal değer olarak kaydediliyor (bkz. docs/db-schema.md).
+        "price": event.get("price"),
     }
 
 
@@ -222,7 +232,11 @@ def prepare_venue_for_database(event):
 
     return {
         "name": venue_name,
-        "city": city
+        "city": city,
+        # Biletix konum bilgisi verince mekanı OSM'de aramaya gerek kalmıyor
+        # (bkz. scripts/geocode_venues.py, bu sadece eksik kalanlar içindir).
+        "latitude": event.get("venue_lat"),
+        "longitude": event.get("venue_lng"),
     }
 
 
@@ -270,12 +284,22 @@ def get_or_create_venue(venue_data):
             )
 
             if same_name and same_city:
-                print("Mekan zaten kayitli.")
+                # Daha önce koordinatsız kaydedilmiş bir mekan için Biletix
+                # şimdi konum veriyorsa, bunu geriye dönük tamamla.
+                if venue.latitude is None and venue_data.get("latitude") is not None:
+                    venue.latitude = str(venue_data["latitude"])
+                    venue.longitude = str(venue_data["longitude"])
+                    db.commit()
+                    print("Mekan zaten kayitli, koordinat tamamlandi.")
+                else:
+                    print("Mekan zaten kayitli.")
                 return venue.id
 
         new_venue = Venue(
             name=venue_data["name"],
-            city=venue_data["city"]
+            city=venue_data["city"],
+            latitude=str(venue_data["latitude"]) if venue_data.get("latitude") is not None else None,
+            longitude=str(venue_data["longitude"]) if venue_data.get("longitude") is not None else None,
         )
 
         db.add(new_venue)
@@ -356,17 +380,23 @@ def save_event_to_database(event_data):
         )
 
         category_name = event_data.get("category") or "Diğer"
+        price = event_data.get("price")
 
         if existing_event:
+            changed = False
+
             if existing_event.category.name != category_name:
-                category_id = get_or_create_category(
-                    db, category_name
-                )
-
-                existing_event.category_id = category_id
-                db.commit()
-
+                existing_event.category_id = get_or_create_category(db, category_name)
+                changed = True
                 print("Etkinlik kategorisi guncellendi.")
+
+            if existing_event.price is None and price is not None:
+                existing_event.price = price
+                changed = True
+                print("Etkinlik fiyati tamamlandi.")
+
+            if changed:
+                db.commit()
             else:
                 print("Etkinlik zaten kayitli.")
 
@@ -382,6 +412,7 @@ def save_event_to_database(event_data):
             category_id=category_id,
             start_date=event_data["start_date"],
             end_date=event_data.get("end_date"),
+            price=price,
             source="Biletix",
             source_url=source_url,
             venue_id=event_data.get("venue_id")
@@ -487,6 +518,7 @@ def main():
                         print("Etkinlik tipi: Kisa sureli")
 
                 print("Kaynak:", event["source_url"])
+                print("Fiyat:", event.get("price"), event.get("price_currency"))
 
                 database_event = prepare_event_for_database(event)
 
