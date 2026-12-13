@@ -14,11 +14,34 @@ function buildEventCard(event) {
     card.className = "event-card";
 
     // Görselsiz kart üst kısmı: kategori renginde, baş harfli (harita sayfasıyla aynı)
+
     const color = categoryColor(event.category);
     const thumb = document.createElement("div");
     thumb.className = "event-thumb";
     thumb.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
-    thumb.textContent = (event.category || "?").charAt(0).toLocaleUpperCase("tr-TR");
+
+    const showFallback = () => {
+        thumb.replaceChildren();
+        thumb.textContent = (event.category || "?")
+            .charAt(0)
+            .toLocaleUpperCase("tr-TR");
+    };
+
+    if (event.image_url) {
+        const img = document.createElement("img");
+        img.src = event.image_url;
+        img.alt = event.title || "Etkinlik afisi";
+        img.loading = "lazy";
+        img.style.width = "100%";
+        img.style.height = "100%";
+        img.style.objectFit = "cover";
+
+        img.onerror = showFallback;
+        thumb.appendChild(img);
+    } else {
+        showFallback();
+    }
+
 
     const body = document.createElement("div");
     body.className = "event-body";
@@ -34,13 +57,37 @@ function buildEventCard(event) {
         : "";
     category.append(dot, categoryName);
 
+
     const title = document.createElement("h3");
     title.textContent = event.title;
 
     const date = document.createElement("p");
-    date.textContent = new Date(event.start_date).toLocaleString("tr-TR", {
-        weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+
+    const startDate = new Date(event.start_date);
+
+    const endDate = event.end_date ? new Date(event.end_date) : null;
+
+    const dateOptions = {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+    };
+
+    if (endDate && endDate > startDate) {
+        date.textContent =
+            startDate.toLocaleDateString("tr-TR", dateOptions) +
+            " – " +
+            endDate.toLocaleDateString("tr-TR", dateOptions);
+    } else {
+        date.textContent = startDate.toLocaleString("tr-TR", {
+        weekday: "short",
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit"
     });
+}
+
 
     body.append(category, title, date);
 

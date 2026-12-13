@@ -84,11 +84,27 @@ def normalize_category(schema_type):
     return category_map.get(schema_type, "Diğer")
 
 
+
 def classify_event_category(title, description, current_category):
     if current_category != "Diğer":
         return current_category
 
     text = f"{title} {description}".casefold()
+
+    if any(word in text for word in [
+        "çocuk tiyatrosu", "çocuk oyunu",
+        "tiyatro oyunu", "oyuncular:",
+        "sahneye uyarlanan"
+    ]):
+        return "Tiyatro"
+
+    if any(word in text for word in [
+        "resim atölyesi",
+        "yağlıboya",
+        "tablonuzu yaratın",
+        "sanat atölyesi"
+    ]):
+        return "Atölye"
 
     if any(word in text for word in [
         "akvaryum", "sualtı hayvanat bahçesi"
@@ -108,6 +124,7 @@ def classify_event_category(title, description, current_category):
     return current_category
 
 
+
 def extract_event_tags(title, description):
     text = f"{title} {description}".casefold()
 
@@ -120,7 +137,6 @@ def extract_event_tags(title, description):
         "Hayvanat Bahçesi": ["hayvanat bahçesi"],
         "Müze": ["müze", "müzesi", "müzeler", "müzeleri"],
         "Sanat": ["sanat"],
-        "Tiyatro": ["tiyatro"],
         "Festival": ["festival"],
         "Çocuk": ["çocuk"],
         "Dans": ["dans"],
@@ -136,6 +152,16 @@ def extract_event_tags(title, description):
         ):
 
             tags.append(tag)
+
+    theater_keywords = [
+        "çocuk tiyatrosu",
+        "çocuk oyunu",
+        "tiyatro oyunu",
+        "sahneye uyarlanan",
+    ]
+
+    if any(keyword in text for keyword in theater_keywords):
+        tags.append("Tiyatro")
 
     return tags
 
@@ -164,6 +190,15 @@ def get_event_details(url):
 
     data = json.loads(script.string)
 
+    image = data.get("image")
+
+    if isinstance(image, list):
+        image = image[0] if image else None
+
+    if isinstance(image, dict):
+        image = image.get("url") or image.get("contentUrl")
+
+
     location = data.get("location") or {}
     address = location.get("address") or {}
     geo = location.get("geo") or {}
@@ -180,6 +215,7 @@ def get_event_details(url):
         "start_date": data.get("startDate"),
         "end_date": data.get("endDate"),
         "source_url": data.get("url"),
+        "image_url": image,
         # Bazı etkinliklerde (ör. tükenmiş/ücretsiz) fiyat gelmiyor, None kalır.
         "price": offers.get("price"),
         "price_currency": offers.get("priceCurrency"),
@@ -231,6 +267,7 @@ def prepare_event_for_database(event):
         "start_date": start_date,
         "end_date": end_date,
         "source_url": event.get("source_url"),
+        "image_url": event.get("image_url"),
         # Biletix fiyatları TRY cinsinden veriyor; başka para birimi gelirse
         # şimdilik yine sayısal değer olarak kaydediliyor (bkz. docs/db-schema.md).
         "price": event.get("price"),
@@ -406,7 +443,8 @@ def save_event_to_database(event_data):
         if existing_event:
             changed = False
 
-            if existing_event.category.name != category_name:
+
+            if category_name.strip().casefold() not in ("diğer", "di?er", "diger") and existing_event.category.name != category_name:
                 existing_event.category_id = get_or_create_category(db, category_name)
                 changed = True
                 print("Etkinlik kategorisi guncellendi.")
@@ -415,6 +453,14 @@ def save_event_to_database(event_data):
                 existing_event.price = price
                 changed = True
                 print("Etkinlik fiyati tamamlandi.")
+
+            image_url = event_data.get("image_url")
+
+            if image_url and existing_event.image_url != image_url:
+                existing_event.image_url = image_url
+                changed = True
+                print("Etkinlik gorseli guncellendi.")
+
 
             if changed:
                 db.commit()
@@ -434,9 +480,11 @@ def save_event_to_database(event_data):
             start_date=event_data["start_date"],
             end_date=event_data.get("end_date"),
             price=price,
-            source="Biletix",
+            source=event_data.get("source") or "Biletix",
             source_url=source_url,
+            image_url=event_data.get("image_url"),
             venue_id=event_data.get("venue_id")
+
         )
 
         db.add(new_event)
@@ -461,11 +509,11 @@ def is_ankara_event(event):
 
 
 
-def main():
+def main(limit=None):
     print("Biletix etkinlikleri toplaniyor...")
 
+    event_urls = get_event_urls(limit=limit, city="ankara")
 
-    event_urls = get_event_urls(limit=None, city="ankara")
     print(f"Ankara ile biten {len(event_urls)} URL bulundu, taraniyor...")
 
 
@@ -478,7 +526,7 @@ def main():
 
             if event is not None:
 
-                
+
                 if not is_ankara_event(event):
                     print("Ankara disi veya sehri bilinmeyen etkinlik atlandi.")
                     continue

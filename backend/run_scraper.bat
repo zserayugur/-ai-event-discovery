@@ -2,15 +2,45 @@
 @echo off
 setlocal
 
-REM Scriptin bulundugu backend klasorune gec
+REM Backend klasorune gec
 cd /d "%~dp0"
 
-REM Once backend icindeki sanal ortami dene
+REM Python yorumlayicisini belirle
 if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" -m app.scrapers.biletix_scraper
+    set "PYTHON=.venv\Scripts\python.exe"
 ) else (
-    REM Sanal ortam yoksa PATH uzerindeki Python'u kullan
-    python -m app.scrapers.biletix_scraper
+    set "PYTHON=python"
 )
 
-endlocal
+REM Baslangicta hata yok
+set "FAILED=0"
+
+REM Biletix scraper
+echo.
+echo ===== BILETIX SCRAPER STARTED =====
+"%PYTHON%" -m app.scrapers.biletix_scraper
+
+if errorlevel 1 (
+    echo BILETIX SCRAPER FAILED
+    set "FAILED=1"
+)
+
+REM Cankaya Belediyesi scraper
+echo.
+echo ===== CANKAYA SCRAPER STARTED =====
+"%PYTHON%" -m app.scrapers.cankaya_scraper
+
+if errorlevel 1 (
+    echo CANKAYA SCRAPER FAILED
+    set "FAILED=1"
+)
+
+REM Sonucu bildir
+echo.
+if "%FAILED%"=="1" (
+    echo ===== SCRAPER RUN FAILED =====
+    endlocal & exit /b 1
+)
+
+echo ===== ALL SCRAPERS FINISHED SUCCESSFULLY =====
+endlocal & exit /b 0

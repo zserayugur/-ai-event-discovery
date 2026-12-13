@@ -275,3 +275,120 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Otomatik çalıştırmanın ortak sunucu ortamına taşınması.
 - Etkinlik kategorilerinin iyileştirilmesi (ör. Çizmeli Kedi).
 - Etkinlik detay sayfası tasarımının tamamlanması.
+
+---
+
+### 10 Aralık 2026 · Elifnaz
+
+**Etkinlik kategorilerinin iyileştirilmesi**
+- Biletix scraper'ına tiyatro ve atölye sınıflandırma kuralları eklendi.
+- Çizmeli Kedi etkinliğinin kategorisi Diğer'den Tiyatro'ya güncellendi.
+- Resim – Moonlight ve Resim – Van Gogh'un Sonbahar Evi etkinlikleri Atölye olarak sınıflandırıldı.
+- Resim – Horse Klimt etkinliği Atölye kategorisiyle veritabanına eklendi.
+- Mevcut etkinliklerin kategorilerini güncelleme mekanizması kontrol edildi.
+
+**Otomatik etiketleme düzeltmeleri**
+- Nurettin Rençber konserinin mekân adından kaynaklanan yanlış Tiyatro etiketi düzeltildi.
+- Çizmeli Kedi etkinliğinin Çocuk ve Tiyatro etiketleri doğrulandı.
+- Cyrano de Bergerac etkinliğinde tekrarlanan Tiyatro etiketi sorunu giderildi.
+- Tiyatro etiketleri için daha belirgin anahtar kelime kuralları oluşturuldu.
+
+**Testler ve doğrulama**
+- `tests/test_biletix_scraper.py` dosyası oluşturuldu.
+- Kategori ve etiketleme için 7 yeni otomatik test eklendi.
+- 7 scraper testinin tamamı başarıyla geçti.
+- Toplam 64 backend testi başarıyla geçti.
+- Çizmeli Kedi'nin Tiyatro kategorisi veritabanından doğrulandı.
+
+**Önceki görevlerin durumu**
+- Gerçek Ankara etkinliklerinin toplanması: Tamamlandı (8 Aralık).
+- Scraper'ın günlük otomatik çalıştırılması: Yerel Windows ortamında kuruldu ve test edildi (8 Aralık).
+- Etkinlik listeleme ve detay sayfalarının ilk sürümleri: Tamamlandı (3 Aralık).
+- Etkinlik kategorilerinin iyileştirilmesi: İlk düzeltmeler tamamlandı (10 Aralık).
+- Yanlış Tiyatro etiketinin düzeltilmesi: Tamamlandı (10 Aralık).
+
+**Devam edilecek işler**
+- Atölye kategorisinin frontend filtrelerinde kontrol edilmesi.
+- Etkinlik detay sayfasının tasarımının geliştirilmesi.
+- Frontend'in diğer ekip modülleriyle birleştirilmesi.
+- Ankara etkinlik kaynaklarının genişletilmesi.
+- Otomatik scraper'ın ortak sunucu ortamına taşınması.
+- Kategori ve etiket kurallarının farklı etkinliklerle genişletilmesi.
+
+### 11 Aralık 2026 · Elifnaz
+
+**Çankaya Belediyesi scraper geliştirmesi**
+- `backend/app/scrapers/cankaya_scraper.py` dosyası eklendi.
+- Çankaya Belediyesi etkinliklerinin toplanması ve veritabanına aktarılması sağlandı.
+- Kaynak URL üzerinden mükerrer etkinlik kontrolü uygulandı.
+- Yeni, mevcut, atlanan ve hatalı etkinlikler için raporlama eklendi.
+
+**Scraper hata yönetimi**
+- `backend/run_scraper.bat` güncellendi.
+- Biletix scraper hata verse bile Çankaya scraper'ın çalışmaya devam etmesi sağlandı.
+- Başarılı çalışmada `0`, hata durumunda `1` çıkış kodu döndürülmesi sağlandı.
+- Çankaya scraper'a kayıt ve tarama hatalarını raporlama mekanizması eklendi.
+
+**Otomatik çalıştırma**
+- Windows Görev Zamanlayıcı geçmiş kayıtları etkinleştirildi.
+- Pil kullanımına geçildiğinde görevin durdurulması ayarı kapatıldı.
+- Günlük 12.00 zamanlaması doğrulandı.
+- Terminal üzerinden scraper çalıştırması başarıyla tamamlandı.
+- Windows Görev Zamanlayıcı testinde `1` hata kodu alındı; nedeni araştırılıyor.
+
+**Testler**
+- Çankaya scraper'ın başarılı çalışma, kayıt hatası ve tarama hatası senaryoları test edildi.
+- Batch dosyasının başarı ve hata çıkış kodları doğrulandı.
+- Çankaya kaynağındaki 10 mevcut etkinliğin tekrar kaydedilmediği kontrol edildi.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Commit: `660af82`
+- Biletix scraper, Çankaya scraper, testler ve batch dosyası commit edildi.
+
+**Devam edilecek işler**
+- Windows Görev Zamanlayıcı hatasının giderilmesi.
+- Atölye kategorisinin frontend filtrelerinde kontrol edilmesi.
+- Etkinlik detay sayfasının geliştirilmesi.
+- Ekip modülleriyle entegrasyonun tamamlanması.
+
+---
+### 13 Aralık 2026 · Elifnaz
+
+**Gerçek etkinlik verilerinin entegrasyonu**
+- Biletix ve Çankaya Belediyesi scraper'ları geliştirildi.
+- Çankaya Belediyesi'nden yeni etkinlikler veritabanına aktarıldı.
+- Etkinlik API'sine Ankara konumu, geçerli kaynak URL'si ve etkinlik tarihine dayalı filtreleme uygulandı.
+- Geçmiş veya geçersiz kaynak bağlantısına sahip etkinliklerin listelenmesi engellendi.
+- Etkinlik listeleme sayfasında 9 gerçek etkinliğin başarıyla görüntülendiği doğrulandı.
+
+**Frontend geliştirmeleri**
+- `frontend/events/script.js` dosyasında etkinlik kartları düzenlendi.
+- Başlangıç ve bitiş tarihi bulunan etkinlikler için tarih aralığı gösterimi eklendi.
+- Etkinlik görsellerinin ve bilgilerinin API üzerinden doğru şekilde görüntülendiği kontrol edildi.
+- Ana sayfadaki etkinlik sorgularından birine `live_only=true` parametresi eklendi.
+
+**Otomatik etkinlik güncelleme sistemi**
+- `backend/app/scheduler.py` dosyası oluşturuldu.
+- APScheduler kullanılarak 6 saatlik etkinlik güncelleme zamanlaması tanımlandı.
+- Biletix ve Çankaya scraper'larının sıralı çalışması sağlandı.
+- Scraper'lardan biri hata verdiğinde diğerinin çalışmaya devam etmesini sağlayan hata yönetimi eklendi.
+- Zamanlayıcı yapılandırması ve hata toleransı test edildi.
+
+**API ve testler**
+- Arama API'sine isteğe bağlı `live_only` parametresi eklendi.
+- Mevcut arama testleriyle uyumluluk korundu.
+- `python -m pytest -q` sonucunda 77 test başarıyla tamamlandı.
+- Etkinlik API'sinin HTTP 200 yanıtı verdiği doğrulandı.
+- `git diff --check` ile kod biçim kontrolü başarıyla tamamlandı.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Değişiklikler yerel ortamda hazırlandı.
+- Yeni commit ve push henüz yapılmadı.
+
+**Devam edilecek işler**
+- Ana sayfa, arama, harita ve takvim modüllerinin canlı veri entegrasyonunu ekip ile doğrulamak.
+- Otomatik güncelleme sisteminin sürekli çalışacağı ortamı yapılandırmak.
+- Değişiklikleri gözden geçirerek GitHub'a göndermek.
+- Ekip modülleriyle son entegrasyon kontrollerini tamamlamak.
