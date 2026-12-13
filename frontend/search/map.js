@@ -1050,11 +1050,14 @@
     };
     a.appendChild(locate);
 
-    // detay sayfasına gitmeden önce öneri motoruna tıklama sinyali (en fazla 250 ms bekler)
+    // Karta tıklamak artık detay sayfasına gitmek yerine konum ikonuyla aynı
+    // şeyi yapar: hızlı bakış panelini açar (haritada göster). Detay sayfasına
+    // gitmek isteyenler için ctrl/cmd/orta tık ile yeni sekmede açma hâlâ çalışır.
     a.addEventListener("click", (ev) => {
-      if (!user || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
-      Promise.race([track(e.id, "click"), new Promise((r) => setTimeout(r, 250))]).then(() => (location.href = a.href));
+      if (user) track(e.id, "click");
+      openPreview(e.id, can);
     });
     return a;
   }

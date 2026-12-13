@@ -43,7 +43,28 @@ def get_event_urls(limit=3, city=None):
         city = city.strip().casefold()
         urls = [u for u in urls if u.rstrip("/").split("-")[-1].casefold() == city]
 
+    urls = _dedupe_by_event_id(urls)
+
     return urls[:limit] if limit else urls
+
+
+def _event_id_from_url(url: str) -> str | None:
+    """URL'deki Biletix etkinlik ID'sini döner (ör. ".../etkinlik/52753/..." -> "52753")."""
+    match = re.search(r"/etkinlik/([^/]+)/", url)
+    return match.group(1) if match else None
+
+
+def _dedupe_by_event_id(urls):
+    """Aynı etkinlik sitemap'te hem /tr/ hem /en/ sürümüyle ayrı satır olarak
+    geçebiliyor (ID aynı, dil farklı) — bu ikisini aynı etkinlik olarak
+    kaydetmemek için ID'ye göre tekilleştirip /tr/ sürümünü tercih ediyoruz.
+    """
+    best = {}
+    for url in urls:
+        key = _event_id_from_url(url) or url
+        if key not in best or ("/tr/" in url and "/tr/" not in best[key]):
+            best[key] = url
+    return list(best.values())
 
 
 def normalize_category(schema_type):

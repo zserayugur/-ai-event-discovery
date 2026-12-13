@@ -74,7 +74,9 @@ def get_events(
                 "start_date": event.start_date,
                 "end_date": event.end_date,
                 "image_url": event.image_url,
+                "price": event.price,
                 "venue_id": event.venue_id,
+
             }
             for event in events
         ],

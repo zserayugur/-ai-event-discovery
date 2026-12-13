@@ -91,6 +91,15 @@ function buildEventCard(event) {
 
     body.append(category, title, date);
 
+    if (event.price !== null && event.price !== undefined) {
+        const price = document.createElement("p");
+        price.className = "event-price";
+        price.textContent = event.price > 0
+            ? `${event.price.toLocaleString("tr-TR")} ₺`
+            : "Ücretsiz";
+        body.appendChild(price);
+    }
+
     if (event.description) {
         const desc = document.createElement("p");
         desc.className = "event-desc";
