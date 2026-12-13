@@ -59,6 +59,7 @@ def get_events(
                 "category": event.category.name,
                 "start_date": event.start_date,
                 "end_date": event.end_date,
+                "price": event.price,
                 "venue_id": event.venue_id,
             }
             for event in events
