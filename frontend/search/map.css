@@ -31,8 +31,8 @@
   --shadow-sm: 0 1px 2px rgba(27, 26, 34, .06);
   --shadow-float: 0 8px 28px rgba(27, 26, 34, .10), 0 1px 3px rgba(27, 26, 34, .06);
   --shadow-panel: 0 24px 60px rgba(27, 26, 34, .16), 0 2px 8px rgba(27, 26, 34, .06);
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;  /* başlık yazı tipi (Outfit) */
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
 }
 
