@@ -133,6 +133,25 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
     }
 }
 
+async function loadCategories() {
+    const select = document.getElementById("category-filter");
+    try {
+        const response = await fetch("http://127.0.0.1:8000/api/categories");
+        if (!response.ok) throw new Error("API isteği başarısız: " + response.status);
+        const result = await response.json();
+        const categories = [...result.data].sort((a, b) => a.name.localeCompare(b.name, "tr"));
+
+        categories.forEach(cat => {
+            const option = document.createElement("option");
+            option.value = cat.name;
+            option.textContent = cat.name;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error("Kategoriler alınamadı:", error);
+    }
+}
+
 const searchInput = document.getElementById("search-input");
 const searchButton = document.getElementById("search-button");
 const categoryFilter = document.getElementById("category-filter");
@@ -156,4 +175,5 @@ loadMoreButton.addEventListener("click", () => {
     loadEvents(pagination.searchText, pagination.category, { append: true });
 });
 
+loadCategories();
 loadEvents();
