@@ -157,3 +157,121 @@ def test_search_results_include_source_and_venue_coordinates(client):
     assert item["source"] == "demo"
     assert item["venue"]["latitude"] == 39.92
     assert item["venue"]["longitude"] == 32.85
+
+# --- Turkish search and active event regression tests ---
+
+@pytest.fixture()
+def seed_active_events(seed):
+    db = SessionLocal()
+    now = datetime.now(timezone.utc)
+
+    db.add_all([
+        Event(
+            title="Çizmeli Kedi",
+            category_id=seed["tiyatro"],
+            start_date=now + timedelta(days=3),
+        ),
+        Event(
+            title="Devam Eden Parfüm Atölyesi",
+            category_id=seed["tiyatro"],
+            start_date=now - timedelta(days=5),
+            end_date=now + timedelta(days=5),
+        ),
+        Event(
+            title="Bitmiş Parfüm Atölyesi",
+            category_id=seed["tiyatro"],
+            start_date=now - timedelta(days=10),
+            end_date=now - timedelta(days=5),
+        ),
+        Event(
+            title="Geçmiş Etkinlik",
+            category_id=seed["tiyatro"],
+            start_date=now - timedelta(days=3),
+        ),
+    ])
+
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("keyword", [
+    "çizmeli kedi",
+    "Çizmeli Kedi",
+    "ÇİZMELİ KEDİ",
+    "çizmeli",
+])
+def test_search_turkish_case_insensitive(
+    client, seed_active_events, keyword
+):
+    res = client.get(
+        "/api/search",
+        params={"q": keyword},
+    )
+
+    assert res.status_code == 200
+    assert titles(res) == ["Çizmeli Kedi"]
+
+
+def test_active_search_includes_ongoing_events(
+    client, seed_active_events
+):
+    res = client.get(
+        "/api/search",
+        params={"active_only": True},
+    )
+
+    assert res.status_code == 200
+    assert "Devam Eden Parfüm Atölyesi" in titles(res)
+
+
+def test_active_search_excludes_past_events(
+    client, seed_active_events
+):
+    res = client.get(
+        "/api/search",
+        params={"active_only": True},
+    )
+
+    assert res.status_code == 200
+    assert "Bitmiş Parfüm Atölyesi" not in titles(res)
+    assert "Geçmiş Etkinlik" not in titles(res)
+
+
+def test_active_search_includes_future_events(
+    client, seed_active_events
+):
+    res = client.get(
+        "/api/search",
+        params={"active_only": True},
+    )
+
+    assert res.status_code == 200
+    assert "Çizmeli Kedi" in titles(res)
+
+
+def test_active_search_combines_keyword_filter(
+    client, seed_active_events
+):
+    res = client.get(
+        "/api/search",
+        params={"q": "parfüm", "active_only": True},
+    )
+
+    assert res.status_code == 200
+    assert titles(res) == ["Devam Eden Parfüm Atölyesi"]
+    assert res.json()["meta"]["total"] == 1
+
+
+def test_search_preserves_default_behavior(
+    client, seed_active_events
+):
+    res = client.get(
+        "/api/search",
+        params={"q": "parfüm"},
+    )
+
+    assert res.status_code == 200
+    assert set(titles(res)) == {
+        "Devam Eden Parfüm Atölyesi",
+        "Bitmiş Parfüm Atölyesi",
+    }

@@ -421,3 +421,60 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Otomatik güncelleme sisteminin sürekli çalışacağı ortamı yapılandırmak.
 - Değişiklikleri gözden geçirerek GitHub'a göndermek.
 - Ekip modülleriyle son entegrasyon kontrollerini tamamlamak.
+
+
+---
+
+### 19 Aralık 2026 · Elifnaz
+
+**GitHub ve ekip entegrasyonu**
+- `origin/main` üzerindeki güncel ekip geliştirmeleri `feature/event-discovery` branch'ine entegre edildi.
+- Birleştirme çakışmaları giderildi ve mevcut yerel geliştirmeler korundu.
+- Güncel veritabanı yapısı ve etkinlik API'si kontrol edildi.
+
+**Etkinlik arama ve filtreleme**
+- Etkinlik listeleme sayfasındaki arama sorunları giderildi.
+- SQLite için Türkçe karakter normalizasyonu geliştirildi.
+- Türkçe büyük/küçük harf duyarsız arama desteği sağlandı.
+- Geçmiş, devam eden ve gelecekteki etkinliklerin filtrelenmesi düzenlendi.
+- Arama API'sine isteğe bağlı `active_only` parametresi eklendi.
+- Mevcut API davranışı ve doğal dil aramasıyla geriye dönük uyumluluk korundu.
+
+**Ana sayfa entegrasyonu**
+- Ana sayfadaki arama çubuğunun Türkçe karakter desteği düzeltildi.
+- Ana sayfanın etkinlik havuzu ve arama sorguları aynı aktif etkinlik filtresine bağlandı.
+- Devam eden etkinliklerin arama sonuçlarında görüntülenmesi sağlandı.
+- Arama sonuç sayısı ile görüntülenen etkinlikler arasındaki tespit edilen tutarsızlık giderildi.
+
+**Frontend geliştirmeleri**
+- Etkinlik detay sayfasına etkinlik görseli desteği eklendi.
+- Başlangıç ve bitiş tarihlerinin gösterimi düzenlendi.
+- Orijinal etkinlik kaynağına yönlendirme butonu geliştirildi.
+- Etkinlik listeleme sayfasına sayfalama ve daha fazla etkinlik yükleme mekanizması eklendi.
+- API bağlantı hatalarında kullanıcıya hata mesajı gösterilmesi sağlandı.
+- Ek etkinlik yükleme hatalarında mevcut kartların korunması sağlandı.
+
+**Testler ve kalite kontrolü**
+- Etkinlik listeleme, arama, kategori filtreleme, sayfalama ve detay API'si test edildi.
+- Türkçe karakter ve aktif etkinlik filtreleri için 9 yeni arama regresyon testi eklendi.
+- Arama testleri: 22/22 başarılı.
+- Tüm backend testleri: 100/100 başarılı.
+- Backend test süresi: 28,82 saniye.
+- Starlette/AnyIO kaynaklı bir deprecation uyarısı gözlemlendi; başarısız test bulunmuyor.
+- Manuel frontend arama testleri başarıyla tamamlandı.
+- `git diff --check` kontrolünde tespit edilen gereksiz boşluklar temizlendi.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Güncel geliştirmeler yerel ortamda tamamlandı.
+- Commit, push ve Pull Request işlemleri bekliyor.
+- Geçici test veritabanı Git kapsamına alınmayacak.
+
+**Tespit edilen ek sorunlar ve devam edilecek işler**
+- Ana sayfadaki yatay etkinlik kaydırma bileşeninin sayfa göstergesi güncellenmiyor.
+- Doğal dil aramasında hafta sonu tarih aralığının gösteriminde saat dilimi kaynaklı olabilecek tutarsızlık bulunuyor.
+- Aktif etkinlik filtrelemesinin saat dilimi sınır durumları ayrıca doğrulanmalı.
+- Ana sayfadaki geniş kapsamlı aramaların 100 kayıt sınırı değerlendirilmeli.
+- İlgili ekip üyeleriyle kalan frontend ve entegrasyon sorunları paylaşılmalı.
+- Otomatik scraper sisteminin sürekli çalışacağı ortam ayrıca doğrulanmalı.
+- Son Git kontrollerinin ardından değişiklikler Pull Request üzerinden ekibe sunulmalı.

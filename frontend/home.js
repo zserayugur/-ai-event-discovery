@@ -253,7 +253,11 @@
       return;
     }
     try {
-      const res = await Api.get("/search?" + new URLSearchParams({ q: q, limit: "100" }));
+     const res = await Api.get("/search?" + new URLSearchParams({
+    q: q,
+    active_only: "true",
+    limit: "100"
+  }));
       state.searchIds = new Set(res.data.map((e) => e.id));
       state.parsed = res.meta && res.meta.parsed_filters;
     } catch (err) {
@@ -927,14 +931,22 @@
   }
 
   async function loadAllEvents() {
-    const from = startOfDay(new Date()).toISOString();
     const all = [];
+
     for (let page = 1; page <= 20; page++) {
-      const res = await Api.get("/search?" + new URLSearchParams({ date_from: from, limit: "100", page: String(page) }));
-      all.push(...res.data);
-      if (all.length >= res.meta.total || !res.data.length) break;
+        const res = await Api.get("/search?" + new URLSearchParams({
+            active_only: "true",
+            limit: "100",
+            page: String(page)
+        }));
+
+        all.push(...res.data);
+
+        if (all.length >= res.meta.total || !res.data.length) break;
     }
+
     all.forEach((e) => (e._district = districtOf(e.venue)));
+
     return all;
   }
 

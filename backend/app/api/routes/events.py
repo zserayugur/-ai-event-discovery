@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from app.schemas import EventCreate, EventUpdate, EventResponse
-from app.database import get_db
+from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -27,18 +27,23 @@ def get_events(
         Event.source_url.is_not(None),
         Event.source_url != "",
         ~Event.source_url.ilike("%example.com%"),
-        or_(
-            Event.end_date >= now,
-            (Event.end_date.is_(None)) & (Event.start_date >= now),
-        ),
     )
 
 
-    if search:
-        query = query.filter(
-            Event.title.ilike(f"%{search}%")
-        )
+    if search and search.strip():
+        normalized_search = normalize_turkish(search.strip())
 
+        if db.get_bind().dialect.name == "sqlite":
+            query = query.filter(
+                func.normalize_turkish(Event.title).contains(
+                    normalized_search,
+                    autoescape=True
+                )
+            )
+        else:
+            query = query.filter(
+                Event.title.ilike(f"%{search.strip()}%")
+            )
     if category:
         query = query.filter(
             Event.category.has(name=category)
@@ -53,13 +58,18 @@ def get_events(
     # zaten kayıtlı bir etkinlik geçmişe düştüğünde satırı silmiyor (sadece yeni
     # eklerken geçmişi atlıyor), bu yüzden burada filtrelemek gerekiyor.
     if not include_past:
-        query = query.filter(Event.start_date >= datetime.now(timezone.utc))
+        query = query.filter(
+            or_(
+                Event.end_date >= now,
+               (Event.end_date.is_(None)) & (Event.start_date >= now),
+            )
+       )
 
     total = query.count()
 
     events = (
      query
-     .order_by(Event.start_date.asc())
+     .order_by(Event.start_date.asc(), Event.id.asc())
      .offset((page - 1) * limit)
      .limit(limit)
      .all()

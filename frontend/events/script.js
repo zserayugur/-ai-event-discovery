@@ -80,13 +80,13 @@ function buildEventCard(event) {
             endDate.toLocaleDateString("tr-TR", dateOptions);
     } else {
         date.textContent = startDate.toLocaleString("tr-TR", {
-        weekday: "short",
-        day: "numeric",
-        month: "long",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-}
+            weekday: "short",
+            day: "numeric",
+            month: "long",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
 
 
     body.append(category, title, date);
@@ -177,9 +177,18 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
 
         loadMoreButton.hidden = pagination.page >= pagination.totalPages;
 
+
+
     } catch (error) {
         console.error("Etkinlikler alınamadı:", error);
-        if (!append) {
+
+        if (append) {
+            pagination.page -= 1;
+            loadMoreButton.hidden = false;
+
+            alert("Daha fazla etkinlik yüklenemedi. Lütfen tekrar deneyin.");
+        } else {
+            loadMoreButton.hidden = true;
             container.textContent = "Etkinlikler yüklenirken hata oluştu.";
         }
     }

@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import get_db, normalize_turkish
 from app.models import Category, Event
 from app.schemas import EventSummaryOut, ParsedFiltersOut, SearchEnvelope, SearchMeta
 from app.services.query_parser import parse_query
@@ -29,6 +29,7 @@ def search_events(
     date_to: datetime | None = None,
     price_min: Decimal | None = Query(None, ge=0),
     price_max: Decimal | None = Query(None, ge=0),
+    active_only: bool = False,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -38,7 +39,11 @@ def search_events(
 
     if q:
         category_map = {c.name: c.id for c in db.scalars(select(Category))}
-        parsed = parse_query(q, datetime.now(timezone.utc), category_map)
+        parsed = parse_query(
+            normalize_turkish(q),
+            datetime.now(timezone.utc),
+            category_map
+        )
         category_id = category_id if category_id is not None else parsed.category_id
         date_from = date_from if date_from is not None else parsed.date_from
         date_to = date_to if date_to is not None else parsed.date_to
@@ -55,9 +60,39 @@ def search_events(
         )
 
     stmt = select(Event)
-    if keyword_text:
-        like = f"%{keyword_text}%"
-        stmt = stmt.where(Event.title.ilike(like) | Event.description.ilike(like))
+
+    if active_only:
+        now = datetime.now()
+
+        stmt = stmt.where(
+            (Event.end_date >= now)
+            | (
+                Event.end_date.is_(None)
+                & (Event.start_date >= now)
+            )
+        )
+
+    if keyword_text and keyword_text.strip():
+        keyword_text = keyword_text.strip()
+
+        if db.get_bind().dialect.name == "sqlite":
+            normalized_keyword = normalize_turkish(keyword_text)
+
+            stmt = stmt.where(
+                func.normalize_turkish(Event.title).contains(
+                    normalized_keyword, autoescape=True
+                )
+                |
+                func.normalize_turkish(Event.description).contains(
+                    normalized_keyword, autoescape=True
+                )
+            )
+        else:
+            like = f"%{keyword_text}%"
+            stmt = stmt.where(
+                Event.title.ilike(like)
+                | Event.description.ilike(like)
+            )
     if category_id is not None:
         stmt = stmt.where(Event.category_id == category_id)
     if date_from is not None:

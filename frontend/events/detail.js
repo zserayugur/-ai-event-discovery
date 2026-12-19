@@ -24,6 +24,20 @@ async function loadEventDetail() {
 
         container.innerHTML = "";
 
+        if (event.image_url) {
+            const image = document.createElement("img");
+            image.src = event.image_url;
+            image.alt = event.title;
+            image.className = "event-detail-image";
+
+            image.addEventListener("error", () => {
+                image.remove();
+            });
+
+            container.appendChild(image);
+        }
+
+
         function addInfo(label, value) {
             if (value === null || value === undefined || value === "") {
                 return;
@@ -48,19 +62,32 @@ async function loadEventDetail() {
 
         addInfo("Kategori", event.category);
 
-        if (event.start_date) {
-            addInfo(
-                "Başlangıç",
-                new Date(event.start_date).toLocaleString("tr-TR")
-            );
+
+        const startDate = event.start_date
+            ? new Date(event.start_date)
+            : null;
+
+        const endDate = event.end_date
+            ? new Date(event.end_date)
+            : null;
+
+        const dateOptions = {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        };
+
+        if (startDate && endDate && startDate.getTime() !== endDate.getTime()) {
+            addInfo("Başlangıç", startDate.toLocaleString("tr-TR", dateOptions));
+            addInfo("Bitiş", endDate.toLocaleString("tr-TR", dateOptions));
+        } else if (startDate) {
+            addInfo("Tarih", startDate.toLocaleString("tr-TR", dateOptions));
+        } else if (endDate) {
+            addInfo("Bitiş", endDate.toLocaleString("tr-TR", dateOptions));
         }
 
-        if (event.end_date) {
-            addInfo(
-                "Bitiş",
-                new Date(event.end_date).toLocaleString("tr-TR")
-            );
-        }
 
         if (event.venue) {
             addInfo("Mekân", event.venue.name);
@@ -82,6 +109,7 @@ async function loadEventDetail() {
         if (event.source_url) {
             const link = document.createElement("a");
             link.href = event.source_url;
+            link.className = "event-source-button";
             link.textContent = "Etkinliğin kaynak sayfasına git →";
             link.target = "_blank";
             link.rel = "noopener noreferrer";
