@@ -309,7 +309,7 @@ main > a:hover {
     margin-top: 16px;
     padding: 12px 20px;
     background: var(--ink);
-    color: #fff;
+    color: var(--on-ink, #fff);
     border-radius: 12px;
     font-size: 14px;
     font-weight: 600;
@@ -318,8 +318,8 @@ main > a:hover {
 }
 
 .event-source-button:hover {
-    background: #2C2A35;
-    color: #fff;
+    background: var(--ink-hover, #6D0101);
+    color: var(--on-ink, #fff);
 }
 
 /* Son sayfada daha fazla göster butonunu gizle */
