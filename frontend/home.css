@@ -346,67 +346,43 @@ h1, h2, h3 { margin: 0; }
   inset: 0;
   z-index: 9999;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
   overflow: hidden;
   background: linear-gradient(to bottom, #FDF9F3 0%, var(--terracotta-light) 55%, #F7E6DA 100%);
   color: var(--ink);
-  transition: opacity .8s ease;
+  filter: blur(0);
+  transition: opacity 1.1s ease, filter 1.1s ease;
 }
 .intro-overlay[hidden] { display: none; }
-.intro-overlay--done { opacity: 0; pointer-events: none; }
+.intro-overlay--done { opacity: 0; filter: blur(34px); pointer-events: none; }
 
-.intro-skyline {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  width: 100%;
-  gap: clamp(4px, 3vw, 36px);
-  height: min(58vh, 460px);
-  padding: 0 clamp(4px, 3vw, 40px);
-}
-.intro-landmark {
-  flex: 1 1 0;
-  max-width: 320px;
-  height: auto;
-  color: var(--terracotta);
-  fill: currentColor;
+.intro-scene { width: min(90vw, 620px); height: auto; overflow: visible; }
+
+.intro-art {
   opacity: 0;
+  transform-origin: 50% 65%;
+  transform: translateY(110px) scale(.78);
 }
-.intro-overlay--play .intro-landmark {
-  animation-fill-mode: forwards;
-  animation-timing-function: cubic-bezier(.16, .84, .3, 1);
-  animation-duration: 1.2s;
+.intro-overlay--play .intro-art {
+  animation: introSlideUp 1.15s cubic-bezier(.16, .84, .3, 1) forwards;
 }
-.intro-landmark--anitkabir { height: 42%; align-self: flex-end; transform: translateX(-85vw) scale(.6); }
-.intro-overlay--play .intro-landmark--anitkabir { animation-name: introSlideLeft; animation-delay: .1s; }
-.intro-landmark--cso { height: 30%; transform: translateX(-55vw) translateY(30px) scale(.55); }
-.intro-overlay--play .intro-landmark--cso { animation-name: introSlideLeft; animation-delay: .32s; }
-.intro-landmark--atakule { height: 100%; transform: translateY(140px) scale(.65); }
-.intro-overlay--play .intro-landmark--atakule { animation-name: introRiseBig; animation-delay: .5s; }
-.intro-landmark--ulus { height: 66%; transform: translateX(75vw) scale(.6); }
-.intro-overlay--play .intro-landmark--ulus { animation-name: introSlideRight; animation-delay: .3s; }
+@keyframes introSlideUp {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
-@keyframes introSlideLeft { to { opacity: 1; transform: translateX(0) translateY(0) scale(1); } }
-@keyframes introSlideRight { to { opacity: 1; transform: translateX(0) translateY(0) scale(1); } }
-@keyframes introRiseBig { to { opacity: 1; transform: translateY(0) scale(1); } }
+.intro-buildings { color: var(--terracotta); fill: currentColor; }
 
-.intro-word {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: .02em;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  opacity: 0;
+.splash { opacity: .55; }
+.splash--orange { fill: #E8A23D; }
+.splash--mint { fill: #8FC9B8; }
+
+.intro-text {
+  font-family: 'Caveat', var(--font-serif), cursive;
+  font-size: 56px;
+  font-weight: 700;
+  fill: var(--terracotta-dark);
 }
-.intro-overlay--play .intro-word { animation: introFadeIn .6s ease forwards; animation-delay: 1.15s; }
-@keyframes introFadeIn { to { opacity: 1; } }
 
 .intro-skip {
   position: absolute;
@@ -427,9 +403,9 @@ h1, h2, h3 { margin: 0; }
 .intro-skip:hover { background: rgba(24, 24, 27, .06); opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-landmark, .intro-word { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .intro-art { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
 @media (max-width: 640px) {
-  .intro-skyline { height: min(46vh, 320px); gap: 6px; }
-  .intro-word { font-size: 19px; }
+  .intro-scene { width: min(94vw, 420px); }
+  .intro-text { font-size: 42px; }
 }

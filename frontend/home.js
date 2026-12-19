@@ -174,10 +174,12 @@
   }
 
   // ---------- açılış animasyonu ----------
-  // Anıtkabir/Atakule/Ulus silüetleri toplanıp beliriyor, sonra şeffaflaşarak
-  // ana sayfayı açığa çıkarıyor. Oturum başına bir kez (index.html'deki
-  // senkron script zaten tekrar oynamasını engelliyor); "prefers-reduced-motion"
-  // açıksa veya kullanıcı herhangi bir yere tıklarsa/tuşa basarsa hemen biter.
+  // Ankara'yı simgeleyen tek parça bir sahne (Anıtkabir, Atakule, Kocatepe
+  // Camii, bir çeşme/köşk + turuncu/yeşil sıçrama lekeleri) kayarak ortaya
+  // çıkıyor, sonra tüm katman yavaşça bulanıklaşıp şeffaflaşarak ana sayfayı
+  // açığa çıkarıyor. Oturum başına bir kez (index.html'deki senkron script
+  // zaten tekrar oynamasını engelliyor); "prefers-reduced-motion" açıksa veya
+  // kullanıcı herhangi bir yere tıklarsa/tuşa basarsa hemen biter.
   function initIntro() {
     const overlay = $("introOverlay");
     if (!overlay || overlay.hidden) return;
@@ -185,7 +187,7 @@
     const finish = () => {
       try { sessionStorage.setItem("introShown", "1"); } catch (err) { /* gizli mod vb. */ }
       overlay.classList.add("intro-overlay--done");
-      setTimeout(() => { overlay.hidden = true; }, 700);
+      setTimeout(() => { overlay.hidden = true; }, 1150);
     };
 
     const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
