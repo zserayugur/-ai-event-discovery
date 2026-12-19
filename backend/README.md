@@ -27,6 +27,8 @@ Gerçek veri (scraper çalıştırıldıktan sonra, harita için mekanlara koord
 
 ```bash
 python -m app.scrapers.biletix_scraper   # Ankara'daki gerçek etkinlikleri çeker (~10-15 dk)
+python -m app.scrapers.opera_scraper     # Devlet Opera ve Balesi (Ankara) programı
+python -m app.scrapers.cso_scraper       # CSO Ada Ankara etkinlikleri
 python -m scripts.geocode_venues         # yeni mekanlara OpenStreetMap ile koordinat arar
 ```
 
