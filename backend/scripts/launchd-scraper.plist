@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS launchd ile günlük otomatik veri güncelleme (İrem).
+
+  Bu dosya bir ŞABLONDUR — her bilgisayarda mutlak yol farklı olacağı için
+  ~/Library/LaunchAgents/ altına kopyalanıp buradaki yollar o makineye göre
+  güncellenmelidir (bkz. backend/README.md "Günlük otomatik güncelleme").
+
+  Kurulum:
+    cp backend/scripts/launchd-scraper.plist ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist
+    launchctl load ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist
+
+  Kaldırmak için:
+    launchctl unload ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ankaraetkinlik.scraper</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Applications/XAMPP/xamppfiles/htdocs/-ai-event-discovery/backend/update_data.sh</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>6</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+
+    <!-- Bilgisayar 06:00'da kapalı/uykudaysa, launchd kaçırılan çalışmayı
+         bir sonraki açılış/uyanışta otomatik telafi eder. -->
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/Applications/XAMPP/xamppfiles/htdocs/-ai-event-discovery/backend/logs/launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Applications/XAMPP/xamppfiles/htdocs/-ai-event-discovery/backend/logs/launchd_error.log</string>
+</dict>
+</plist>
