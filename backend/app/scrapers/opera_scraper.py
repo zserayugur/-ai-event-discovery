@@ -116,6 +116,9 @@ def save_event(db, item: dict) -> str:
         elif existing.price is None and offer and offer.get("price") is not None:
             existing.price = offer["price"]
             changed = True
+        if offer and offer.get("rating") is not None and existing.rating_count != offer.get("rating_count"):
+            existing.rating, existing.rating_count = offer["rating"], offer["rating_count"]
+            changed = True
         if changed:
             db.commit()
             return "fiyat_tamamlandi"
@@ -134,6 +137,8 @@ def save_event(db, item: dict) -> str:
         end_date=start_date,
         price=offer.get("price") if offer else None,
         sold_out=bool(offer and offer.get("sold_out")),
+        rating=offer.get("rating") if offer else None,
+        rating_count=offer.get("rating_count") if offer else None,
         source="Devlet Opera ve Balesi",
         source_url=source_url,
         image_url=images[0] if images else None,

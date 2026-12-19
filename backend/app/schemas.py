@@ -97,6 +97,8 @@ class EventSummaryOut(BaseModel):
     start_date: datetime
     price: float | None
     sold_out: bool = False
+    rating: float | None = None
+    rating_count: int | None = None
     image_url: str | None
     venue: VenueOut | None = None
     # Verinin kaynağı ("Biletix", "demo"...). Harita demo etkinlikleri gerçek gibi göstermesin diye eklendi.
