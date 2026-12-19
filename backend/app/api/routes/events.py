@@ -60,6 +60,7 @@ def get_events(
                 "start_date": event.start_date,
                 "end_date": event.end_date,
                 "price": event.price,
+                "sold_out": event.sold_out,
                 "venue_id": event.venue_id,
             }
             for event in events
@@ -98,6 +99,7 @@ def get_event_detail(
             "start_date": event.start_date,
             "end_date": event.end_date,
             "price": event.price,
+            "sold_out": event.sold_out,
             "source": event.source,
             "source_url": event.source_url,
             "image_url": event.image_url,

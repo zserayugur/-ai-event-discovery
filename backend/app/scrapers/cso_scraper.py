@@ -134,8 +134,15 @@ def save_event(db, item: dict, category_id: int) -> str:
 
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
-        if existing.price is None and offer and offer.get("price") is not None:
+        changed = False
+        if offer and offer.get("sold_out") and not existing.sold_out:
+            existing.sold_out = True
+            existing.price = None  # eski hatalı kayıtlarda "0" olarak girmiş olabilir
+            changed = True
+        elif existing.price is None and offer and offer.get("price") is not None:
             existing.price = offer["price"]
+            changed = True
+        if changed:
             db.commit()
             return "fiyat_tamamlandi"
         return "zaten_kayitli"
@@ -150,6 +157,7 @@ def save_event(db, item: dict, category_id: int) -> str:
         start_date=item["start_date"],
         end_date=item["start_date"],
         price=offer.get("price") if offer else None,
+        sold_out=bool(offer and offer.get("sold_out")),
         source="CSO Ada Ankara",
         source_url=source_url,
         image_url=item.get("image_url"),

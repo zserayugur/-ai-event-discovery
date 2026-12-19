@@ -84,7 +84,8 @@
     s.innerHTML = RotaIcons.svg(name); // sabit ikon listesi, dış veri değil
     return s;
   }
-  function priceInfo(p) {
+  function priceInfo(p, soldOut) {
+    if (soldOut) return { cls: "soldout", text: "Tükendi" };
     if (p === null || p === undefined) return { cls: "unknown", text: "Fiyat yok" };
     return Number(p) === 0 ? { cls: "free", text: "Ücretsiz" } : { cls: "paid", text: `₺${Math.round(Number(p))}` };
   }
@@ -1018,7 +1019,7 @@
     const dot = el("span", "dot");
     dot.style.background = catColor(e.category.name);
     tag.append(dot, el("span", null, titleCase(e.category.name)));
-    const pr = priceInfo(e.price);
+    const pr = priceInfo(e.price, e.sold_out);
     top.append(tag, el("span", "pill " + pr.cls, pr.text));
     if (isDemo(e)) top.appendChild(el("span", "pill demo", "Demo"));
     body.append(top, el("h3", "ev-title", e.title));
@@ -1101,7 +1102,7 @@
       hero.appendChild(ph);
     }
     const badges = el("div", "hero-badges");
-    badges.append(el("span", "badge", titleCase(e.category.name)), el("span", "badge", priceInfo(e.price).text));
+    badges.append(el("span", "badge", titleCase(e.category.name)), el("span", "badge", priceInfo(e.price, e.sold_out).text));
     if (isDemo(e)) badges.appendChild(el("span", "badge", "Demo verisi"));
     hero.appendChild(badges);
 
@@ -1123,7 +1124,7 @@
       fact("Tarih", dayLabel(e.start_date)),
       fact("Saat", timeOf(d)),
       fact("Bölge", [e._mahName ? shortMah(e._mahName) : null, e._district ? dName(e._district) : null].filter(Boolean).join(", ") || "Bilinmiyor"),
-      fact("Ücret", priceInfo(e.price).text)
+      fact("Ücret", priceInfo(e.price, e.sold_out).text)
     );
     body.appendChild(facts);
 

@@ -301,6 +301,7 @@ body.filters-hidden .panel-left { visibility: hidden; }
 .pill.free { background: #E6F4EC; color: #1E6B43; }
 .pill.paid { background: var(--stone); color: var(--ink-2); }
 .pill.unknown { background: var(--stone); color: var(--muted); }
+.pill.soldout { background: #FBE4E4; color: #9A2B2B; }
 .pill.demo { background: #FFF1D6; color: #8A5A00; }
 .ev-title {
   margin: 1px 0; font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--ink);

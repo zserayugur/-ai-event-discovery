@@ -6,7 +6,7 @@ listeleme işinde venues, tags ve diğer alanlarla genişletebilir.
 """
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 from app.models.user import _now
@@ -29,6 +29,7 @@ class Event(Base):
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    sold_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     source: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

@@ -44,7 +44,12 @@ function buildEventCard(event) {
 
     body.append(category, title, date);
 
-    if (event.price !== null && event.price !== undefined) {
+    if (event.sold_out) {
+        const price = document.createElement("p");
+        price.className = "event-price event-price--soldout";
+        price.textContent = "Tükendi";
+        body.appendChild(price);
+    } else if (event.price !== null && event.price !== undefined) {
         const price = document.createElement("p");
         price.className = "event-price";
         price.textContent = event.price > 0
