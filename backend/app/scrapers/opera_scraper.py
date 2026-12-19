@@ -38,8 +38,14 @@ def fetch_page(page: int, city: str = "ANKARA") -> dict:
     return response.json()
 
 
+def _tr_casefold(text: str) -> str:
+    """Python'un casefold'u Türkçe İ/I harflerini doğru çevirmiyor
+    ("FINDIKKIRAN".casefold() -> "findikkiran", "fındıkkıran" değil)."""
+    return text.replace("İ", "i").replace("I", "ı").casefold()
+
+
 def classify(title: str) -> str:
-    t = title.casefold()
+    t = _tr_casefold(title)
     if "konser" in t:
         return "Konser"
     if t in BALLET_TITLES or "bale" in t:
