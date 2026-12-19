@@ -303,6 +303,7 @@ body.filters-hidden .panel-left { visibility: hidden; }
 .pill.unknown { background: var(--stone); color: var(--muted); }
 .pill.soldout { background: #FBE4E4; color: #9A2B2B; }
 .pill.demo { background: #FFF1D6; color: #8A5A00; }
+.pill.rating { display: inline-flex; align-items: center; gap: 3px; background: #FFF4D6; color: #8A6A00; }
 .ev-title {
   margin: 1px 0; font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--ink);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
