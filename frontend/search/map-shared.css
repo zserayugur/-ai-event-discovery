@@ -60,3 +60,9 @@ path.area { transition: fill .35s ease, fill-opacity .35s ease, stroke-opacity .
   box-shadow: 0 0 0 5px rgba(27, 26, 34, .15), 0 4px 12px rgba(27, 26, 34, .25); transition: transform .2s cubic-bezier(.22, 1, .36, 1);
 }
 .cl:hover { transform: scale(1.08); }
+
+/* İlçe/mahalle sınırına tıklayınca/üstüne gelince Chrome'un çizdiği mavi odak
+   dikdörtgenini kapat (Leaflet SVG yolları odak alabiliyor). */
+.leaflet-container .leaflet-interactive:focus,
+.leaflet-container .leaflet-interactive:focus-visible,
+.leaflet-container path:focus { outline: none; }

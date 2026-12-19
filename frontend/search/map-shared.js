@@ -77,6 +77,7 @@
     const alpha = base === "sat" ? 0.5 : base === "dark" ? 0.42 : 0.55;
     const edge = base === "light" ? "#FFFFFF" : "rgba(255,255,255,.85)";
     let fillOpacity = cls ? alpha : base === "light" ? 0 : 0.05;
+    if (o.fade != null) fillOpacity *= o.fade; // yakınlaştıkça sokak adları okunabilsin
     if (o.dim) fillOpacity *= 0.35;
     if (o.hideFill) fillOpacity = 0;
     if (o.hover && !o.hideFill) fillOpacity = Math.min(0.85, fillOpacity + 0.18);
