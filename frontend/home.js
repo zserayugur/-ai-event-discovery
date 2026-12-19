@@ -26,6 +26,7 @@
     { id: "month", name: "Bu ay" },
   ];
   const CHEAP_LIMIT = 150; // "Bütçe dostu" fırsatının üst fiyatı (₺)
+  const EVENTS_PAGE_SIZE = 10; // "Senin için" şeridi tek seferde en fazla bu kadar kart gösterir
   const DEALS = [
     {
       id: "free", theme: "t-sage", tag: "Ücretsiz", title: "Masrafsız Ankara",
@@ -133,6 +134,7 @@
     dateId: "all",
     deal: null,
     sort: "recommended",
+    eventsPage: 0,
     savedIds: new Set(),
     mapVenueId: null,
     detailCache: {},
@@ -341,6 +343,9 @@
 
   function renderEvents() {
     const grid = $("eventsGrid");
+    const prevBtn = $("eventsPrevBtn");
+    const nextBtn = $("eventsNextBtn");
+    const pageInfo = $("eventsPageInfo");
     grid.textContent = "";
     const list = sorted(filtered());
     $("eventsCounter").textContent = `${list.length} etkinlik`;
@@ -350,6 +355,9 @@
       : "Şu sıralar popüler ve yaklaşan Ankara etkinlikleri. Giriş yaparsan sana göre sıralanır.";
 
     if (!list.length) {
+      prevBtn.hidden = true;
+      nextBtn.hidden = true;
+      pageInfo.hidden = true;
       const empty = el("div", "empty");
       empty.append(
         el("h3", null, state.events.length ? "Aramana uygun etkinlik bulunamadı" : "Henüz yaklaşan etkinlik yok"),
@@ -365,7 +373,20 @@
       return;
     }
 
-    list.forEach((e) => {
+    const pageCount = Math.max(1, Math.ceil(list.length / EVENTS_PAGE_SIZE));
+    state.eventsPage = Math.min(state.eventsPage, pageCount - 1);
+    const start = state.eventsPage * EVENTS_PAGE_SIZE;
+    const page = list.slice(start, start + EVENTS_PAGE_SIZE);
+
+    const showArrows = list.length > EVENTS_PAGE_SIZE;
+    prevBtn.hidden = !showArrows;
+    nextBtn.hidden = !showArrows;
+    prevBtn.disabled = state.eventsPage === 0;
+    nextBtn.disabled = state.eventsPage >= pageCount - 1;
+    pageInfo.hidden = !showArrows;
+    pageInfo.textContent = showArrows ? `Sayfa ${state.eventsPage + 1} / ${pageCount}` : "";
+
+    page.forEach((e) => {
       const card = el("article", "card");
       const m = media(e, "card-media");
       const cat = el("span", "media-cat");
@@ -411,7 +432,9 @@
     });
   }
 
-  $("sortSelect").onchange = (e) => { state.sort = e.target.value; renderEvents(); };
+  $("sortSelect").onchange = (e) => { state.sort = e.target.value; state.eventsPage = 0; renderEvents(); };
+  $("eventsPrevBtn").onclick = () => { state.eventsPage = Math.max(0, state.eventsPage - 1); renderEvents(); };
+  $("eventsNextBtn").onclick = () => { state.eventsPage += 1; renderEvents(); };
 
   function resetAll() {
     state.categoryId = null;
@@ -861,6 +884,7 @@
 
   // ---------- genel ----------
   function renderAll() {
+    state.eventsPage = 0;
     $("dateSelect").value = state.dateId;
     $("districtSelect").value = state.district;
     renderDeals();

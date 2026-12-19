@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="search/map-shared.css?v=20261217-1">
 <link rel="stylesheet" href="js/site-nav.css?v=20261217-1">
-<link rel="stylesheet" href="home.css?v=20261217-1">
+<link rel="stylesheet" href="home.css?v=20261219-2">
 </head>
 <body>
 
@@ -101,7 +101,12 @@
     </label>
   </div>
   <div id="categoryBar" class="chip-row" role="group" aria-label="Kategori"></div>
-  <div id="eventsGrid" class="events-grid"></div>
+  <div class="events-carousel">
+    <button id="eventsPrevBtn" class="carousel-arrow carousel-arrow--prev" type="button" aria-label="Önceki etkinlikler" hidden><span class="ic" data-icon="chevron-left"></span></button>
+    <div id="eventsGrid" class="events-grid"></div>
+    <button id="eventsNextBtn" class="carousel-arrow carousel-arrow--next" type="button" aria-label="Sonraki etkinlikler" hidden><span class="ic" data-icon="chevron-right"></span></button>
+  </div>
+  <div id="eventsPageInfo" class="events-page-info" hidden></div>
 </section>
 
 <!-- 5. Harita -->
@@ -175,6 +180,6 @@
 <script src="search/map-icons.js?v=20261211-9"></script>
 <script src="search/map-geo.js?v=20261211-9"></script>
 <script src="search/map-shared.js?v=20261211-9"></script>
-<script src="home.js?v=20261219-1"></script>
+<script src="home.js?v=20261219-2"></script>
 </body>
 </html>
