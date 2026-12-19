@@ -1,6 +1,7 @@
 #!/bin/bash
-# Üç scraper'ı (Biletix, Devlet Opera ve Balesi, CSO Ada Ankara) ve mekan
-# koordinat tamamlamayı sırayla çalıştırır. Günlük otomatik çalıştırma için
+# Dört scraper'ı (Biletix, Devlet Opera ve Balesi, CSO Ada Ankara, Çankaya
+# Belediyesi) ve mekan koordinat tamamlamayı sırayla çalıştırır. Günlük
+# otomatik çalıştırma için
 # bkz. launchd-scraper.plist (macOS) veya crontab (Linux).
 #
 # Elle çalıştırmak için: ./update_data.sh
@@ -21,6 +22,9 @@ LOG="logs/update_$(date +%Y%m%d_%H%M%S).log"
 
     echo "--- CSO Ada Ankara ---"
     python -m app.scrapers.cso_scraper || echo "CSO scraper hata verdi, devam ediliyor."
+
+    echo "--- Çankaya Belediyesi ---"
+    python -m app.scrapers.cankaya_scraper || echo "Çankaya scraper hata verdi, devam ediliyor."
 
     echo "--- Mekan koordinatları ---"
     python -m scripts.geocode_venues || echo "Geocode script'i hata verdi, devam ediliyor."
