@@ -200,7 +200,7 @@
     $("introSkipBtn").addEventListener("click", trigger);
     overlay.addEventListener("click", trigger);
     window.addEventListener("keydown", trigger, { once: true });
-    setTimeout(trigger, 2600);
+    setTimeout(trigger, 2900);
   }
 
   // ---------- hero arama ----------

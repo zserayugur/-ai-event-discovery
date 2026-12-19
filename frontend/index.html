@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="search/map-shared.css?v=20261217-1">
 <link rel="stylesheet" href="js/site-nav.css?v=20261217-1">
-<link rel="stylesheet" href="home.css?v=20261219-3">
+<link rel="stylesheet" href="home.css?v=20261219-4">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
      çıkarıyor. Sadece oturum başına bir kez oynar (home.js: initIntro). -->
 <div id="introOverlay" class="intro-overlay" aria-hidden="true">
   <div class="intro-skyline">
-    <svg class="intro-landmark intro-landmark--anitkabir" viewBox="0 0 160 100">
+    <svg class="intro-landmark intro-landmark--anitkabir" viewBox="0 0 160 100" preserveAspectRatio="xMidYMax meet">
       <rect x="0" y="86" width="160" height="8"/>
       <rect x="14" y="76" width="132" height="8"/>
       <rect x="24" y="40" width="112" height="12"/>
@@ -40,13 +40,19 @@
       <rect x="98" y="54" width="10" height="22"/>
       <rect x="115" y="54" width="10" height="22"/>
     </svg>
-    <svg class="intro-landmark intro-landmark--atakule" viewBox="0 0 60 140">
+    <svg class="intro-landmark intro-landmark--cso" viewBox="0 0 200 110" preserveAspectRatio="xMidYMax meet">
+      <rect x="30" y="100" width="140" height="6"/>
+      <rect x="94" y="52" width="12" height="48"/>
+      <ellipse cx="100" cy="30" rx="92" ry="26"/>
+      <rect x="18" y="28" width="164" height="4" opacity=".55"/>
+    </svg>
+    <svg class="intro-landmark intro-landmark--atakule" viewBox="0 0 60 140" preserveAspectRatio="xMidYMax meet">
       <line x1="30" y1="2" x2="30" y2="20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
       <rect x="26" y="20" width="8" height="18"/>
       <ellipse cx="30" cy="34" rx="17" ry="9"/>
       <rect x="27" y="38" width="6" height="92"/>
     </svg>
-    <svg class="intro-landmark intro-landmark--ulus" viewBox="0 0 50 140">
+    <svg class="intro-landmark intro-landmark--ulus" viewBox="0 0 50 140" preserveAspectRatio="xMidYMax meet">
       <polygon points="12,32 38,32 25,6"/>
       <circle cx="25" cy="42" r="10" fill="none" stroke="currentColor" stroke-width="3"/>
       <rect x="20" y="52" width="10" height="78"/>
@@ -219,6 +225,6 @@
 <script src="search/map-icons.js?v=20261211-9"></script>
 <script src="search/map-geo.js?v=20261211-9"></script>
 <script src="search/map-shared.js?v=20261211-9"></script>
-<script src="home.js?v=20261219-3"></script>
+<script src="home.js?v=20261219-4"></script>
 </body>
 </html>

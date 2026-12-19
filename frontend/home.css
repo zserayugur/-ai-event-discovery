@@ -349,46 +349,63 @@ h1, h2, h3 { margin: 0; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  background: radial-gradient(ellipse at 50% 30%, #2A2420 0%, var(--ink) 70%);
-  color: var(--stone);
-  transition: opacity .7s ease;
+  gap: 20px;
+  overflow: hidden;
+  background: linear-gradient(to bottom, #FDF9F3 0%, var(--terracotta-light) 55%, #F7E6DA 100%);
+  color: var(--ink);
+  transition: opacity .8s ease;
 }
 .intro-overlay[hidden] { display: none; }
 .intro-overlay--done { opacity: 0; pointer-events: none; }
 
-.intro-skyline { display: flex; align-items: flex-end; gap: 18px; height: 150px; }
+.intro-skyline {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  gap: clamp(4px, 3vw, 36px);
+  height: min(58vh, 460px);
+  padding: 0 clamp(4px, 3vw, 40px);
+}
 .intro-landmark {
-  width: auto;
+  flex: 1 1 0;
+  max-width: 320px;
+  height: auto;
   color: var(--terracotta);
   fill: currentColor;
   opacity: 0;
-  transform: translateY(26px) scale(.82);
 }
-.intro-overlay--play .intro-landmark { animation: introRise .9s cubic-bezier(.2, .8, .2, 1) forwards; }
-.intro-landmark--anitkabir { height: 76px; align-self: flex-end; }
-.intro-overlay--play .intro-landmark--anitkabir { animation-delay: .05s; }
-.intro-landmark--atakule { height: 150px; }
-.intro-overlay--play .intro-landmark--atakule { animation-delay: .25s; }
-.intro-landmark--ulus { height: 130px; }
-.intro-overlay--play .intro-landmark--ulus { animation-delay: .45s; }
+.intro-overlay--play .intro-landmark {
+  animation-fill-mode: forwards;
+  animation-timing-function: cubic-bezier(.16, .84, .3, 1);
+  animation-duration: 1.2s;
+}
+.intro-landmark--anitkabir { height: 42%; align-self: flex-end; transform: translateX(-85vw) scale(.6); }
+.intro-overlay--play .intro-landmark--anitkabir { animation-name: introSlideLeft; animation-delay: .1s; }
+.intro-landmark--cso { height: 30%; transform: translateX(-55vw) translateY(30px) scale(.55); }
+.intro-overlay--play .intro-landmark--cso { animation-name: introSlideLeft; animation-delay: .32s; }
+.intro-landmark--atakule { height: 100%; transform: translateY(140px) scale(.65); }
+.intro-overlay--play .intro-landmark--atakule { animation-name: introRiseBig; animation-delay: .5s; }
+.intro-landmark--ulus { height: 66%; transform: translateX(75vw) scale(.6); }
+.intro-overlay--play .intro-landmark--ulus { animation-name: introSlideRight; animation-delay: .3s; }
 
-@keyframes introRise {
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+@keyframes introSlideLeft { to { opacity: 1; transform: translateX(0) translateY(0) scale(1); } }
+@keyframes introSlideRight { to { opacity: 1; transform: translateX(0) translateY(0) scale(1); } }
+@keyframes introRiseBig { to { opacity: 1; transform: translateY(0) scale(1); } }
 
 .intro-word {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: .02em;
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--ink);
   opacity: 0;
 }
-.intro-overlay--play .intro-word { animation: introFadeIn .6s ease forwards; animation-delay: .85s; }
+.intro-overlay--play .intro-word { animation: introFadeIn .6s ease forwards; animation-delay: 1.15s; }
 @keyframes introFadeIn { to { opacity: 1; } }
 
 .intro-skip {
@@ -396,8 +413,8 @@ h1, h2, h3 { margin: 0; }
   bottom: 28px;
   right: 28px;
   background: transparent;
-  border: 1px solid rgba(250, 248, 245, .35);
-  color: var(--stone);
+  border: 1px solid rgba(24, 24, 27, .22);
+  color: var(--ink-2);
   font-size: 12.5px;
   font-weight: 600;
   padding: 7px 16px;
@@ -406,15 +423,13 @@ h1, h2, h3 { margin: 0; }
   opacity: 0;
   transition: opacity .3s, background .2s;
 }
-.intro-overlay--play .intro-skip { opacity: .75; }
-.intro-skip:hover { background: rgba(250, 248, 245, .12); opacity: 1; }
+.intro-overlay--play .intro-skip { opacity: .8; }
+.intro-skip:hover { background: rgba(24, 24, 27, .06); opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .intro-landmark, .intro-word { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
-@media (max-width: 480px) {
-  .intro-skyline { height: 110px; gap: 10px; }
-  .intro-landmark--anitkabir { height: 56px; }
-  .intro-landmark--atakule { height: 110px; }
-  .intro-landmark--ulus { height: 96px; }
+@media (max-width: 640px) {
+  .intro-skyline { height: min(46vh, 320px); gap: 6px; }
+  .intro-word { font-size: 19px; }
 }
