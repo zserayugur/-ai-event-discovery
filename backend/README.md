@@ -20,7 +20,8 @@ Testler: `pytest`
 Örnek veri (öneri ekranlarını denemek için, gerçek veri olmadan):
 
 ```bash
-python -m scripts.seed_demo   # demo kullanıcılar: ayse@demo.com ... şifre demo1234
+python -m scripts.seed_demo   # demo kullanıcılar: ayse@demo.com ... şifre demo1234 (admin@demo.com yönetici)
+python -m scripts.make_admin seray@example.com   # kayıtlı kullanıcıya etkinlik ekleme/silme yetkisi ver (--remove ile geri al)
 ```
 
 Gerçek veri (scraper çalıştırıldıktan sonra, harita için mekanlara koordinat eklemek üzere):

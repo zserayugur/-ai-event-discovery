@@ -21,5 +21,8 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     district: Mapped[str | None] = mapped_column(String(100), nullable=True)
     onboarding_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Etkinlik ekleme/düzenleme/silme yetkisi (app/api/deps.py -> require_admin).
+    # Kayıt ucundan verilemez; scripts/make_admin.py ile açılır.
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)

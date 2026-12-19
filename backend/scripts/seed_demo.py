@@ -8,6 +8,7 @@ Kullanım (backend klasöründe):
 - 4 demo kullanıcı oluşturur ve birkaç favori/puan verir; böylece iş birlikçi
   filtreleme ("benzer zevkteki kullanıcılar beğendi") gerçek veri olmadan da görülebilir.
 - Demo kullanıcıların şifresi: demo1234  (ör. ayse@demo.com)
+- admin@demo.com (şifre demo1234) yönetici hesabıdır: etkinlik ekleyip düzenleyebilir/silebilir.
 
 Gerçek veri Elifnaz'ın scraper'ından gelir; bu betik sadece geliştirme ve sunum içindir.
 """
@@ -16,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 import app.models  # noqa: F401
+from app.core.schema_upgrade import upgrade_schema
 from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
 from app.models import Category, Event, Favorite, Interest, Rating, User, Venue
@@ -67,6 +69,7 @@ def get_or_create(db, model, defaults=None, **filters):
 
 def main():
     Base.metadata.create_all(bind=engine)
+    upgrade_schema(engine)
     db = SessionLocal()
     now = datetime.now(timezone.utc).replace(hour=20, minute=0, second=0, microsecond=0)
 
@@ -104,12 +107,18 @@ def main():
             get_or_create(db, Interest, user_id=user.id, category_id=cats[cat].id)
         for title in favorites:
             get_or_create(db, Favorite, user_id=user.id, event_id=events[title].id)
+    admin = get_or_create(
+        db, User, email="admin@demo.com", defaults={"name": "Yönetici", "password_hash": hash_password("demo1234")}
+    )
+    admin.is_admin = True
+    admin.onboarding_done = True
+
     for email, title, rating in RATINGS:
         get_or_create(db, Rating, user_id=users[email].id, event_id=events[title].id, defaults={"rating": rating})
 
     db.commit()
     db.close()
-    print(f"Hazır: {len(cats)} kategori, {len(events)} etkinlik, {len(users)} demo kullanıcı (şifre: demo1234)")
+    print(f"Hazır: {len(cats)} kategori, {len(events)} etkinlik, {len(users)} demo kullanıcı + admin@demo.com (şifre: demo1234)")
 
 
 if __name__ == "__main__":
