@@ -171,7 +171,7 @@ function renderFavorites(events) {
         const p = document.createElement("p");
         p.append("Henüz favorin yok. ");
         const link = document.createElement("a");
-        link.href = "for-you.html";
+        link.href = "../index.html?gorunum=senin-icin#eventsSection";
         link.textContent = "Önerilere göz at";
         p.appendChild(link);
         favoritesContainer.appendChild(p);

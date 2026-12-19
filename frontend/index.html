@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rota Ankara · Kültür, Sahne ve Keşif Rehberi</title>
+<title>Angora · Kültür, Sahne ve Keşif Rehberi</title>
+<link rel="icon" type="image/svg+xml" href="img/logo/angora-simge.svg">
 <!--
   Ana sayfa (Seray). "Rota Ankara" tasarım taslağı Tailwind'liydi; ekip kararı gereği düz HTML + CSS + JS'e
   çevrildi. Elle yazılmış etkinlikler kaldırıldı, her şey FastAPI'den gelir (home.js başındaki listeye bak).
@@ -18,9 +19,9 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
       integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="search/map-shared.css?v=20261219-1">
-<link rel="stylesheet" href="js/site-nav.css?v=20261220-t2">
-<link rel="stylesheet" href="home.css?v=20261220-t2">
+<link rel="stylesheet" href="search/map-shared.css?v=20261220-l2">
+<link rel="stylesheet" href="js/site-nav.css?v=20261220-l1">
+<link rel="stylesheet" href="home.css?v=20261220-m2">
 </head>
 <body>
 
@@ -168,11 +169,19 @@
     <label class="sort">
       <span>Sırala:</span>
       <select id="sortSelect">
-        <option value="recommended">Önerilen</option>
+        <option value="recommended">Karışık</option>
         <option value="date">Tarihe göre (en yakın)</option>
         <option value="price">Fiyata göre (artan)</option>
       </select>
     </label>
+  </div>
+  <!-- Tümü / Senin için: eski "Senin için" sayfası (user/for-you.html) artık bu seçenek -->
+  <div class="mode-row">
+    <div class="mode-toggle" role="group" aria-label="Görünüm">
+      <button type="button" id="modeAll" class="mode-btn" aria-pressed="true">Tüm etkinlikler</button>
+      <button type="button" id="modeForYou" class="mode-btn" aria-pressed="false"><span class="ic small" data-icon="sparkles"></span>Senin için</button>
+    </div>
+    <a id="editInterests" class="see-all" href="user/interests.html" hidden>İlgi alanlarını düzenle →</a>
   </div>
   <div id="categoryBar" class="chip-row" role="group" aria-label="Kategori"></div>
   <div class="events-carousel">
@@ -216,8 +225,8 @@
 
 <footer class="site-foot">
   <div class="wrap foot-inner">
-    <div class="logo small"><span class="logo-dot small"></span><span>Rota Ankara</span><span class="muted">· Başkent kültür ve keşif rehberi</span></div>
-    <p>Etkinlik listesi: <a href="events/index.html">Tüm etkinlikler</a> · <a href="search/map.html">Harita</a> · <a href="search/calendar.html">Takvim</a></p>
+    <div class="logo small"><img class="foot-logo" src="img/logo/angora-simge.svg" alt="" width="28" height="28"><span>Angora</span><span class="muted">· Başkent kültür ve keşif rehberi</span></div>
+    <p><a href="index.html#eventsSection">Tüm etkinlikler</a> · <a href="search/map.html">Harita</a> · <a href="search/calendar.html">Takvim</a></p>
   </div>
 </footer>
 
@@ -249,11 +258,11 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
 <script src="js/api.js?v=20261211-9"></script>
-<script src="js/site-nav.js?v=20261220-t2"></script>
+<script src="js/site-nav.js?v=20261220-z1"></script>
 <script src="js/ankara-districts.js?v=20261211-9"></script>
 <script src="search/map-icons.js?v=20261211-9"></script>
 <script src="search/map-geo.js?v=20261211-9"></script>
-<script src="search/map-shared.js?v=20261211-9"></script>
-<script src="home.js?v=20261219-6"></script>
+<script src="search/map-shared.js?v=20261220-z1"></script>
+<script src="home.js?v=20261220-z1"></script>
 </body>
 </html>
