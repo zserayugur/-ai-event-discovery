@@ -32,6 +32,25 @@ python -m app.scrapers.cso_scraper       # CSO Ada Ankara etkinlikleri
 python -m scripts.geocode_venues         # yeni mekanlara OpenStreetMap ile koordinat arar
 ```
 
+Üçünü + koordinat adımını tek seferde çalıştırmak için: `./update_data.sh` (log'u `logs/` altına yazar).
+
+### Günlük otomatik güncelleme (macOS)
+
+`update_data.sh`'i her gün 06:00'da otomatik çalıştırmak için (launchd ile,
+bilgisayar o saatte kapalıysa bir sonraki açılışta telafi eder):
+
+```bash
+cp backend/scripts/launchd-scraper.plist ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist
+launchctl load ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist
+```
+
+Kaldırmak için: `launchctl unload ~/Library/LaunchAgents/com.ankaraetkinlik.scraper.plist`
+
+Bu yalnızca **bu bilgisayar açıkken** çalışır (yerel `dev.db`'yi günceller);
+canlıya alınmış (deploy edilmiş) bir sunucu olmadığı için gerçek bir arka uç
+zamanlayıcısı (ör. GitHub Actions cron) henüz anlamlı değil — bkz.
+`docs/deploy.md`.
+
 ## Klasör yapısı
 
 ```
