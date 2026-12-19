@@ -187,7 +187,7 @@
     const finish = () => {
       try { sessionStorage.setItem("introShown", "1"); } catch (err) { /* gizli mod vb. */ }
       overlay.classList.add("intro-overlay--done");
-      setTimeout(() => { overlay.hidden = true; }, 1150);
+      setTimeout(() => { overlay.hidden = true; }, 1300);
     };
 
     const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -202,7 +202,7 @@
     $("introSkipBtn").addEventListener("click", trigger);
     overlay.addEventListener("click", trigger);
     window.addEventListener("keydown", trigger, { once: true });
-    setTimeout(trigger, 2900);
+    setTimeout(trigger, 4700);
   }
 
   // ---------- hero arama ----------
