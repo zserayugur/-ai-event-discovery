@@ -35,6 +35,7 @@ class UserOut(BaseModel):
     name: str
     district: str | None
     onboarding_done: bool
+    is_admin: bool = False
     created_at: datetime
 
 

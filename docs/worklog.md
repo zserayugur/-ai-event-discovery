@@ -9,6 +9,19 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 4. Hafta
 
+### 19 Aralık 2026 · Seray
+- Etkinlik ekleme/düzenleme/silme (`POST/PATCH/DELETE /api/events`) artık sadece
+  yöneticiye açık; önceden girişsiz herkes etkinlik ekleyip silebiliyordu.
+  - `users.is_admin` alanı eklendi. Var olan `dev.db`'ler bozulmasın diye
+    `app/core/schema_upgrade.py` uygulama açılırken eksik sütunu `ALTER TABLE`
+    ile ekliyor (veri silinmez, tekrar çalışınca bir şey yapmaz).
+  - `app/api/deps.py` → `require_admin`: girişsiz `401`, yönetici değilse `403 FORBIDDEN`.
+    Elifnaz'ın `events.py` dosyasında sadece üç uç dekoratörüne eklendi.
+  - `scripts/make_admin.py <email>` ile kullanıcıya yetki verilir; `seed_demo`
+    `admin@demo.com` yönetici hesabını da oluşturuyor. `/users/me` artık `is_admin` döndürüyor.
+  - `tests/test_admin.py`: 8 test (401/403/admin akışı, yetki geri alma, okuma uçları
+    herkese açık, eski DB'ye sütun ekleme).
+
 ### 17 Aralık 2026 · İrem
 - İki yeni gerçek veri kaynağı eklendi (kullanıcı isteği: "Ankara Devlet
   Operası'nın, CSO'nun etkinlikleri de gözüksün"):

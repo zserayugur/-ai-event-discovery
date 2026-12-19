@@ -18,6 +18,9 @@
 |--------|----------|----------|
 | GET | `/events` | Etkinlikleri listeler. Query: `category`, `city`, `date_from`, `date_to`, `price_min`, `price_max`, `venue_id`, `page`, `limit` |
 | GET | `/events/:id` | Etkinlik detayı |
+| POST | `/events` | Etkinlik ekle → `201`. **Sadece yönetici** (`is_admin`). Girişsiz `401 UNAUTHORIZED`, yönetici değilse `403 FORBIDDEN` |
+| PATCH | `/events/:id` | Etkinliği güncelle (gönderilen alanlar). **Sadece yönetici**, hatalar `POST` ile aynı |
+| DELETE | `/events/:id` | Etkinliği sil → `204`. **Sadece yönetici**, hatalar `POST` ile aynı |
 | GET | `/categories` | Kategori listesi |
 | GET | `/venues` | Mekân listesi |
 | GET | `/venues/:id` | Mekân detayı |
@@ -27,13 +30,19 @@
 Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (7 gün).
 Şifreler bcrypt ile hash'lenir, en az 8 karakter olmalıdır.
 
+**Yönetici (admin):** `users.is_admin` alanı `true` olan kullanıcı etkinlik ekleyip
+düzenleyebilir ve silebilir. Kayıtta her kullanıcı `false` başlar; yetki API'den
+verilemez, backend klasöründe `python -m scripts.make_admin <email>` ile açılır
+(`--remove` ile geri alınır). Demo verisinde `admin@demo.com` / `demo1234` yöneticidir.
+Yeni uçlarda kullanmak için: `dependencies=[Depends(require_admin)]` (`app/api/deps.py`).
+
 | Method | Endpoint | Açıklama |
 |--------|----------|----------|
 | POST | `/auth/register` | Kayıt. Body: `email`, `password`, `name` → `201`, `{ user, access_token, refresh_token }`. Hata: `409 EMAIL_TAKEN` |
 | POST | `/auth/login` | Giriş. Body: `email`, `password` → `{ user, access_token, refresh_token }`. Hata: `401 INVALID_CREDENTIALS` |
 | POST | `/auth/refresh` | Body: `refresh_token` → yeni `access_token`. Hata: `401 INVALID_TOKEN` |
 | POST | `/auth/logout` | Çıkış → `204` |
-| GET | `/users/me` | Profil bilgisi (`onboarding_done` dahil) |
+| GET | `/users/me` | Profil bilgisi (`onboarding_done` ve `is_admin` dahil) |
 | PUT | `/users/me` | Profil güncelleme. Body: `name`, `district` |
 | GET | `/users/me/interests` | İlgi alanlarını getirir: `{ categories: [{ id, name, weight }] }` |
 | PUT | `/users/me/interests` | İlgi alanlarını günceller (cold start ekranı). Body: `category_ids: []` → `onboarding_done = true` olur |

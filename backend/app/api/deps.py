@@ -9,6 +9,9 @@
         ...
 
 Giriş zorunlu değilse (örn. Elifnaz'ın /events listesi) get_optional_user kullanılabilir.
+Sadece yöneticiye açık uçlar (örn. etkinlik ekleme/düzenleme/silme) require_admin kullanır:
+
+    @router.post("", dependencies=[Depends(require_admin)])
 """
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -40,4 +43,11 @@ def get_optional_user(
 def get_current_user(user: User | None = Depends(get_optional_user)) -> User:
     if user is None:
         raise ApiError(401, "UNAUTHORIZED", "Bu işlem için giriş yapmalısınız.")
+    return user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    """Girişsiz istek 401 (get_current_user), giriş yapmış ama yönetici değilse 403."""
+    if not user.is_admin:
+        raise ApiError(403, "FORBIDDEN", "Bu işlem için yönetici yetkisi gerekiyor.")
     return user

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db
 from app.models import Event, Venue
+from app.api.deps import require_admin
 router = APIRouter(prefix="/events", tags=["Events"])
 
 
@@ -126,7 +127,7 @@ def get_event_detail(
     }
 
 
-@router.post("", response_model=EventResponse, status_code=201)
+@router.post("", response_model=EventResponse, status_code=201, dependencies=[Depends(require_admin)])
 def create_event(
     event_data: EventCreate,
     db: Session = Depends(get_db)
@@ -171,7 +172,7 @@ def create_event(
 
     return new_event
 
-@router.patch("/{event_id}", response_model=EventResponse)
+@router.patch("/{event_id}", response_model=EventResponse, dependencies=[Depends(require_admin)])
 def update_event(
     event_id: int,
     event_data: EventUpdate,
@@ -247,7 +248,7 @@ def update_event(
     return event
 
 
-@router.delete("/{event_id}", status_code=204)
+@router.delete("/{event_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_event(
     event_id: int,
     db: Session = Depends(get_db)

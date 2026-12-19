@@ -14,6 +14,7 @@
 | name | string | |
 | district | string, nullable | Ankara ilçesi (konuma göre öneri için) |
 | onboarding_done | bool | ilgi alanı seçimi (cold start ekranı) tamamlandı mı |
+| is_admin | bool, default false | etkinlik ekleme/düzenleme/silme yetkisi (`scripts/make_admin.py`) |
 | created_at | datetime | |
 | updated_at | datetime | |
 
