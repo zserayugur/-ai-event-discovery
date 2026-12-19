@@ -135,10 +135,13 @@ def save_event(db, item: dict, category_id: int) -> str:
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
         changed = False
-        if offer and offer.get("sold_out") and not existing.sold_out:
-            existing.sold_out = True
-            existing.price = None  # eski hatalı kayıtlarda "0" olarak girmiş olabilir
-            changed = True
+        if offer and offer.get("sold_out"):
+            # Her çalıştırmada yeniden uygulanır (tek seferlik bayrak değil):
+            # tükenmiş bir etkinlikte fiyat hiçbir zaman 0/gerçek bir değer olarak kalmamalı.
+            if not existing.sold_out or existing.price is not None:
+                existing.sold_out = True
+                existing.price = None
+                changed = True
         elif existing.price is None and offer and offer.get("price") is not None:
             existing.price = offer["price"]
             changed = True

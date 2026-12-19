@@ -30,7 +30,7 @@
     {
       id: "free", theme: "t-sage", tag: "Ücretsiz", title: "Masrafsız Ankara",
       text: "Bilet ücreti olmayan sergi, gösterim ve konserler.",
-      test: (e) => e.price !== null && e.price !== undefined && Number(e.price) === 0,
+      test: (e) => !e.sold_out && e.price !== null && e.price !== undefined && Number(e.price) === 0,
     },
     {
       id: "cheap", theme: "t-terracotta", tag: `${CHEAP_LIMIT} ₺ ve altı`, title: "Bütçe dostu sahne",
@@ -65,7 +65,8 @@
     s.innerHTML = RotaIcons.svg(name); // ikon adları sabit listeden
     return s;
   }
-  function formatPrice(p) {
+  function formatPrice(p, soldOut) {
+    if (soldOut) return "Tükendi";
     if (p === null || p === undefined) return "Fiyat yok";
     return Number(p) === 0 ? "Ücretsiz" : `₺${Math.round(Number(p))}`;
   }
@@ -371,7 +372,7 @@
       const dot = el("span", "dot");
       dot.style.background = colorFor(e.category.name);
       cat.append(dot, el("span", null, titleCase(e.category.name)));
-      m.append(cat, heartButton(e, "heart-btn"), el("span", "media-price" + (isDealPrice(e) ? " deal-price" : ""), formatPrice(e.price)));
+      m.append(cat, heartButton(e, "heart-btn"), el("span", "media-price" + (isDealPrice(e) ? " deal-price" : ""), formatPrice(e.price, e.sold_out)));
 
       const body = el("div", "card-body");
       const top = el("div");
@@ -627,7 +628,7 @@
     const head = el("div", "pin-card-head");
     const text = el("div");
     text.append(
-      el("span", "meta", n > 1 ? `Bu mekânda ${n} etkinlik` : `${dateLabel(v.events[0].start_date)} · ${formatPrice(v.events[0].price)}`),
+      el("span", "meta", n > 1 ? `Bu mekânda ${n} etkinlik` : `${dateLabel(v.events[0].start_date)} · ${formatPrice(v.events[0].price, v.events[0].sold_out)}`),
       el("h4", null, v.venue.name),
       el("p", "sub", v.district ? districtName[v.district] : "")
     );
@@ -645,7 +646,7 @@
       const dot = el("span", "dot");
       dot.style.background = colorFor(e.category.name);
       const t = el("span", "pin-event-text");
-      t.append(el("span", "pin-event-title", e.title), el("span", "pin-event-sub", `${dateLabel(e.start_date)} · ${formatPrice(e.price)}`));
+      t.append(el("span", "pin-event-title", e.title), el("span", "pin-event-sub", `${dateLabel(e.start_date)} · ${formatPrice(e.price, e.sold_out)}`));
       row.append(dot, t, icon("arrow-right", "small"));
       row.title = "Detayları gör";
       row.onclick = () => openModal(e);
@@ -687,7 +688,7 @@
     close.appendChild(icon("x"));
     close.onclick = closeModal;
     const badges = el("div", "m-badges");
-    badges.append(el("span", "l", titleCase(e.category.name)), el("span", "r", formatPrice(e.price)));
+    badges.append(el("span", "l", titleCase(e.category.name)), el("span", "r", formatPrice(e.price, e.sold_out)));
     hero.append(close, badges);
 
     const body = el("div", "m-body");
