@@ -194,3 +194,114 @@ Ayrıntılı sonuçlar ilgili log dosyasından kontrol edilmelidir.
 - Loglar ve yerel veritabanı yedekleri GitHub'a gönderilmemelidir.
 - Merkezi sunucu üzerinde otomatik güncelleme henüz
   yapılandırılmamıştır.
+
+
+## Etkinlik görünürlüğü ve veri kalitesi
+
+Etkinlik listeleme API'sinde Ankara kapsamı ve veri kaynağı
+kontrolleri uygulanır.
+
+- Demo ve sentetik etkinlikler genel etkinlik listesinde gösterilmez.
+- Örnek kaynak bağlantısına sahip etkinlikler filtrelenir.
+- Manuel olmayan etkinliklerde boş olmayan bir kaynak bağlantısının bulunması gerekir.
+- Manuel olarak eklenen etkinlikler kaynak bağlantısı olmadan
+  görüntülenebilir.
+- Manuel etkinlikler de Ankara mekan filtresine tabidir.
+
+### Biletix mükerrer etkinlik kontrolü
+
+Etkinlik kayıtlarında öncelikle mevcut kaynak URL'si kontrol edilir.
+
+Kaynak URL'si değişmişse Biletix etkinlik kodu, başlangıç tarihi
+ve mekan kimliği birlikte değerlendirilir.
+
+- Aynı etkinliğin değişen URL nedeniyle yeniden kaydedilmesi önlenir.
+- Farklı tarihlerdeki ve mekanlardaki etkinlikler ayrı tutulur.
+- Birden fazla olası eşleşme bulunduğunda belirsiz kayıt işlemi
+  engellenir.
+- Mevcut fiyat bilgisi korunur ve eksik fiyat bilgisi tamamlanabilir.
+- Mevcut etkinliklerin kategori ve görsel bilgileri güncellenebilir.
+
+Bu mekanizma mevcut mükerrer kayıtları otomatik olarak silmez.
+Farklı kaynaklar arasındaki mükerrer kayıtların birleştirilmesi
+ayrı bir geliştirme konusudur.
+
+### Mekan normalizasyonu
+
+Biletix mekan eşleştirmesinde Türkçe karakter normalizasyonu,
+büyük-küçük harf dönüşümü ve gereksiz boşlukların temizlenmesi
+uygulanır.
+
+Mekan adı ve şehir bilgisi birlikte değerlendirilir.
+Mevcut mekanların eksik koordinat bilgileri tamamlanabilir.
+
+### Biletix çalışma raporu ve hata yönetimi
+
+Biletix etkinlik işleme döngüsü tamamlandığında aşağıdaki sayaçlar raporlanır:
+
+| Sayaç | Açıklama |
+|---|---|
+| Total | İncelenecek etkinlik URL sayısı |
+| Created | Yeni kaydedilen etkinlik sayısı |
+| Existing | Korunan veya güncellenen mevcut etkinlik sayısı |
+| Skipped | Filtreler nedeniyle atlanan etkinlik sayısı |
+| Failed | İşlenemeyen etkinlik sayısı |
+
+Ankara dışındaki, tarihi geçmiş veya gerekli tarih bilgileri
+eksik etkinlikler atlanır.
+
+Bağlantı, veri işleme ve veritabanı hatalarında ilgili etkinliğin
+kaynak URL'si loglanır. Yakalanan hatalardan sonra diğer
+etkinliklerin işlenmesine devam edilir.
+
+İstekler arasında iki saniyelik bekleme uygulanır.
+
+En az bir etkinlik başarısız olduğunda işlem sonunda RuntimeError
+oluşturulur. Beklenmedik boş sitemap sonucu da başarısız işlem
+olarak değerlendirilir.
+
+Bilinçli olarak limit=0 kullanılması bu kontrolden muaftır.
+
+Windows batch dosyası başarısız modülü loglar, kalan modülleri
+çalıştırır ve genel işlem sonucunu çıkış koduyla bildirir.
+
+### Test ve doğrulama
+
+Biletix testlerini çalıştırmak için:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_biletix_scraper.py -q
+```
+
+Tüm backend testlerini çalıştırmak için:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/ -q
+```
+
+20 Aralık 2026 tarihli doğrulama sonuçları:
+
+- Biletix testleri: 24/24 başarılı.
+- Tüm backend testleri: 136/136 başarılı.
+- Başarısız test sayısı: 0.
+- Python hata çıkış kodu: doğrulandı.
+- Windows batch başarı ve hata senaryoları: doğrulandı.
+- Hata sonrasında diğer modüllerin çalışması: doğrulandı.
+
+Scraper hata senaryoları kontrollü mock testleriyle,
+Windows batch davranışı ise geçici test kopyalarıyla doğrulanmıştır.
+
+Yeni geliştirmelerin canlı veri toplama ortamındaki bütünleşik
+çalışması ayrıca doğrulanmalıdır.
+
+### Bilinen sınırlamalar
+
+- Farklı kaynaklar arasındaki mükerrer etkinlikler henüz
+  otomatik olarak birleştirilmemektedir.
+- Mevcut mükerrer mekan ve etkinlik kayıtları otomatik silinmez.
+- Eş zamanlı kayıt işlemlerinde mükerrer kayıt oluşmaması
+  henüz garanti edilmemektedir.
+- Otomatik etiketlerin veritabanına kalıcı olarak kaydedilmesi
+  geliştirme aşamasındadır.
+- Diğer scraper modüllerinin dahili hata yönetimi ayrıca
+  değerlendirilmelidir.

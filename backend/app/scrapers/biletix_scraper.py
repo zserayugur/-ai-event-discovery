@@ -1,11 +1,13 @@
 import re
 import json
+import time
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime, timezone
-from app.database import SessionLocal
+from app.database import SessionLocal, normalize_turkish
 from app.models import Venue, Event, Category
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 
 EVENT_URL = (
     "https://www.biletix.com/etkinlik/45G63/"
@@ -332,13 +334,13 @@ def get_or_create_venue(venue_data):
 
         for venue in venues:
             same_name = (
-                venue.name.strip().casefold()
-                == venue_data["name"].strip().casefold()
+                normalize_turkish(venue.name.strip())
+                == normalize_turkish(venue_data["name"].strip())
             )
 
             same_city = (
-                venue.city.strip().casefold()
-                == venue_data["city"].strip().casefold()
+                 normalize_turkish(venue.city.strip())
+                 == normalize_turkish(venue_data["city"].strip())
             )
 
             if same_name and same_city:
@@ -395,6 +397,62 @@ def get_or_create_category(db, category_name):
 
     return new_category.id
 
+def _find_matching_event(db, event_data):
+    from urllib.parse import urlsplit
+
+    source_url = event_data.get("source_url")
+
+    if not source_url:
+        return None
+
+    existing = (
+        db.query(Event)
+        .filter(Event.source_url == source_url)
+        .first()
+    )
+
+    if existing is not None:
+        return existing
+
+    allowed_hosts = {"www.biletix.com", "biletix.com"}
+
+    if urlsplit(source_url).hostname not in allowed_hosts:
+        return None
+
+    event_code = _event_id_from_url(source_url)
+    start_date = event_data.get("start_date")
+    venue_id = event_data.get("venue_id")
+
+    if not event_code or start_date is None or venue_id is None:
+        return None
+
+    candidates = (
+        db.query(Event)
+        .filter(
+            Event.source == "Biletix",
+            Event.start_date == start_date,
+            Event.venue_id == venue_id,
+            Event.source_url.isnot(None),
+        )
+        .all()
+    )
+
+    matches = [
+        candidate
+        for candidate in candidates
+        if urlsplit(candidate.source_url).hostname in allowed_hosts
+        and _event_id_from_url(candidate.source_url) == event_code
+    ]
+
+    if len(matches) == 1:
+        return matches[0]
+
+    if len(matches) > 1:
+        raise ValueError(
+            f"Ambiguous Biletix event match: {event_code}"
+        )
+
+    return None
 
 def find_existing_event(event_data):
     source_url = event_data.get("source_url")
@@ -405,12 +463,7 @@ def find_existing_event(event_data):
     db = SessionLocal()
 
     try:
-        existing_event = (
-            db.query(Event)
-            .filter(Event.source_url == source_url)
-            .first()
-        )
-
+        existing_event = _find_matching_event(db, event_data)
         if existing_event:
             return existing_event.id
 
@@ -431,11 +484,7 @@ def save_event_to_database(event_data):
     db = SessionLocal()
 
     try:
-        existing_event = (
-            db.query(Event)
-            .filter(Event.source_url == source_url)
-            .first()
-        )
+        existing_event = _find_matching_event(db, event_data)
 
         category_name = event_data.get("category") or "Diğer"
         price = event_data.get("price")
@@ -512,144 +561,194 @@ def is_ankara_event(event):
 def main(limit=None):
     print("Biletix etkinlikleri toplaniyor...")
 
-    event_urls = get_event_urls(limit=limit, city="ankara")
+    event_urls = get_event_urls(
+        limit=limit,
+        city="ankara",
+    )
 
-    print(f"Ankara ile biten {len(event_urls)} URL bulundu, taraniyor...")
+    if not event_urls and limit != 0:
+        print("STATUS: FAILED")
+        raise RuntimeError(
+            "Biletix sitemap returned no Ankara event URLs."
+        )
 
+    stats = {
+        "total": len(event_urls),
+        "created": 0,
+        "existing": 0,
+        "skipped": 0,
+        "failed": 0,
+    }
+
+    print(
+        f"Ankara ile biten {stats['total']} URL bulundu, "
+        "taraniyor..."
+    )
 
     for index, url in enumerate(event_urls, start=1):
-        print(f"\n--- Etkinlik {index} ---")
+
+        print(f"\n--- Etkinlik {index}/{stats['total']} ---")
 
         try:
             event = get_event_details(url)
 
+            if event is None:
+                stats["failed"] += 1
+                print("Etkinlik bilgileri bulunamadi:", url)
+                continue
 
-            if event is not None:
+            if not is_ankara_event(event):
+                stats["skipped"] += 1
+                print("Ankara disi veya sehri bilinmeyen etkinlik atlandi.")
+                continue
 
+            start_date = event.get("start_date")
 
-                if not is_ankara_event(event):
-                    print("Ankara disi veya sehri bilinmeyen etkinlik atlandi.")
-                    continue
+            if not start_date:
+                stats["skipped"] += 1
+                print("Tarih eksik, etkinlik atlandi.")
+                continue
 
+            event_date = datetime.fromisoformat(
+                start_date.replace("Z", "+00:00")
+            )
 
+            if event_date.tzinfo is None:
+                stats["skipped"] += 1
+                print("Saat dilimi eksik, etkinlik atlandi.")
+                continue
 
-                start_date = event.get("start_date")
+            end_date = event.get("end_date")
 
-                if not start_date:
-                    print("Tarih eksik, etkinlik atlandi.")
-                    continue
-
-                event_date = datetime.fromisoformat(
-                    start_date.replace("Z", "+00:00")
+            if end_date:
+                final_date = datetime.fromisoformat(
+                    end_date.replace("Z", "+00:00")
                 )
+            else:
+                final_date = event_date
 
-                if event_date.tzinfo is None:
-                    print("Saat dilimi eksik, etkinlik atlandi.")
-                    continue
+            if final_date.tzinfo is None:
+                stats["skipped"] += 1
+                print("Bitis tarihi saat dilimi eksik, atlandi.")
+                continue
 
+            if final_date < datetime.now(timezone.utc):
+                stats["skipped"] += 1
+                print("Etkinlik tarihi gecmis, atlandi.")
+                continue
 
-                end_date = event.get("end_date")
+            print("Ad:", event["title"])
+            print("Kategori:", event["category"])
+            print("Sehir:", event["location"])
+            print("Mekan:", event["venue_name"])
+            print("Baslangic tarihi:", event["start_date"])
+            print("Bitis tarihi:", event.get("end_date"))
 
-                if end_date:
-                    final_date = datetime.fromisoformat(
-                        end_date.replace("Z", "+00:00")
-                    )
+            duration = get_event_duration(
+                event["start_date"],
+                event.get("end_date"),
+            )
+
+            if duration is not None:
+                print("Sure (gun):", round(duration, 1))
+
+                if duration >= 2:
+                    print("Etkinlik tipi: Uzun sureli")
                 else:
-                    final_date = event_date
+                    print("Etkinlik tipi: Kisa sureli")
 
-                if final_date.tzinfo is None:
-                    print("Bitis tarihi saat dilimi eksik, atlandi.")
-                    continue
+            print("Kaynak:", event["source_url"])
+            print(
+                "Fiyat:",
+                event.get("price"),
+                event.get("price_currency"),
+            )
 
-                if final_date < datetime.now(timezone.utc):
-                    print("Etkinlik tarihi gecmis, atlandi.")
-                    continue
+            database_event = prepare_event_for_database(event)
 
+            database_event["category"] = classify_event_category(
+                database_event["title"],
+                database_event.get("description") or "",
+                database_event["category"],
+            )
 
-                print("Ad:", event["title"])
-                print("Kategori:", event["category"])
-                print("Sehir:", event["location"])
-                print("Mekan:", event["venue_name"])
-                print("Baslangic tarihi:", event["start_date"])
-                print("Bitis tarihi:", event["end_date"])
+            print(
+                "Otomatik belirlenen kategori:",
+                database_event["category"],
+            )
 
-                duration = get_event_duration(
-                    event["start_date"],
-                    event["end_date"]
-                )
+            event_tags = extract_event_tags(
+                database_event["title"],
+                database_event.get("description") or "",
+            )
 
-                if duration is not None:
-                    print("Sure (gun):", round(duration, 1))
+            print("Otomatik cikarilan etiketler:", event_tags)
 
-                    if duration >= 2:
-                        print("Etkinlik tipi: Uzun sureli")
-                    else:
-                        print("Etkinlik tipi: Kisa sureli")
+            database_venue = prepare_venue_for_database(event)
 
-                print("Kaynak:", event["source_url"])
-                print("Fiyat:", event.get("price"), event.get("price_currency"))
+            venue_id = get_or_create_venue(database_venue)
 
-                database_event = prepare_event_for_database(event)
+            print("Mekan ID:", venue_id)
 
-                database_event["category"] = classify_event_category(
-                    database_event["title"],
-                    database_event.get("description") or "",
-                    database_event["category"]
-                )
+            database_event["venue_id"] = venue_id
 
-                print(
-                    "Otomatik belirlenen kategori:",
-                    database_event["category"]
-                )
+            existing_event_id = find_existing_event(
+                database_event
+            )
 
-                event_tags = extract_event_tags(
-                    database_event["title"],
-                    database_event.get("description") or ""
-                )
+            print("Mevcut etkinlik ID:", existing_event_id)
 
-                print("Otomatik cikarilan etiketler:", event_tags)
+            saved_event_id = save_event_to_database(
+                database_event
+            )
 
+            if saved_event_id is None:
+                stats["failed"] += 1
+                print("Etkinlik kaydedilemedi:", url)
 
-
-                print("\nVeritabanina hazir etkinlik:")
-                print(database_event)
-
-                database_venue = prepare_venue_for_database(event)
-
-                print("\nVeritabanina hazir mekan:")
-                print(database_venue)
-
-                venue_id = get_or_create_venue(database_venue)
-
-                print("Mekan ID:", venue_id)
-
-                database_event["venue_id"] = venue_id
-
-                print("\nMekan ile iliskilendirilmis etkinlik:")
-                print(database_event)
-
-                existing_event_id = find_existing_event(database_event)
-
-                print("Mevcut etkinlik ID:", existing_event_id)
-
-                saved_event_id = save_event_to_database(database_event)
-
-                print("Kaydedilen etkinlik ID:", saved_event_id)
-
-
-
-
-
+            elif existing_event_id is not None:
+                stats["existing"] += 1
+                print("Mevcut etkinlik korundu veya guncellendi.")
 
             else:
-                print("Etkinlik bilgileri bulunamadi.")
+                stats["created"] += 1
+                print("Yeni etkinlik kaydedildi.")
 
-        except (requests.RequestException, ValueError) as error:
-            print("Etkinlik okunamadi:", error)
+            print("Kaydedilen etkinlik ID:", saved_event_id)
 
-        if index < len(event_urls):
-            import time
-            time.sleep(2)
+        except (
+            requests.RequestException,
+            ValueError,
+            SQLAlchemyError,
+        ) as error:
+            stats["failed"] += 1
+
+            print("HATA URL:", url)
+            print("HATA TIPI:", type(error).__name__)
+            print("HATA DETAYI:", error)
+
+        finally:
+            if index < len(event_urls):
+                time.sleep(2)
+
+    print("\n===== BILETIX UPDATE SUMMARY =====")
+    print("Total:", stats["total"])
+    print("Created:", stats["created"])
+    print("Existing:", stats["existing"])
+    print("Skipped:", stats["skipped"])
+    print("Failed:", stats["failed"])
+
+    if stats["failed"] > 0:
+        print("STATUS: COMPLETED WITH ERRORS")
+
+        raise RuntimeError(
+            f"Biletix update failed for "
+            f"{stats['failed']} event(s)."
+        )
+
+    print("STATUS: SUCCESS")
+
+    return stats
 
 
 if __name__ == "__main__":

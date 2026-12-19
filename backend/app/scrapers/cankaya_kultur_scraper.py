@@ -165,10 +165,10 @@ def get_event_details(url):
 
         value_text = value_div.get_text(" ", strip=True)
 
-        if label_text == "Biti┼ş Tarihi":
+        if label_text == "Bitiş Tarihi":
             end_date_text = value_text
 
-        elif label_text == "Biti┼ş Saati":
+        elif label_text == "Bitiş Saati":
             end_time_text = value_text
 
     category = details.get("brush")
@@ -221,12 +221,12 @@ def get_event_details(url):
         "title": title,
         "description": description,
         "image_url": image_url,
-        "category": category or "Di─şer",
+        "category": category or "Diğer",
         "location": "Ankara",
         "venue_name": details.get("location_on"),
         "start_date": start_date,
         "end_date": end_date,
-        "source": "├çankaya Belediyesi",
+        "source": "Çankaya Belediyesi",
         "source_url": url,
     }
 

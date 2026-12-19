@@ -1,7 +1,7 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import and_, or_, func
 from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
@@ -25,9 +25,20 @@ def get_events(
 
     query = db.query(Event).filter(
         Event.venue.has(Venue.city.ilike("Ankara")),
-        Event.source_url.is_not(None),
-        Event.source_url != "",
-        ~Event.source_url.ilike("%example.com%"),
+        ~func.lower(
+            func.trim(func.coalesce(Event.source, ""))
+        ).in_(["demo", "sentetik"]),
+        or_(
+            Event.source_url.is_(None),
+            ~Event.source_url.ilike("%example.com%"),
+        ),
+        or_(
+            func.lower(func.trim(Event.source)) == "manual",
+            and_(
+                Event.source_url.is_not(None),
+                func.trim(Event.source_url) != "",
+            ),
+        ),
     )
 
 
@@ -188,7 +199,12 @@ def create_event(
             detail="Bitis tarihi baslangic tarihinden sonra olmalidir."
         )
 
-    new_event = Event(**event_data.model_dump())
+    event_values = event_data.model_dump()
+
+    if not (event_values.get("source") or "").strip():
+        event_values["source"] = "manual"
+
+    new_event = Event(**event_values)
 
     db.add(new_event)
     db.commit()

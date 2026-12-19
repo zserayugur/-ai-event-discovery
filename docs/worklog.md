@@ -549,3 +549,96 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Log, yedek ve test veritabanı dosyaları Git kapsamına alınmayacak.
 - Otomatik etiketleme geliştirmeleri geçici olarak stash içerisinde korunmaktadır.
 - Dokümantasyon ve Git işlemlerinden sonra etiketleme çalışmalarına devam edilecektir.
+
+---
+
+### 20 Aralık 2026 · Elifnaz — Etkinlik Veri Kalitesi ve Scraper Güvenilirliği
+
+**Etkinlik görünürlüğü**
+- Etkinlik listeleme API'sinde kaynak bilgisi kontrolleri geliştirildi.
+- Demo ve sentetik etkinliklerin listelenmesi engellendi.
+- Örnek kaynak bağlantısına sahip etkinlikler filtrelendi.
+- Kaynak bağlantısı bulunmayan scraper kayıtları filtrelendi.
+- Manuel etkinliklerin kaynak bağlantısı olmadan görüntülenmesi sağlandı.
+- Ankara mekan filtresi korundu.
+- Etkinlik görünürlüğü için 12 yeni regresyon testi eklendi.
+- Manuel etkinlik görünürlüğü için 1 yeni admin testi eklendi.
+
+**Çankaya Belediyesi veri kaynakları**
+- HTML tabanlı ve bilet API tabanlı scraper yapıları karşılaştırıldı.
+- HTML scraper içerisindeki Türkçe karakter sorunları giderildi.
+- Salt okunur veri toplama testinde 43 etkinlik incelendi.
+- 38 geçerli etkinlik, 5 atlanan etkinlik ve 0 başarısız işlem tespit edildi.
+- İki kaynak arasında saat dilimi farklılığı tespit edildi.
+- Ortak scraper entegrasyonu ekip koordinasyonuna bırakıldı.
+
+**Biletix mükerrer etkinlik kontrolü**
+- Ortak etkinlik eşleştirme fonksiyonu geliştirildi.
+- Kaynak URL'si üzerinden mevcut kayıt kontrolü korundu.
+- Değişen URL'ler için etkinlik kodu, başlangıç tarihi ve mekan kimliği birlikte değerlendirildi.
+- Farklı tarih, etkinlik kodu, mekan ve kaynaklara ait kayıtların ayrı tutulması test edildi.
+- Belirsiz etkinlik eşleşmelerinde kayıt işlemi engellendi.
+- Mevcut fiyat bilgisinin korunması doğrulandı.
+- Mükerrer etkinlik kontrolü için 6 yeni kalıcı test eklendi.
+
+**Mekan normalizasyonu**
+- Türkçe karakterlere duyarlı mekan adı ve şehir eşleştirmesi geliştirildi.
+- Büyük-küçük harf ve gereksiz boşluk farklılıkları giderildi.
+- Mevcut mekanların eksik koordinatlarının tamamlanması test edildi.
+- Farklı mekan ve şehirlerin ayrı tutulması doğrulandı.
+- Mekan eşleştirmesi için 5 yeni kalıcı test eklendi.
+- Mevcut veritabanında Opera kaynaklı 8 eşleşen mekan kaydı tespit edildi.
+- Mevcut kayıtlar üzerinde silme veya birleştirme işlemi yapılmadı.
+
+**Biletix scraper hata yönetimi**
+- Total, Created, Existing, Skipped ve Failed sayaçları eklendi.
+- Güncelleme sonu sonuç raporu geliştirildi.
+- Başarısız etkinliklerin kaynak URL'leri loglanmaya başlandı.
+- Bağlantı, veri işleme ve SQLAlchemy hataları için hata yönetimi geliştirildi.
+- Yakalanan hatalardan sonra diğer etkinliklerin işlenmesi sağlandı.
+- İstekler arasındaki iki saniyelik bekleme mekanizması korundu.
+- Başarısız etkinlik bulunduğunda RuntimeError üretilmesi sağlandı.
+- Beklenmedik boş sitemap sonucu hata olarak değerlendirildi.
+- Bilinçli limit=0 kullanımı desteklendi.
+- Çalışma ve hata yönetimi için 4 yeni kalıcı test eklendi.
+
+**Windows güncelleme sistemi doğrulaması**
+- Python hata çıkış kodunun 1 olduğu doğrulandı.
+- Windows batch dosyasının geçici kopyalarıyla kontrollü testler gerçekleştirildi.
+- Başarılı çalışma senaryosunda çıkış kodu 0 olarak doğrulandı.
+- Başarısız çalışma senaryosunda çıkış kodu 1 olarak doğrulandı.
+- Biletix başarısız olduğunda diğer modüllerin çalışmaya devam ettiği doğrulandı.
+- Başarısız modül ve işlem bitiş logları kontrol edildi.
+- Kontrollü testlerde gerçek kaynaklara istek gönderilmedi ve mevcut veritabanı değiştirilmedi.
+
+**Testler ve kalite kontrolü**
+- Önceki backend test sayısı: 108.
+- Yeni eklenen kalıcı test sayısı: 28.
+- Biletix testleri: 24/24 başarılı.
+- Biletix test süresi: 0,80 saniye.
+- Tüm backend testleri: 136/136 başarılı.
+- Backend test süresi: 183,25 saniye.
+- Başarısız test sayısı: 0.
+- Starlette/AnyIO kaynaklı bir deprecation uyarısı gözlemlendi.
+- Git diff kontrolünde tespit edilen gereksiz satır sonu boşluğu giderildi.
+- Backend README dosyası güncellendi.
+
+**Git**
+- Branch: feature/event-discovery.
+- Geliştirmeler yerel çalışma ortamında tamamlandı.
+- Son Git kontrolü, commit ve push işlemleri bekliyor.
+- Geçici test veritabanı Git kapsamına alınmayacak.
+- Otomatik etiketleme geliştirmeleri stash içerisinde korunmaktadır.
+
+**Bilinen sınırlamalar ve devam edilecek işler**
+- Yeni scraper geliştirmelerinin canlı ortamda doğrulanması.
+- Otomatik etiketleme geliştirmelerinin stash üzerinden geri yüklenmesi.
+- Etiketlerin veritabanına kalıcı olarak kaydedilmesi.
+- Kategori sınıflandırma kurallarının geliştirilmesi.
+- Etiketlerin API ve frontend entegrasyonunun tamamlanması.
+- Çankaya veri kaynakları arasındaki saat dilimi farkının giderilmesi.
+- Ortak scraper ve zamanlayıcı kararlarının ekip ile netleştirilmesi.
+- Mevcut mükerrer mekan ve etkinlik kayıtlarının güvenli şekilde değerlendirilmesi.
+- Farklı kaynaklar arasındaki mükerrer etkinlik kontrolünün geliştirilmesi.
+- Eş zamanlı kayıt işlemlerinin ayrıca değerlendirilmesi.
+- Son canlı sistem ve frontend kontrollerinin gerçekleştirilmesi.

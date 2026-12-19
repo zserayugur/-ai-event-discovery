@@ -195,3 +195,63 @@ def test_outside_ankara_events_excluded(client, seed_events):
     ids = [event["id"] for event in response.json()["data"]]
 
     assert seed_events["outside"] not in ids
+
+@pytest.mark.parametrize(
+    "source, source_url, expected_visible",
+    [
+        ("manual", None, True),
+        ("manual", "", True),
+        ("demo", None, False),
+        ("demo", "https://test.org/event", False),
+        ("sentetik", "https://test.org/event", False),
+        ("biletix", None, False),
+        ("biletix", "", False),
+        ("biletix", "   ", False),
+        ("biletix", "https://example.com/event", False),
+        ("manual", "https://example.com/event", False),
+        ("biletix", "https://www.biletix.com/event", True),
+        (None, None, False),
+    ],
+)
+def test_event_source_visibility(
+    client, seed_events, source, source_url, expected_visible
+):
+    db = SessionLocal()
+
+    try:
+        category = db.query(Category).filter_by(
+            name="Tiyatro"
+        ).one()
+
+        venue = db.query(Venue).filter_by(
+            city="Ankara"
+        ).one()
+
+        event = Event(
+            title="Source Visibility Test",
+            category_id=category.id,
+            venue_id=venue.id,
+            start_date=datetime.now() + timedelta(days=5),
+            source=source,
+            source_url=source_url,
+        )
+
+        db.add(event)
+        db.commit()
+        event_id = event.id
+
+    finally:
+        db.close()
+
+    response = client.get(
+        "/api/events",
+        params={"search": "Source Visibility Test"},
+    )
+
+    assert response.status_code == 200
+
+    ids = {
+        item["id"] for item in response.json()["data"]
+    }
+
+    assert (event_id in ids) == expected_visible
