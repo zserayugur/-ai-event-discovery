@@ -126,7 +126,11 @@ def save_event(db, item: dict, category_id: int) -> str:
     if not source_url or item["start_date"] < datetime.now(TR_TZ):
         return "atlandi"
 
-    offer = biletinial.fetch_offer(item["ticket_url"], item["start_date"]) if item.get("ticket_url") else None
+    # CSO her zaman biletinial.com kullanmıyor (bazı etkinlikler biletevo.com,
+    # bubilet.com.tr gibi başka sitelerden satılıyor) — sadece biletinial
+    # linklerinde deneyerek alakasız sitelere boşuna istek atmayı önlüyoruz.
+    ticket_url = item.get("ticket_url") or ""
+    offer = biletinial.fetch_offer(ticket_url, item["start_date"]) if ticket_url.startswith("https://biletinial.com") else None
 
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
