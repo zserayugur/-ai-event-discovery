@@ -171,6 +171,7 @@ def get_event_details(url):
 
     event = {
         "title": data.get("name"),
+        "image_url": _first_image(data.get("image")),
         "description": data.get("description"),
         "category": normalize_category(data.get("@type")),
         "location": address.get("addressLocality"),
@@ -186,6 +187,27 @@ def get_event_details(url):
     }
 
     return event
+
+
+def _first_image(value):
+    """JSON-LD "image" alanı tek URL, URL listesi ya da ImageObject olabilir; ilk http(s) URL'sini döner."""
+    if isinstance(value, list):
+        for item in value:
+            url = _first_image(item)
+            if url:
+                return url
+        return None
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("contentUrl")
+    if isinstance(value, str) and value.strip().lower().startswith(("http://", "https://")):
+        return value.strip()
+    return None
+
+
+def get_event_image(url):
+    """Sadece etkinlik görselini döner (eski kayıtların görselini tamamlamak için)."""
+    event = get_event_details(url)
+    return event.get("image_url") if event else None
 
 
 def get_event_duration(start_date, end_date):
@@ -231,6 +253,7 @@ def prepare_event_for_database(event):
         "start_date": start_date,
         "end_date": end_date,
         "source_url": event.get("source_url"),
+        "image_url": event.get("image_url"),
         # Biletix fiyatları TRY cinsinden veriyor; başka para birimi gelirse
         # şimdilik yine sayısal değer olarak kaydediliyor (bkz. docs/db-schema.md).
         "price": event.get("price"),
@@ -416,6 +439,12 @@ def save_event_to_database(event_data):
                 changed = True
                 print("Etkinlik fiyati tamamlandi.")
 
+            image_url = event_data.get("image_url")
+            if not existing_event.image_url and image_url:
+                existing_event.image_url = image_url
+                changed = True
+                print("Etkinlik gorseli tamamlandi.")
+
             if changed:
                 db.commit()
             else:
@@ -436,6 +465,7 @@ def save_event_to_database(event_data):
             price=price,
             source="Biletix",
             source_url=source_url,
+            image_url=event_data.get("image_url"),
             venue_id=event_data.get("venue_id")
         )
 
