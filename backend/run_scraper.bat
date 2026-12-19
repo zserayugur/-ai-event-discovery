@@ -2,45 +2,56 @@
 @echo off
 setlocal
 
-REM Backend klasorune gec
+chcp 65001 > nul
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+set "PYTHONUNBUFFERED=1"
+
 cd /d "%~dp0"
 
-REM Python yorumlayicisini belirle
-if exist ".venv\Scripts\python.exe" (
-    set "PYTHON=.venv\Scripts\python.exe"
-) else (
-    set "PYTHON=python"
+set "PYTHON=%~dp0.venv\Scripts\python.exe"
+
+if not exist "%PYTHON%" (
+    echo Python virtual environment not found.
+    exit /b 1
 )
 
-REM Baslangicta hata yok
+if not exist "logs" mkdir logs
+
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "STAMP=%%i"
+
+set "LOG=logs\update_%STAMP%.log"
 set "FAILED=0"
 
-REM Biletix scraper
-echo.
-echo ===== BILETIX SCRAPER STARTED =====
-"%PYTHON%" -m app.scrapers.biletix_scraper
+echo ===== UPDATE STARTED %date% %time% ===== > "%LOG%"
 
-if errorlevel 1 (
-    echo BILETIX SCRAPER FAILED
-    set "FAILED=1"
-)
+call :run "Biletix" app.scrapers.biletix_scraper
+call :run "Opera" app.scrapers.opera_scraper
+call :run "CSO" app.scrapers.cso_scraper
+call :run "Cankaya" app.scrapers.cankaya_scraper
+call :run "Geocode" scripts.geocode_venues
 
-REM Cankaya Belediyesi scraper
-echo.
-echo ===== CANKAYA SCRAPER STARTED =====
-"%PYTHON%" -m app.scrapers.cankaya_scraper
+echo ===== UPDATE FINISHED %date% %time% ===== >> "%LOG%"
 
-if errorlevel 1 (
-    echo CANKAYA SCRAPER FAILED
-    set "FAILED=1"
-)
+echo Log: %LOG%
 
-REM Sonucu bildir
-echo.
 if "%FAILED%"=="1" (
-    echo ===== SCRAPER RUN FAILED =====
+    echo Update completed with errors.
     endlocal & exit /b 1
 )
 
-echo ===== ALL SCRAPERS FINISHED SUCCESSFULLY =====
+echo All modules completed successfully.
 endlocal & exit /b 0
+
+:run
+echo ===== %~1 STARTED ===== >> "%LOG%"
+"%PYTHON%" -m %~2 >> "%LOG%" 2>&1
+
+if errorlevel 1 (
+    echo ===== %~1 FAILED ===== >> "%LOG%"
+    set "FAILED=1"
+) else (
+    echo ===== %~1 COMPLETED ===== >> "%LOG%"
+)
+
+exit /b 0

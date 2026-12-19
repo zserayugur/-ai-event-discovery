@@ -491,3 +491,61 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - İlgili ekip üyeleriyle kalan frontend ve entegrasyon sorunları paylaşılmalı.
 - Otomatik scraper sisteminin sürekli çalışacağı ortam ayrıca doğrulanmalı.
 - Son Git kontrollerinin ardından değişiklikler Pull Request üzerinden ekibe sunulmalı.
+
+
+---
+
+### 19 Aralık 2026 · Elifnaz — Windows Otomatik Veri Güncelleme
+
+**Ekip entegrasyonu ve admin yetkilendirme**
+- Güncel `origin/main` değişiklikleri `feature/event-discovery` branch'ine entegre edildi.
+- Etkinlik ekleme, düzenleme ve silme işlemlerindeki admin yetkilendirme değişiklikleri kontrol edildi.
+- Admin yetkilendirme testleri: 8/8 başarılı.
+- Tüm backend testleri: 108/108 başarılı (30,13 saniye).
+- Yerel veritabanında `users.is_admin` sütununun mevcut olduğu doğrulandı.
+
+**Windows otomatik veri güncelleme sistemi**
+- `backend/run_scraper.bat` dosyası genişletildi.
+- Biletix, Devlet Opera ve Balesi, CSO Ada Ankara ve Çankaya Belediyesi scraper'ları ortak güncelleme akışına dahil edildi.
+- Mekan koordinatlarını tamamlayan `scripts.geocode_venues` modülü güncelleme akışına eklendi.
+- Python yorumlayıcısının doğrudan proje sanal ortamından çalıştırılması sağlandı.
+- Tarih ve saat bazlı log dosyaları oluşturuldu.
+- Modüllerden biri hata verdiğinde diğerlerinin çalışmaya devam etmesi sağlandı.
+- Başarısız modüller için sıfırdan farklı çıkış kodu üretildi.
+- Windows kaynaklı UnicodeEncodeError sorunu UTF-8 yapılandırmasıyla giderildi.
+- Python çıktı tamponlaması kapatılarak canlı log takibi sağlandı.
+
+**Windows Görev Zamanlayıcısı**
+- Mevcut Ankara Event Discovery Scraper görevi güncellendi.
+- Günlük çalışma saati 12:00'dan 06:00'a alındı.
+- Kaçırılan görevlerin uygun koşullarda telafi edilmesi doğrulandı.
+- Aynı zamanlanmış görevin eş zamanlı çalışması engellendi.
+- Pilde çalışma ve uyku modundan uyandırma ayarları kontrol edildi.
+
+**Canlı testler ve veri bütünlüğü**
+- Güncelleme öncesinde SQLite veritabanı yedeklendi.
+- Beş güncelleme modülünün tamamı başarıyla çalıştırıldı.
+- Windows Görev Zamanlayıcısı üzerinden bütünleşik çalışma testi tamamlandı.
+- LastTaskResult: 0.
+- Bütünleşik çalışma süresi: yaklaşık 18 dakika 50 saniye.
+- Etkinlik sayısı: 477 -> 602.
+- Net etkinlik artışı: 125.
+- Toplam mekan sayısı: 82.
+- Koordinatı bulunan mekan sayısı: 80.
+- Veritabanı bütünlük kontrolü: başarılı.
+- Foreign key ihlali: 0.
+- Git diff kontrolü: başarılı.
+
+**Bilinen sınırlamalar**
+- Emaar Akvaryum ve CSO Ada Ana Salon mekanlarının koordinatları bulunamadı.
+- Windows otomatik güncellemesi yerel bilgisayar ve açık kullanıcı oturumuna bağlıdır.
+- Merkezi sunucu üzerinde sürekli çalışan bir zamanlayıcı henüz yapılandırılmamıştır.
+- Scraper çıkış kodları başarılı olsa da kaynak verilerinin doğruluğu ayrıca değerlendirilmelidir.
+- APScheduler ve Windows Görev Zamanlayıcısı aynı veritabanı için eş zamanlı kullanılmamalıdır.
+
+**Git ve devam edilecek işler**
+- Branch: `feature/event-discovery`.
+- Windows güncelleme geliştirmeleri yerel ortamda tamamlandı.
+- Log, yedek ve test veritabanı dosyaları Git kapsamına alınmayacak.
+- Otomatik etiketleme geliştirmeleri geçici olarak stash içerisinde korunmaktadır.
+- Dokümantasyon ve Git işlemlerinden sonra etiketleme çalışmalarına devam edilecektir.

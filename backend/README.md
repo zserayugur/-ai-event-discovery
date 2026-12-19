@@ -116,3 +116,81 @@ Yöntem ve sonuçlar: `docs/oneri-degerlendirme.md`.
 
 `app/models/event.py` içindeki `Category` ve `Event` minimal sürümdür; Elifnaz kendi
 alanlarıyla genişletebilir.
+
+
+## Günlük otomatik veri güncelleme (Windows)
+
+Windows ortamında `run_scraper.bat` dosyası kullanılarak
+etkinlik verileri ve mekan koordinatları güncellenebilir.
+
+### Manuel çalıştırma
+
+Backend klasöründe PowerShell üzerinden:
+
+```powershell
+.\run_scraper.bat
+```
+
+Python sanal ortamının `backend/.venv` altında kurulmuş
+ve gerekli bağımlılıkların yüklenmiş olması gerekir.
+
+Güncelleme sırasıyla şu modülleri çalıştırır:
+
+1. Biletix scraper
+2. Devlet Opera ve Balesi scraper
+3. CSO Ada Ankara scraper
+4. Çankaya Belediyesi scraper
+5. Mekan koordinat güncellemesi
+
+Her çalışma için `logs/update_YYYYMMDD_HHMMSS.log`
+dosyası oluşturulur.
+
+UTF-8 karakter kodlaması ve anlık log yazımı desteklenir.
+Bir modül hata verdiğinde diğer modüller çalışmaya devam eder.
+
+Çıkış kodları:
+- `0`: Tüm modüller başarılı çıkış koduyla tamamlandı.
+- `1`: En az bir modül başarısız oldu.
+
+### Windows Görev Zamanlayıcısı ile otomatik çalıştırma
+
+Görev Zamanlayıcısı üzerinden aşağıdaki ayarlarla bir görev oluşturulur:
+
+- Görev adı: Ankara Event Discovery Scraper
+- Tetikleyici: Her gün saat 06:00
+- Program: `C:\Windows\System32\cmd.exe`
+- Bağımsız değişkenler: `/c ""C:\PROJE_YOLU\backend\run_scraper.bat""`
+- Başlangıç dizini: `C:\PROJE_YOLU\backend`
+- Kaçırılan görevi mümkün olan ilk zamanda çalıştır: Etkin
+- Bilgisayarı uyandır: Etkin
+- Pilde çalışmaya izin ver: Etkin
+- Görev zaten çalışıyorsa: Yeni örnek başlatma
+- Maksimum çalışma süresi: 1 saat
+
+`C:\PROJE_YOLU` her bilgisayarın kendi proje dizinine
+göre değiştirilmelidir.
+
+Mevcut görev ayarlarının değiştirilmesi için yönetici
+yetkisi gerekebilir.
+
+### Çalışma durumunu kontrol etme
+
+```powershell
+Get-ScheduledTaskInfo -TaskName "Ankara Event Discovery Scraper" |
+    Format-List LastRunTime, LastTaskResult, NextRunTime
+```
+
+`LastTaskResult: 0` başarılı çalışmayı ifade eder.
+Ayrıntılı sonuçlar ilgili log dosyasından kontrol edilmelidir.
+
+### Sınırlamalar
+
+- Güncelleme yerel `dev.db` veritabanı üzerinde çalışır.
+- Bilgisayar tamamen kapalıyken görev çalışamaz.
+- Interactive oturum ayarında kullanıcı oturumunun açık olması gerekir.
+- Uyku modundan uyandırma donanım ve güç ayarlarına bağlıdır.
+- APScheduler ile Windows Görev Zamanlayıcısı aynı
+  veritabanı üzerinde eş zamanlı kullanılmamalıdır.
+- Loglar ve yerel veritabanı yedekleri GitHub'a gönderilmemelidir.
+- Merkezi sunucu üzerinde otomatik güncelleme henüz
+  yapılandırılmamıştır.
