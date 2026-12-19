@@ -82,3 +82,19 @@ def test_full_example_from_api_contract():
     assert result.date_from.weekday() == 5
     assert result.date_to.weekday() == 6
     assert result.keywords is None
+
+
+def test_category_match_is_excluded_from_keywords_even_with_db_casing():
+    # DB'deki gerçek kategori adları büyük harfle başlar (ör. "Bale");
+    # sorgudaki küçük harfli "bale" ile eşleşip leftover'a sızmamalı,
+    # yoksa kategori filtresine gereksiz bir başlık/açıklama araması eklenir
+    # ve hiçbir eser adı "bale" kelimesini içermediği için sonuç hep boş çıkar.
+    result = parse_query("bale", NOW, {"Bale": 6, "Konser": 1})
+    assert result.category_id == 6
+    assert result.keywords is None
+
+
+def test_uygun_is_a_cheap_synonym():
+    result = parse_query("en uygun fiyatlı etkinlikler", NOW, CATEGORIES)
+    assert result.price_max == 150
+    assert result.keywords is None

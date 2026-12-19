@@ -18,11 +18,14 @@ CHEAP_PRICE_MAX = 150
 EXPENSIVE_PRICE_MIN = 500
 
 FREE_KEYWORDS = {"ücretsiz", "bedava"}
-CHEAP_KEYWORDS = {"ucuz"}
+CHEAP_KEYWORDS = {"ucuz", "uygun", "ekonomik"}
 EXPENSIVE_KEYWORDS = {"pahalı"}
 
 # Ayrıştırılan anahtar kelimeler çıkarıldıktan sonra kalan metindeki gürültü.
-_STOPWORDS = {"bir", "bu", "ve"}
+# "fiyat/fiyatlı" ucuz/pahalı/uygun gibi asıl sinyal kelimesi zaten
+# yakalandıktan sonra kalan anlamsız ek — başlıkta arandığında hep boş sonuç
+# verir ("en uygun fiyatlı etkinlikler" gibi sorgularda).
+_STOPWORDS = {"bir", "bu", "ve", "en", "etkinlik", "etkinlikler", "fiyat", "fiyatlı", "fiyatli"}
 
 
 @dataclass
@@ -89,7 +92,11 @@ def parse_query(text: str, now: datetime, category_ids_by_name: dict[str, int]) 
     for name, category_id in category_ids_by_name.items():
         if name.casefold() in words:
             result.category_id = category_id
-            result.matched_terms.append(name)
+            # `matched_terms` leftover kelimeleri elemek için text.casefold()
+            # ile karşılaştırılıyor; DB'deki orijinal büyük/küçük harfle
+            # (ör. "Bale") eklersek asla eşleşmez ve kategori adı yanlışlıkla
+            # başlık/açıklama aramasına da sızar (bkz. testler).
+            result.matched_terms.append(name.casefold())
             break
 
     if words & FREE_KEYWORDS:
