@@ -5,24 +5,27 @@ kullanır (sayfa kaynağında görünmüyor; Next.js JS paketleri içinde bulund
 
     https://apimain.operabale.gov.tr/v1/web/temsil/program/listele?sehir=ANKARA&page=N
 
-API fiyat bilgisi döndürmüyor; biletler biletinial.com üzerinden satılıyor
-("seoFullUrl"), bu yüzden `price` boş bırakılır. Kategori bilgisi API'de yok
-(hep null); başlığa göre basit bir sezgisel kural kullanılıyor.
+API fiyat ve hassas mekan koordinatı döndürmüyor; bunlar biletlerin satıldığı
+biletinial.com'daki JSON-LD'den tamamlanıyor (bkz. app.scrapers.biletinial).
+Kategori bilgisi API'de yok (hep null); başlığa göre basit bir sezgisel kural
+kullanılıyor.
 
 Kullanım:
     python -m app.scrapers.opera_scraper
 """
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 from sqlalchemy import func
 
 from app.database import SessionLocal
 from app.models import Category, Event, Venue
+from app.scrapers import biletinial
 
 API_URL = "https://apimain.operabale.gov.tr/v1/web/temsil/program/listele"
 HEADERS = {"User-Agent": "EventDiscoveryAcademicProject/1.0", "Accept": "application/json"}
+TR_TZ = timezone(timedelta(hours=3))  # Türkiye (DST yok), API saatleri yerel
 
 BALLET_TITLES = {
     "fındıkkıran", "kuğu gölü", "uyuyan güzel", "giselle", "don kişot",
@@ -63,13 +66,24 @@ def get_or_create_category(db, name: str) -> int:
     return category.id
 
 
-def get_or_create_venue(db, name: str, city: str) -> int:
+def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> int:
     venue = db.query(Venue).filter(
         func.lower(Venue.name) == name.casefold(), func.lower(Venue.city) == city.casefold()
     ).first()
     if venue:
+        if venue.latitude is None and offer and offer.get("latitude") is not None:
+            venue.latitude, venue.longitude = str(offer["latitude"]), str(offer["longitude"])
+            venue.address = venue.address or offer.get("address")
+            db.commit()
         return venue.id
-    venue = Venue(name=name, city=city)
+
+    venue = Venue(
+        name=name,
+        city=city,
+        address=offer.get("address") if offer else None,
+        latitude=str(offer["latitude"]) if offer and offer.get("latitude") is not None else None,
+        longitude=str(offer["longitude"]) if offer and offer.get("longitude") is not None else None,
+    )
     db.add(venue)
     db.flush()
     return venue.id
@@ -80,8 +94,8 @@ def save_event(db, item: dict) -> str:
     if not title or not item.get("oyunTarihi"):
         return "atlandi"
 
-    start_date = datetime.fromisoformat(item["oyunTarihi"]).replace(tzinfo=timezone.utc)
-    if start_date < datetime.now(timezone.utc):
+    start_date = datetime.fromisoformat(item["oyunTarihi"]).replace(tzinfo=TR_TZ)
+    if start_date < datetime.now(TR_TZ):
         return "atlandi"
 
     # "seoFullUrl" esere ait (tarihten bağımsız) genel bir bilet linki; aynı
@@ -90,12 +104,18 @@ def save_event(db, item: dict) -> str:
     base_url = item.get("seoFullUrl") or f"https://www.operabale.gov.tr/program/{item.get('seoUrl')}"
     source_url = f"{base_url}#{item['oyunTarihi']}"
 
+    offer = biletinial.fetch_offer(base_url, start_date) if base_url.startswith("https://biletinial.com") else None
+
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
+        if existing.price is None and offer and offer.get("price") is not None:
+            existing.price = offer["price"]
+            db.commit()
+            return "fiyat_tamamlandi"
         return "zaten_kayitli"
 
     category_id = get_or_create_category(db, classify(title))
-    venue_id = get_or_create_venue(db, (item.get("sahneAdi") or "Bilinmeyen Sahne").title(), "Ankara")
+    venue_id = get_or_create_venue(db, (item.get("sahneAdi") or "Bilinmeyen Sahne").title(), "Ankara", offer)
     images = item.get("afisler") or []
 
     db.add(Event(
@@ -105,6 +125,7 @@ def save_event(db, item: dict) -> str:
         venue_id=venue_id,
         start_date=start_date,
         end_date=start_date,
+        price=offer.get("price") if offer else None,
         source="Devlet Opera ve Balesi",
         source_url=source_url,
         image_url=images[0] if images else None,
@@ -131,6 +152,7 @@ def main():
                 result = "atlandi"
             stats[result] = stats.get(result, 0) + 1
             print(f"[{item.get('eserAdi')}] -> {result}")
+            time.sleep(0.5)  # biletinial.com'a da istek atıldığı için nazik bir bekleme
 
         if page >= data.get("toplamSayfaSayisi", page):
             break

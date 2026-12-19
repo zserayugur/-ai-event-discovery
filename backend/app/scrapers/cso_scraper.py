@@ -1,13 +1,15 @@
 """CSO Ada Ankara (Cumhurbaşkanlığı Senfoni Orkestrası salonu) etkinliklerini çeker (İrem).
 
 csoadaankara.gov.tr/tr/Event sayfası düz (JS'siz) HTML olarak tüm yaklaşan
-etkinlikleri tek sayfada listeliyor; sayfalama yok. Fiyat listede görünmüyor
-(bilet satışı biletinial.com üzerinden), bu yüzden `price` boş bırakılır.
+etkinlikleri tek sayfada listeliyor; sayfalama yok. Fiyat ve hassas mekan
+koordinatı listede yok; biletlerin satıldığı biletinial.com'daki JSON-LD'den
+tamamlanıyor (bkz. app.scrapers.biletinial).
 
 Kullanım:
     python -m app.scrapers.cso_scraper
 """
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 
 import requests
 import urllib3
@@ -16,12 +18,14 @@ from sqlalchemy import func
 
 from app.database import SessionLocal
 from app.models import Category, Event, Venue
+from app.scrapers import biletinial
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 EVENTS_URL = "https://csoadaankara.gov.tr/tr/Event"
 HEADERS = {"User-Agent": "EventDiscoveryAcademicProject/1.0"}
 CATEGORY_NAME = "Konser"
+TR_TZ = timezone(timedelta(hours=3))  # Türkiye (DST yok), sayfadaki saatler yerel
 
 MONTHS = {
     "OCAK": 1, "ŞUBAT": 2, "MART": 3, "NİSAN": 4, "MAYIS": 5, "HAZİRAN": 6,
@@ -51,7 +55,7 @@ def parse_date(item) -> datetime | None:
     time_text = item.select_one(".time .session-badge")
     hour, minute = (time_text.get_text(strip=True).split(":") if time_text else ("12", "0"))
 
-    return datetime(int(year), month, int(day), int(hour), int(minute), tzinfo=timezone.utc)
+    return datetime(int(year), month, int(day), int(hour), int(minute), tzinfo=TR_TZ)
 
 
 def parse_events(html: str) -> list[dict]:
@@ -70,6 +74,7 @@ def parse_events(html: str) -> list[dict]:
         desc_el = item.select_one(".event_shortdetail")
         saloon_el = item.select_one(".saloon")
         img_el = item.select_one(".event_img img")
+        buy_el = item.select_one(".buy")
 
         events.append({
             "title": title_el.get_text(strip=True),
@@ -77,6 +82,7 @@ def parse_events(html: str) -> list[dict]:
             "start_date": start_date,
             "saloon": saloon_el.get_text(strip=True).lstrip("- ").title() if saloon_el else "Ana Salon",
             "source_url": link_el.get("href"),
+            "ticket_url": buy_el.get("href") if buy_el else None,
             "image_url": img_el.get("src") if img_el else None,
         })
     return events
@@ -92,13 +98,24 @@ def get_or_create_category(db, name: str) -> int:
     return category.id
 
 
-def get_or_create_venue(db, name: str, city: str) -> int:
+def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> int:
     venue = db.query(Venue).filter(
         func.lower(Venue.name) == name.casefold(), func.lower(Venue.city) == city.casefold()
     ).first()
     if venue:
+        if venue.latitude is None and offer and offer.get("latitude") is not None:
+            venue.latitude, venue.longitude = str(offer["latitude"]), str(offer["longitude"])
+            venue.address = venue.address or offer.get("address")
+            db.commit()
         return venue.id
-    venue = Venue(name=name, city=city)
+
+    venue = Venue(
+        name=name,
+        city=city,
+        address=offer.get("address") if offer else None,
+        latitude=str(offer["latitude"]) if offer and offer.get("latitude") is not None else None,
+        longitude=str(offer["longitude"]) if offer and offer.get("longitude") is not None else None,
+    )
     db.add(venue)
     db.flush()
     return venue.id
@@ -106,14 +123,20 @@ def get_or_create_venue(db, name: str, city: str) -> int:
 
 def save_event(db, item: dict, category_id: int) -> str:
     source_url = item["source_url"]
-    if not source_url or item["start_date"] < datetime.now(timezone.utc):
+    if not source_url or item["start_date"] < datetime.now(TR_TZ):
         return "atlandi"
+
+    offer = biletinial.fetch_offer(item["ticket_url"], item["start_date"]) if item.get("ticket_url") else None
 
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
+        if existing.price is None and offer and offer.get("price") is not None:
+            existing.price = offer["price"]
+            db.commit()
+            return "fiyat_tamamlandi"
         return "zaten_kayitli"
 
-    venue_id = get_or_create_venue(db, f"CSO Ada Ankara - {item['saloon']}", "Ankara")
+    venue_id = get_or_create_venue(db, f"CSO Ada Ankara - {item['saloon']}", "Ankara", offer)
 
     db.add(Event(
         title=item["title"],
@@ -122,6 +145,7 @@ def save_event(db, item: dict, category_id: int) -> str:
         venue_id=venue_id,
         start_date=item["start_date"],
         end_date=item["start_date"],
+        price=offer.get("price") if offer else None,
         source="CSO Ada Ankara",
         source_url=source_url,
         image_url=item.get("image_url"),
@@ -149,6 +173,7 @@ def main():
             result = "atlandi"
         stats[result] = stats.get(result, 0) + 1
         print(f"[{item['title']}] -> {result}")
+        time.sleep(0.5)  # biletinial.com'a da istek atıldığı için nazik bir bekleme
 
     print(f"\nTamamlandi: {stats}")
     db.close()
