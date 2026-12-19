@@ -339,3 +339,82 @@ h1, h2, h3 { margin: 0; }
   .hero { padding: 36px 0 40px; }
 }
 .saved-row .thumb .media-ph { font-size: 20px; }
+
+/* ---------- açılış animasyonu ---------- */
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: radial-gradient(ellipse at 50% 30%, #2A2420 0%, var(--ink) 70%);
+  color: var(--stone);
+  transition: opacity .7s ease;
+}
+.intro-overlay[hidden] { display: none; }
+.intro-overlay--done { opacity: 0; pointer-events: none; }
+
+.intro-skyline { display: flex; align-items: flex-end; gap: 18px; height: 150px; }
+.intro-landmark {
+  width: auto;
+  color: var(--terracotta);
+  fill: currentColor;
+  opacity: 0;
+  transform: translateY(26px) scale(.82);
+}
+.intro-overlay--play .intro-landmark { animation: introRise .9s cubic-bezier(.2, .8, .2, 1) forwards; }
+.intro-landmark--anitkabir { height: 76px; align-self: flex-end; }
+.intro-overlay--play .intro-landmark--anitkabir { animation-delay: .05s; }
+.intro-landmark--atakule { height: 150px; }
+.intro-overlay--play .intro-landmark--atakule { animation-delay: .25s; }
+.intro-landmark--ulus { height: 130px; }
+.intro-overlay--play .intro-landmark--ulus { animation-delay: .45s; }
+
+@keyframes introRise {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.intro-word {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+}
+.intro-overlay--play .intro-word { animation: introFadeIn .6s ease forwards; animation-delay: .85s; }
+@keyframes introFadeIn { to { opacity: 1; } }
+
+.intro-skip {
+  position: absolute;
+  bottom: 28px;
+  right: 28px;
+  background: transparent;
+  border: 1px solid rgba(250, 248, 245, .35);
+  color: var(--stone);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .3s, background .2s;
+}
+.intro-overlay--play .intro-skip { opacity: .75; }
+.intro-skip:hover { background: rgba(250, 248, 245, .12); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-landmark, .intro-word { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+@media (max-width: 480px) {
+  .intro-skyline { height: 110px; gap: 10px; }
+  .intro-landmark--anitkabir { height: 56px; }
+  .intro-landmark--atakule { height: 110px; }
+  .intro-landmark--ulus { height: 96px; }
+}

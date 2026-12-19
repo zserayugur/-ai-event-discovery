@@ -20,9 +20,48 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="search/map-shared.css?v=20261217-1">
 <link rel="stylesheet" href="js/site-nav.css?v=20261217-1">
-<link rel="stylesheet" href="home.css?v=20261219-2">
+<link rel="stylesheet" href="home.css?v=20261219-3">
 </head>
 <body>
+
+<!-- 0. Açılış animasyonu: Ankara'yı temsil eden üç silüet (Anıtkabir, Atakule,
+     Ulus Saat Kulesi) toplanıp beliriyor, sonra şeffaflaşarak ana sayfayı açığa
+     çıkarıyor. Sadece oturum başına bir kez oynar (home.js: initIntro). -->
+<div id="introOverlay" class="intro-overlay" aria-hidden="true">
+  <div class="intro-skyline">
+    <svg class="intro-landmark intro-landmark--anitkabir" viewBox="0 0 160 100">
+      <rect x="0" y="86" width="160" height="8"/>
+      <rect x="14" y="76" width="132" height="8"/>
+      <rect x="24" y="40" width="112" height="12"/>
+      <rect x="30" y="54" width="10" height="22"/>
+      <rect x="47" y="54" width="10" height="22"/>
+      <rect x="64" y="54" width="10" height="22"/>
+      <rect x="81" y="54" width="10" height="22"/>
+      <rect x="98" y="54" width="10" height="22"/>
+      <rect x="115" y="54" width="10" height="22"/>
+    </svg>
+    <svg class="intro-landmark intro-landmark--atakule" viewBox="0 0 60 140">
+      <line x1="30" y1="2" x2="30" y2="20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <rect x="26" y="20" width="8" height="18"/>
+      <ellipse cx="30" cy="34" rx="17" ry="9"/>
+      <rect x="27" y="38" width="6" height="92"/>
+    </svg>
+    <svg class="intro-landmark intro-landmark--ulus" viewBox="0 0 50 140">
+      <polygon points="12,32 38,32 25,6"/>
+      <circle cx="25" cy="42" r="10" fill="none" stroke="currentColor" stroke-width="3"/>
+      <rect x="20" y="52" width="10" height="78"/>
+    </svg>
+  </div>
+  <p class="intro-word"><span class="logo-dot"></span>Rota Ankara</p>
+  <button id="introSkipBtn" class="intro-skip" type="button">Geç</button>
+</div>
+<script>
+  // Aynı oturumda bir daha oynamasın; sessionStorage'a erişilemezse (gizli mod
+  // vb.) sessizce animasyonun oynamasına izin verilir.
+  try {
+    if (sessionStorage.getItem("introShown")) document.getElementById("introOverlay").hidden = true;
+  } catch (e) {}
+</script>
 
 <!-- 1. Üst menü: bütün sayfalardaki ortak menü (js/site-nav.js), sayfanın en üstüne eklenir. -->
 
@@ -180,6 +219,6 @@
 <script src="search/map-icons.js?v=20261211-9"></script>
 <script src="search/map-geo.js?v=20261211-9"></script>
 <script src="search/map-shared.js?v=20261211-9"></script>
-<script src="home.js?v=20261219-2"></script>
+<script src="home.js?v=20261219-3"></script>
 </body>
 </html>

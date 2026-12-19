@@ -173,6 +173,36 @@
     toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
+  // ---------- açılış animasyonu ----------
+  // Anıtkabir/Atakule/Ulus silüetleri toplanıp beliriyor, sonra şeffaflaşarak
+  // ana sayfayı açığa çıkarıyor. Oturum başına bir kez (index.html'deki
+  // senkron script zaten tekrar oynamasını engelliyor); "prefers-reduced-motion"
+  // açıksa veya kullanıcı herhangi bir yere tıklarsa/tuşa basarsa hemen biter.
+  function initIntro() {
+    const overlay = $("introOverlay");
+    if (!overlay || overlay.hidden) return;
+
+    const finish = () => {
+      try { sessionStorage.setItem("introShown", "1"); } catch (err) { /* gizli mod vb. */ }
+      overlay.classList.add("intro-overlay--done");
+      setTimeout(() => { overlay.hidden = true; }, 700);
+    };
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      finish();
+      return;
+    }
+
+    overlay.classList.add("intro-overlay--play");
+    let done = false;
+    const trigger = () => { if (!done) { done = true; finish(); } };
+    $("introSkipBtn").addEventListener("click", trigger);
+    overlay.addEventListener("click", trigger);
+    window.addEventListener("keydown", trigger, { once: true });
+    setTimeout(trigger, 2600);
+  }
+
   // ---------- hero arama ----------
   function fillSelects() {
     const ds = $("dateSelect");
@@ -919,6 +949,7 @@
   }
 
   (async function init() {
+    initIntro();
     RotaIcons.render();
     const now = new Date();
     $("heroEyebrow").textContent = `Başkent kültür ve sahne seçkisi • ${now.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}`;
