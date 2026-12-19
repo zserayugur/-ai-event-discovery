@@ -58,7 +58,7 @@ main > a:hover {
     align-items: center;
     margin: 24px 0 28px;
     padding: 14px;
-    background: #fff;
+    background: var(--surface, #fff);
     border: 1px solid var(--line);
     border-radius: 16px;
 }
@@ -80,7 +80,7 @@ main > a:hover {
     padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface, #fff);
     font-size: 13.5px;
     color: var(--ink);
 }
@@ -89,7 +89,7 @@ main > a:hover {
 #category-filter:focus {
     outline: 0;
     border-color: var(--line-strong);
-    box-shadow: 0 0 0 4px rgba(27, 26, 34, 0.05);
+    box-shadow: 0 0 0 4px rgba(61, 10, 10, 0.05);
 }
 
 #category-filter {
@@ -102,14 +102,14 @@ main > a:hover {
     border: none;
     border-radius: 12px;
     background: var(--ink);
-    color: #fff;
+    color: var(--on-ink, #fff);
     font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
 }
 
 #search-button:hover {
-    background: #2C2A35;
+    background: var(--ink-hover, #6D0101);
 }
 
 #load-more-button {
@@ -119,7 +119,7 @@ main > a:hover {
     padding: 0 24px;
     border: 1px solid var(--line-strong);
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface, #fff);
     color: var(--ink);
     font-size: 13.5px;
     font-weight: 600;
@@ -152,7 +152,7 @@ main > a:hover {
 .event-card {
     display: flex;
     flex-direction: column;
-    background: #fff;
+    background: var(--surface, #fff);
     border: 1px solid var(--line);
     border-radius: 16px;
     overflow: hidden;
@@ -239,7 +239,7 @@ main > a:hover {
 #event-detail {
     margin-top: 16px;
     padding: 28px;
-    background: #fff;
+    background: var(--surface, #fff);
     border: 1px solid var(--line);
     border-radius: 16px;
     max-width: 760px;

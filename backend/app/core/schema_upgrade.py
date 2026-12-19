@@ -10,6 +10,9 @@ from sqlalchemy.engine import Engine
 # (tablo, sütun, ALTER TABLE ... ADD COLUMN sonrası tanım)
 ADDED_COLUMNS = [
     ("users", "is_admin", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("events", "sold_out", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("events", "rating", "FLOAT"),
+    ("events", "rating_count", "INTEGER"),
 ]
 
 

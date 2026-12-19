@@ -19,6 +19,17 @@
 
     const user = window.Api ? Api.currentUser() : null;
 
+    // Koyu tema: seçim tarayıcıda saklanır. Harita sayfası kendi renklerinde kalır (düğme orada yok).
+    const THEME_KEY = "rota-theme";
+    const themeAllowed = !/\/search\/map\.html$/.test(window.location.pathname);
+    function applyTheme(t) {
+        if (themeAllowed && t === "dark") document.documentElement.dataset.theme = "dark";
+        else delete document.documentElement.dataset.theme;
+    }
+    let theme = null;
+    try { theme = localStorage.getItem(THEME_KEY); } catch (e) { /* gizli sekme */ }
+    applyTheme(theme);
+
     const links = [
         ["search/map.html", "Harita"],
         ["events/index.html", "Liste"],
@@ -104,6 +115,28 @@
         }
         auth.appendChild(login);
         auth.appendChild(makeLink("user/register.html", "Kayıt Ol", "site-nav-cta site-nav-desktop-only"));
+    }
+
+    if (themeAllowed) {
+        const themeBtn = document.createElement("button");
+        themeBtn.type = "button";
+        themeBtn.className = "site-nav-theme";
+        const sun = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+        const moon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+        const syncThemeBtn = () => {
+            const dark = document.documentElement.dataset.theme === "dark";
+            themeBtn.innerHTML = dark ? sun : moon;
+            themeBtn.setAttribute("aria-label", dark ? "Açık temaya geç" : "Koyu temaya geç");
+            themeBtn.title = themeBtn.getAttribute("aria-label");
+        };
+        themeBtn.addEventListener("click", () => {
+            theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+            try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* gizli sekme */ }
+            applyTheme(theme);
+            syncThemeBtn();
+        });
+        syncThemeBtn();
+        auth.prepend(themeBtn);
     }
 
     const toggle = document.createElement("button");
