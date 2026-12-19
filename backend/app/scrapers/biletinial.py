@@ -47,8 +47,16 @@ def fetch_offer(url: str, target_date: datetime) -> dict | None:
         place = item.get("location") or {}
         geo = place.get("geo") or {}
         address = (place.get("address") or {}).get("streetAddress")
+
+        # Bilet tükendiğinde biletinial "price": 0 ile birlikte
+        # "availability": SoldOut döndürüyor — bu durumda 0'ı gerçek bir
+        # fiyat (yani "ücretsiz") gibi kaydetmiyoruz, fiyat bilinmiyor sayılır.
+        sold_out = offers.get("availability") == "https://schema.org/SoldOut"
+        price = None if sold_out else offers.get("price")
+
         return {
-            "price": offers.get("price"),
+            "price": price,
+            "sold_out": sold_out,
             "latitude": geo.get("latitude"),
             "longitude": geo.get("longitude"),
             "address": address,

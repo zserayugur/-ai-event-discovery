@@ -196,6 +196,10 @@ main > a:hover {
     color: var(--ink);
 }
 
+.event-card p.event-price--soldout {
+    color: #9A2B2B;
+}
+
 .event-card h3 {
     margin: 0;
     font-size: 15.5px;
