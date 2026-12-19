@@ -42,7 +42,7 @@
   ];
   const EXTRAS = [
     { id: "free", name: "Ücretsiz", sub: "Fiyatı 0 ₺ olanlar", icon: "gift" },
-    { id: "popular", name: "Popüler", sub: "Kullanıcıların en çok kaydettikleri", icon: "flame" },
+    { id: "popular", name: "Popüler", sub: "En yüksek izleyici puanlı", icon: "flame" },
     { id: "upcoming", name: "Yaklaşan", sub: "Önümüzdeki 72 saat içinde", icon: "hourglass" },
   ];
   const UPCOMING_MS = 72 * 3600 * 1000;
@@ -84,7 +84,8 @@
     s.innerHTML = RotaIcons.svg(name); // sabit ikon listesi, dış veri değil
     return s;
   }
-  function priceInfo(p) {
+  function priceInfo(p, soldOut) {
+    if (soldOut) return { cls: "soldout", text: "Tükendi" };
     if (p === null || p === undefined) return { cls: "unknown", text: "Fiyat yok" };
     return Number(p) === 0 ? { cls: "free", text: "Ücretsiz" } : { cls: "paid", text: `₺${Math.round(Number(p))}` };
   }
@@ -599,7 +600,7 @@
   }
   function passesExtra(e, id) {
     if (id === "free") return e.price !== null && e.price !== undefined && Number(e.price) === 0;
-    if (id === "popular") return state.popularIds.has(e.id);
+    if (id === "popular") return e.rating !== null && e.rating !== undefined;
     if (id === "upcoming") {
       const t = new Date(e.start_date).getTime() - Date.now();
       return t >= -3 * 3600 * 1000 && t <= UPCOMING_MS;
@@ -693,13 +694,13 @@
     const box = $("extraFilters");
     box.textContent = "";
     EXTRAS.forEach((x) => {
-      const disabled = x.id === "popular" && state.loaded && !state.popularIds.size;
+      const disabled = x.id === "popular" && state.loaded && !state.events.some((e) => e.rating != null);
       const n = filtered(x.id).filter((e) => passesExtra(e, x.id)).length;
       const b = el("button", "extra-row");
       b.setAttribute("aria-pressed", String(state.extras.has(x.id)));
       if (disabled) {
         b.setAttribute("aria-disabled", "true");
-        b.title = "Henüz kaydedilen etkinlik yok; popülerlik kullanıcıların kaydetmelerinden hesaplanır.";
+        b.title = "Henüz puanlanmış etkinlik yok; popülerlik kaynak sitedeki izleyici puanından hesaplanır.";
       }
       const txt = el("span", "txt", x.name);
       txt.appendChild(el("span", "sub", disabled ? "Henüz yeterli veri yok" : x.sub));
@@ -879,6 +880,10 @@
   // ---------- sağ panel: liste ----------
   function sortList(list) {
     const byDate = (a, b) => new Date(a.start_date) - new Date(b.start_date);
+    if (state.extras.has("popular")) {
+      const r = (e) => (e.rating === null || e.rating === undefined ? -Infinity : Number(e.rating));
+      return list.sort((a, b) => r(b) - r(a) || byDate(a, b));
+    }
     if (state.sort === "date") return list.sort(byDate);
     if (state.sort === "price") {
       const p = (e) => (e.price === null || e.price === undefined ? Infinity : Number(e.price));
@@ -1018,8 +1023,13 @@
     const dot = el("span", "dot");
     dot.style.background = catColor(e.category.name);
     tag.append(dot, el("span", null, titleCase(e.category.name)));
-    const pr = priceInfo(e.price);
+    const pr = priceInfo(e.price, e.sold_out);
     top.append(tag, el("span", "pill " + pr.cls, pr.text));
+    if (e.rating != null) {
+      const rating = el("span", "pill rating");
+      rating.append(icon("sparkles", "small"), el("span", null, `${e.rating.toFixed(1)}${e.rating_count ? ` (${e.rating_count})` : ""}`));
+      top.appendChild(rating);
+    }
     if (isDemo(e)) top.appendChild(el("span", "pill demo", "Demo"));
     body.append(top, el("h3", "ev-title", e.title));
     const when = el("p", "ev-meta");
@@ -1101,7 +1111,7 @@
       hero.appendChild(ph);
     }
     const badges = el("div", "hero-badges");
-    badges.append(el("span", "badge", titleCase(e.category.name)), el("span", "badge", priceInfo(e.price).text));
+    badges.append(el("span", "badge", titleCase(e.category.name)), el("span", "badge", priceInfo(e.price, e.sold_out).text));
     if (isDemo(e)) badges.appendChild(el("span", "badge", "Demo verisi"));
     hero.appendChild(badges);
 
@@ -1123,7 +1133,7 @@
       fact("Tarih", dayLabel(e.start_date)),
       fact("Saat", timeOf(d)),
       fact("Bölge", [e._mahName ? shortMah(e._mahName) : null, e._district ? dName(e._district) : null].filter(Boolean).join(", ") || "Bilinmiyor"),
-      fact("Ücret", priceInfo(e.price).text)
+      fact("Ücret", priceInfo(e.price, e.sold_out).text)
     );
     body.appendChild(facts);
 

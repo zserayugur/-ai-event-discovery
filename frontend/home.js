@@ -26,11 +26,12 @@
     { id: "month", name: "Bu ay" },
   ];
   const CHEAP_LIMIT = 150; // "Bütçe dostu" fırsatının üst fiyatı (₺)
+  const EVENTS_PAGE_SIZE = 10; // "Senin için" şeridi tek seferde en fazla bu kadar kart gösterir
   const DEALS = [
     {
       id: "free", theme: "t-sage", tag: "Ücretsiz", title: "Masrafsız Ankara",
       text: "Bilet ücreti olmayan sergi, gösterim ve konserler.",
-      test: (e) => e.price !== null && e.price !== undefined && Number(e.price) === 0,
+      test: (e) => !e.sold_out && e.price !== null && e.price !== undefined && Number(e.price) === 0,
     },
     {
       id: "cheap", theme: "t-terracotta", tag: `${CHEAP_LIMIT} ₺ ve altı`, title: "Bütçe dostu sahne",
@@ -65,7 +66,8 @@
     s.innerHTML = RotaIcons.svg(name); // ikon adları sabit listeden
     return s;
   }
-  function formatPrice(p) {
+  function formatPrice(p, soldOut) {
+    if (soldOut) return "Tükendi";
     if (p === null || p === undefined) return "Fiyat yok";
     return Number(p) === 0 ? "Ücretsiz" : `₺${Math.round(Number(p))}`;
   }
@@ -132,6 +134,7 @@
     dateId: "all",
     deal: null,
     sort: "recommended",
+    eventsPage: 0,
     savedIds: new Set(),
     mapVenueId: null,
     detailCache: {},
@@ -168,6 +171,38 @@
     t.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------- açılış animasyonu ----------
+  // Ankara'yı simgeleyen tek parça bir sahne (Anıtkabir, Atakule, Kocatepe
+  // Camii, bir çeşme/köşk + turuncu/yeşil sıçrama lekeleri) kayarak ortaya
+  // çıkıyor, sonra tüm katman yavaşça bulanıklaşıp şeffaflaşarak ana sayfayı
+  // açığa çıkarıyor. Oturum başına bir kez (index.html'deki senkron script
+  // zaten tekrar oynamasını engelliyor); "prefers-reduced-motion" açıksa veya
+  // kullanıcı herhangi bir yere tıklarsa/tuşa basarsa hemen biter.
+  function initIntro() {
+    const overlay = $("introOverlay");
+    if (!overlay || overlay.hidden) return;
+
+    const finish = () => {
+      try { sessionStorage.setItem("introShown", "1"); } catch (err) { /* gizli mod vb. */ }
+      overlay.classList.add("intro-overlay--done");
+      setTimeout(() => { overlay.hidden = true; }, 1300);
+    };
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      finish();
+      return;
+    }
+
+    overlay.classList.add("intro-overlay--play");
+    let done = false;
+    const trigger = () => { if (!done) { done = true; finish(); } };
+    $("introSkipBtn").addEventListener("click", trigger);
+    overlay.addEventListener("click", trigger);
+    window.addEventListener("keydown", trigger, { once: true });
+    setTimeout(trigger, 4700);
   }
 
   // ---------- hero arama ----------
@@ -340,6 +375,9 @@
 
   function renderEvents() {
     const grid = $("eventsGrid");
+    const prevBtn = $("eventsPrevBtn");
+    const nextBtn = $("eventsNextBtn");
+    const pageInfo = $("eventsPageInfo");
     grid.textContent = "";
     const list = sorted(filtered());
     $("eventsCounter").textContent = `${list.length} etkinlik`;
@@ -349,6 +387,9 @@
       : "Şu sıralar popüler ve yaklaşan Ankara etkinlikleri. Giriş yaparsan sana göre sıralanır.";
 
     if (!list.length) {
+      prevBtn.hidden = true;
+      nextBtn.hidden = true;
+      pageInfo.hidden = true;
       const empty = el("div", "empty");
       empty.append(
         el("h3", null, state.events.length ? "Aramana uygun etkinlik bulunamadı" : "Henüz yaklaşan etkinlik yok"),
@@ -364,14 +405,27 @@
       return;
     }
 
-    list.forEach((e) => {
+    const pageCount = Math.max(1, Math.ceil(list.length / EVENTS_PAGE_SIZE));
+    state.eventsPage = Math.min(state.eventsPage, pageCount - 1);
+    const start = state.eventsPage * EVENTS_PAGE_SIZE;
+    const page = list.slice(start, start + EVENTS_PAGE_SIZE);
+
+    const showArrows = list.length > EVENTS_PAGE_SIZE;
+    prevBtn.hidden = !showArrows;
+    nextBtn.hidden = !showArrows;
+    prevBtn.disabled = state.eventsPage === 0;
+    nextBtn.disabled = state.eventsPage >= pageCount - 1;
+    pageInfo.hidden = !showArrows;
+    pageInfo.textContent = showArrows ? `Sayfa ${state.eventsPage + 1} / ${pageCount}` : "";
+
+    page.forEach((e) => {
       const card = el("article", "card");
       const m = media(e, "card-media");
       const cat = el("span", "media-cat");
       const dot = el("span", "dot");
       dot.style.background = colorFor(e.category.name);
       cat.append(dot, el("span", null, titleCase(e.category.name)));
-      m.append(cat, heartButton(e, "heart-btn"), el("span", "media-price" + (isDealPrice(e) ? " deal-price" : ""), formatPrice(e.price)));
+      m.append(cat, heartButton(e, "heart-btn"), el("span", "media-price" + (isDealPrice(e) ? " deal-price" : ""), formatPrice(e.price, e.sold_out)));
 
       const body = el("div", "card-body");
       const top = el("div");
@@ -410,7 +464,9 @@
     });
   }
 
-  $("sortSelect").onchange = (e) => { state.sort = e.target.value; renderEvents(); };
+  $("sortSelect").onchange = (e) => { state.sort = e.target.value; state.eventsPage = 0; renderEvents(); };
+  $("eventsPrevBtn").onclick = () => { state.eventsPage = Math.max(0, state.eventsPage - 1); renderEvents(); };
+  $("eventsNextBtn").onclick = () => { state.eventsPage += 1; renderEvents(); };
 
   function resetAll() {
     state.categoryId = null;
@@ -627,7 +683,7 @@
     const head = el("div", "pin-card-head");
     const text = el("div");
     text.append(
-      el("span", "meta", n > 1 ? `Bu mekânda ${n} etkinlik` : `${dateLabel(v.events[0].start_date)} · ${formatPrice(v.events[0].price)}`),
+      el("span", "meta", n > 1 ? `Bu mekânda ${n} etkinlik` : `${dateLabel(v.events[0].start_date)} · ${formatPrice(v.events[0].price, v.events[0].sold_out)}`),
       el("h4", null, v.venue.name),
       el("p", "sub", v.district ? districtName[v.district] : "")
     );
@@ -645,7 +701,7 @@
       const dot = el("span", "dot");
       dot.style.background = colorFor(e.category.name);
       const t = el("span", "pin-event-text");
-      t.append(el("span", "pin-event-title", e.title), el("span", "pin-event-sub", `${dateLabel(e.start_date)} · ${formatPrice(e.price)}`));
+      t.append(el("span", "pin-event-title", e.title), el("span", "pin-event-sub", `${dateLabel(e.start_date)} · ${formatPrice(e.price, e.sold_out)}`));
       row.append(dot, t, icon("arrow-right", "small"));
       row.title = "Detayları gör";
       row.onclick = () => openModal(e);
@@ -687,7 +743,7 @@
     close.appendChild(icon("x"));
     close.onclick = closeModal;
     const badges = el("div", "m-badges");
-    badges.append(el("span", "l", titleCase(e.category.name)), el("span", "r", formatPrice(e.price)));
+    badges.append(el("span", "l", titleCase(e.category.name)), el("span", "r", formatPrice(e.price, e.sold_out)));
     hero.append(close, badges);
 
     const body = el("div", "m-body");
@@ -860,6 +916,7 @@
 
   // ---------- genel ----------
   function renderAll() {
+    state.eventsPage = 0;
     $("dateSelect").value = state.dateId;
     $("districtSelect").value = state.district;
     renderDeals();
@@ -894,6 +951,7 @@
   }
 
   (async function init() {
+    initIntro();
     RotaIcons.render();
     const now = new Date();
     $("heroEyebrow").textContent = `Başkent kültür ve sahne seçkisi • ${now.toLocaleDateString("tr-TR", { month: "long", year: "numeric" })}`;

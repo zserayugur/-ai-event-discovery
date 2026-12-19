@@ -1,378 +1,158 @@
+"""Çankaya Belediyesi (bilet.cankaya.bel.tr) etkinliklerini çeker (İrem).
 
-from datetime import datetime
-from urllib.parse import urljoin, urlparse
+Sitenin arayüzü sunucu tarafında (SSR akışıyla) karışık render ediliyor ama
+arkasındaki gerçek API düz JSON döndürüyor (sayfa kaynağındaki Next.js JS
+paketleri içinde "/api/proxy" olarak bulundu):
+
+    https://bilet.cankaya.bel.tr/api/proxy/events?page=N&limit=M
+
+Diğer kaynakların aksine burada `isFree` alanı açıkça var — "ücretsiz mi"
+tahmin etmeye gerek yok. `availableSeats`/`totalSeats` tükenmiş etkinlikleri
+de (seat_count=0) belirlemek için kullanılıyor.
+
+Kullanım:
+    python -m app.scrapers.cankaya_scraper
+"""
+import time
+from datetime import datetime, timezone
 
 import requests
 from bs4 import BeautifulSoup
+from sqlalchemy import func
+
+from app.database import SessionLocal
+from app.models import Category, Event, Venue
+
+BASE_URL = "https://bilet.cankaya.bel.tr"
+API_URL = f"{BASE_URL}/api/proxy/events"
+HEADERS = {"User-Agent": "EventDiscoveryAcademicProject/1.0", "Accept": "application/json"}
 
 
-BASE_URL = "https://www.cankaya.bel.tr"
-HEADERS = {
-    "User-Agent": "EventDiscoveryAcademicProject/1.0"
-}
-
-
-def get_event_urls(limit=50):
-    url = f"{BASE_URL}/kultur-sanat"
-
-    response = requests.get(
-        url,
-        headers=HEADERS,
-        timeout=20,
-    )
+def fetch_page(page: int, limit: int = 20) -> dict:
+    response = requests.get(API_URL, params={"page": page, "limit": limit}, headers=HEADERS, timeout=20)
     response.raise_for_status()
-
-    soup = BeautifulSoup(response.text, "html.parser")
-
-    event_urls = []
-    seen_urls = set()
-
-    for link in soup.find_all("a", href=True):
-        event_url = urljoin(url, link["href"])
-        parsed = urlparse(event_url)
-
-        if (
-            parsed.scheme != "https"
-            or parsed.hostname != "www.cankaya.bel.tr"
-            or not parsed.path.startswith("/kultur-sanat/")
-        ):
-            continue
-
-        # URL parametrelerini ve fragmentleri kaldir.
-        event_url = (
-            f"{parsed.scheme}://{parsed.hostname}"
-            f"{parsed.path.rstrip('/')}"
-        )
-
-        if event_url in seen_urls:
-            continue
-
-        seen_urls.add(event_url)
-        event_urls.append(event_url)
-
-        if len(event_urls) >= limit:
-            break
-
-    return event_urls
-
-def get_event_details(url):
-    parsed_url = urlparse(url)
-
-    if (
-        parsed_url.scheme != "https"
-        or parsed_url.hostname != "www.cankaya.bel.tr"
-        or not parsed_url.path.startswith("/kultur-sanat/")
-    ):
-        raise ValueError("Gecersiz Cankaya etkinlik URL'si.")
-
-    response = requests.get(
-        url,
-        headers=HEADERS,
-        timeout=20,
-    )
-    response.raise_for_status()
-
-    soup = BeautifulSoup(response.text, "html.parser")
-
-    heading = soup.find("h1")
-    if heading is None:
-        raise ValueError("Etkinlik basligi bulunamadi.")
-
-    title = heading.get_text(" ", strip=True)
-
-    image_url = None
-
-    for img in soup.find_all("img"):
-        alt = img.get("alt", "").strip()
-        src = img.get("src", "").strip()
-
-        if alt.casefold() == title.casefold():
-            if src.startswith("https://www.cankaya.bel.tr/uploads/"):
-                image_url = src
-                break
-
-
-    details = {}
-
-    container = heading.parent
-
-    if container:
-        for item in container.find_all(
-            "div", class_=lambda c: c and "items-center" in c
-        ):
-            icon = item.find("span", class_="material-icons")
-
-            if icon is None:
-                continue
-
-            key = icon.get_text(strip=True)
-            value = item.get_text(" ", strip=True)
-            value = value.replace(key, "", 1).strip()
-
-            details[key] = value
-
-    description_container = soup.find("div", class_="event-body")
-
-    description = None
-
-    if description_container:
-        paragraphs = [
-            p.get_text(" ", strip=True)
-            for p in description_container.find_all("p")
-            if p.get_text(" ", strip=True)
-        ]
-
-        if paragraphs:
-            description = "\n\n".join(paragraphs)
-
-    
-    date_text = details.get("calendar_today")
-    time_text = details.get("schedule")
-
-    if not date_text:
-        raise ValueError("Etkinlik tarihi eksik.")
-
-    if time_text:
-        start_date = datetime.strptime(
-            f"{date_text} {time_text}",
-            "%d/%m/%Y %H:%M",
-        )
-    else:
-        start_date = datetime.strptime(
-            date_text,
-            "%d/%m/%Y",
-        )
-
-
-    
-    end_date_text = None
-    end_time_text = None
-
-    for row in soup.find_all("div", class_="info-row"):
-        label = row.find(
-            "div",
-            class_=lambda c: c and "uppercase" in c
-        )
-
-        if label is None:
-            continue
-
-        label_text = label.get_text(" ", strip=True)
-        value_div = label.find_next_sibling("div")
-
-        if value_div is None:
-            continue
-
-        value_text = value_div.get_text(" ", strip=True)
-
-        if label_text == "Bitiş Tarihi":
-            end_date_text = value_text
-
-        elif label_text == "Bitiş Saati":
-            end_time_text = value_text
-
-    category = details.get("brush")
-
-    for row in soup.find_all("div", class_="info-row"):
-        label = row.find(
-            "div",
-            class_=lambda c: c and "uppercase" in c
-        )
-
-        if label is None:
-            continue
-
-        if label.get_text(" ", strip=True) != "Kategoriler":
-            continue
-
-        category_tag = row.find(
-            "span", class_="tag-category"
-        )
-
-        if category_tag:
-            icon = category_tag.find(
-                "span", class_="material-icons"
-            )
-
-            if icon:
-                icon.decompose()
-
-            category = category_tag.get_text(
-                " ", strip=True
-            )
-            break
-
-    end_date = None
-
-    if end_date_text:
-        if end_time_text:
-            end_date = datetime.strptime(
-                f"{end_date_text} {end_time_text}",
-                "%d/%m/%Y %H:%M"
-            )
-        else:
-            end_date = datetime.strptime(
-                end_date_text,
-                "%d/%m/%Y"
-            )
-    
-
-    return {
-        "title": title,
-        "description": description,
-        "image_url": image_url,
-        "category": category or "Diğer",
-        "location": "Ankara",
-        "venue_name": details.get("location_on"),
-        "start_date": start_date,
-        "end_date": end_date,
-        "source": "Çankaya Belediyesi",
-        "source_url": url,
-    }
-
-def prepare_event_for_database(event_data):
-    from app.scrapers.biletix_scraper import (
-        prepare_venue_for_database,
-        get_or_create_venue,
-    )
-
-    prepared_event = event_data.copy()
-
-    venue_data = prepare_venue_for_database(prepared_event)
-
-    if venue_data:
-        prepared_event["venue_id"] = get_or_create_venue(
-            venue_data
-        )
-    else:
-        prepared_event["venue_id"] = None
-
-    return prepared_event
-
-
-
-def is_upcoming_event(event_data):
-    from datetime import date
-
-    start_date = event_data.get("start_date")
-    end_date = event_data.get("end_date")
-
-    if start_date is None:
-        return False
-
-    today = date.today()
-
-    if end_date is not None:
-        # Bitis tarihi baslangictan once olamaz.
-        if end_date.date() < start_date.date():
-            return False
-
-        # Devam eden veya gelecekteki etkinlik.
-        return end_date.date() >= today
-
-    # Bitis tarihi yoksa baslangica bak.
-    return start_date.date() >= today
-
-def collect_cankaya_events(limit=10):
-    import time
-
-    event_urls = get_event_urls(limit=limit)
-
-    valid_events = []
-    skipped_events = []
-    failed_events = []
-
-    for index, url in enumerate(event_urls, start=1):
-        try:
-            event = get_event_details(url)
-
-            if not is_upcoming_event(event):
-                skipped_events.append(url)
-                print(f"[{index}] ATLANDI: {event['title']}")
-                continue
-
-            valid_events.append(event)
-            print(f"[{index}] UYGUN: {event['title']}")
-
-        except Exception as error:
-            failed_events.append(url)
-            print(
-                f"[{index}] HATA: "
-                f"{type(error).__name__}: {error}"
-            )
-
-        finally:
-            if index < len(event_urls):
-                time.sleep(1)
-
-    return {
-        "valid_events": valid_events,
-        "skipped_events": skipped_events,
-        "failed_events": failed_events,
-    }
+    return response.json()
+
+
+def strip_html(html: str | None) -> str | None:
+    if not html:
+        return None
+    text = BeautifulSoup(html, "html.parser").get_text(separator="\n").strip()
+    return text or None
+
+
+def get_or_create_category(db, name: str) -> int:
+    category = db.query(Category).filter(func.lower(Category.name) == name.casefold()).first()
+    if category:
+        return category.id
+    category = Category(name=name)
+    db.add(category)
+    db.flush()
+    return category.id
+
+
+def get_or_create_venue(db, name: str, city: str) -> int:
+    venue = db.query(Venue).filter(
+        func.lower(Venue.name) == name.casefold(), func.lower(Venue.city) == city.casefold()
+    ).first()
+    if venue:
+        return venue.id
+    venue = Venue(name=name, city=city)
+    db.add(venue)
+    db.flush()
+    return venue.id
+
+
+def save_event(db, item: dict) -> str:
+    name = (item.get("name") or "").strip()
+    date_str = item.get("date")
+    if not name or not date_str:
+        return "atlandi"
+
+    start_date = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+    if start_date < datetime.now(timezone.utc):
+        return "atlandi"
+
+    source_url = f"{BASE_URL}/events/{item.get('slug')}"
+    is_free = bool(item.get("isFree"))
+    price = 0 if is_free else item.get("basePrice")
+
+    total_seats = item.get("totalSeats") or 0
+    available_seats = item.get("availableSeats")
+    sold_out = total_seats > 0 and available_seats == 0
+
+    end_date_str = item.get("endDate")
+    end_date = datetime.fromisoformat(end_date_str.replace("Z", "+00:00")) if end_date_str else start_date
+
+    existing = db.query(Event).filter(Event.source_url == source_url).first()
+    if existing:
+        changed = False
+        if sold_out and (not existing.sold_out or existing.price is not None):
+            existing.sold_out = True
+            existing.price = None
+            changed = True
+        elif not sold_out and existing.price is None and price is not None:
+            existing.price = price
+            changed = True
+        if changed:
+            db.commit()
+            return "fiyat_tamamlandi"
+        return "zaten_kayitli"
+
+    venue_data = item.get("venue") or {}
+    category_name = (item.get("eventCategory") or {}).get("name") or "Diğer"
+    category_id = get_or_create_category(db, category_name)
+    venue_id = get_or_create_venue(db, venue_data.get("name") or "Bilinmeyen Mekan", venue_data.get("city") or "Ankara")
+
+    image_url = item.get("imageUrl")
+    if image_url and image_url.startswith("/"):
+        image_url = BASE_URL + image_url
+
+    db.add(Event(
+        title=name,
+        description=strip_html(item.get("description")),
+        category_id=category_id,
+        venue_id=venue_id,
+        start_date=start_date,
+        end_date=end_date,
+        price=None if sold_out else price,
+        sold_out=sold_out,
+        source="Çankaya Belediyesi",
+        source_url=source_url,
+        image_url=image_url,
+    ))
+    db.commit()
+    return "eklendi"
 
 
 def main():
-    from app.database import SessionLocal
-    from app.models.event import Event
-    from app.scrapers.biletix_scraper import save_event_to_database
+    db = SessionLocal()
+    stats = {"eklendi": 0, "zaten_kayitli": 0, "atlandi": 0}
 
-    print("\n=== CANKAYA SCRAPER STARTED ===")
-
-    results = collect_cankaya_events(limit=10)
-
-    saved = 0
-    existing = 0
-    failed = 0
-
-    for event in results["valid_events"]:
-        try:
-            db = SessionLocal()
-
+    page = 1
+    while True:
+        data = fetch_page(page)
+        items = data.get("data") or []
+        if not items:
+            break
+        for item in items:
             try:
-                already_saved = db.query(Event).filter(
-                    Event.source_url == event["source_url"]
-                ).first()
-            finally:
-                db.close()
+                result = save_event(db, item)
+            except Exception as error:
+                db.rollback()
+                print(f"  Hata ({item.get('name')}): {error}")
+                result = "atlandi"
+            stats[result] = stats.get(result, 0) + 1
+            print(f"[{item.get('name')}] -> {result}")
 
-            if already_saved is not None:
-                existing += 1
-                print("ALREADY EXISTS:", event["title"])
-                continue
+        meta = data.get("meta") or {}
+        if page >= meta.get("totalPages", page):
+            break
+        page += 1
+        time.sleep(1)
 
-            prepared = prepare_event_for_database(event)
-            event_id = save_event_to_database(prepared)
-
-            if event_id is not None:
-                saved += 1
-                print("SAVED:", event["title"])
-            else:
-                failed += 1
-                print("SAVE FAILED:", event["title"])
-
-        except Exception as error:
-            failed += 1
-            print(
-                "ERROR:",
-                event.get("title", "Unknown"),
-                type(error).__name__,
-                str(error)
-            )
-
-    scraper_errors = len(results["failed_events"])
-
-    print("\n=== CANKAYA SCRAPER SUMMARY ===")
-    print("NEW EVENTS:", saved)
-    print("EXISTING EVENTS:", existing)
-    print("SAVE ERRORS:", failed)
-    print("SCRAPER ERRORS:", scraper_errors)
-    print("SKIPPED:", len(results["skipped_events"]))
-
-    if failed > 0 or scraper_errors > 0:
-        raise RuntimeError(
-            "Cankaya scraper finished with errors"
-        )
+    print(f"\nTamamlandi: {stats}")
+    db.close()
 
 
 if __name__ == "__main__":

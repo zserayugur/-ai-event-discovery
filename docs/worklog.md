@@ -7,6 +7,35 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ---
 
+## 4. Hafta
+
+### 17 Aralık 2026 · İrem
+- İki yeni gerçek veri kaynağı eklendi (kullanıcı isteği: "Ankara Devlet
+  Operası'nın, CSO'nun etkinlikleri de gözüksün"):
+  - `app/scrapers/opera_scraper.py`: operabale.gov.tr'nin genel kullanıma açık
+    JSON API'si (`apimain.operabale.gov.tr`) — 38 Ankara opera/bale gösterimi.
+  - `app/scrapers/cso_scraper.py`: csoadaankara.gov.tr/tr/Event (düz HTML) —
+    78 CSO Ada Ankara etkinliği.
+  - İkisinde de fiyat yok (bilet satışı biletinial.com'da); `price` boş.
+  - Bulunan hata: opera API'sindeki bilet linki esere ait (tarihten bağımsız),
+    aynı eserin farklı tarihli gösterimleri kopya sanılıyordu — source_url'e
+    tarih eklenerek düzeltildi.
+  - Bulunan hata: Python'un `casefold()`'u Türkçe büyük İ/I'yı doğru çevirmediği
+    için bale sınıflandırması hiç tetiklenmiyordu ("FINDIKKIRAN" → "Opera"
+    kalıyordu) — Türkçe-duyarlı normalizasyonla düzeltildi.
+  - `scripts.geocode_venues` ile yeni mekanlara koordinat tamamlandı; CSO Ada
+    Ankara'nın farklı salonları zaten bilinen bina koordinatına eşlendi.
+  - Toplam gerçek etkinlik: 362 (Biletix) + 78 (CSO) + 38 (Opera/Bale) = **478**.
+
+### 17 Aralık 2026 · Seray
+- Sitenin yazı tipi değiştirildi: başlıklar **Outfit**, metinler **DM Sans**
+  (önceki Newsreader + Plus Jakarta Sans yerine). İkisi de Türkçe karakterleri
+  (ğ, ş, ı, İ) tam destekliyor. Yazı tipi tanımları `home.css`,
+  `css/rota-theme.css`, `search/map.css` (CSS değişkenleri) ile `js/site-nav.css`
+  ve `search/map-shared.css` içinde güncellendi; tüm sayfalar aynı fontu kullanıyor.
+- Tarayıcı önbelleği eski CSS'i göstermesin diye değişen CSS dosyalarının
+  `?v=` sürüm etiketi `20261217-1` yapıldı.
+
 ## 3. Hafta
 
 ### 13 Aralık 2026 · İrem (2)

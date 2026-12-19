@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -13,6 +13,7 @@ def get_events(
     search: str | None = None,
     category: str | None = None,
     city: str | None = None,
+    include_past: bool = False,
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db)
@@ -48,12 +49,17 @@ def get_events(
             Event.venue.has(Venue.city.ilike(city))
         )
 
+    # Keşif listesi varsayılan olarak yaklaşan etkinlikleri gösterir; scraper'lar
+    # zaten kayıtlı bir etkinlik geçmişe düştüğünde satırı silmiyor (sadece yeni
+    # eklerken geçmişi atlıyor), bu yüzden burada filtrelemek gerekiyor.
+    if not include_past:
+        query = query.filter(Event.start_date >= datetime.now(timezone.utc))
 
     total = query.count()
 
     events = (
      query
-     .order_by(Event.id.asc())
+     .order_by(Event.start_date.asc())
      .offset((page - 1) * limit)
      .limit(limit)
      .all()
@@ -75,6 +81,9 @@ def get_events(
                 "end_date": event.end_date,
                 "image_url": event.image_url,
                 "price": event.price,
+                "sold_out": event.sold_out,
+                "rating": event.rating,
+                "rating_count": event.rating_count,
                 "venue_id": event.venue_id,
 
             }
@@ -114,6 +123,9 @@ def get_event_detail(
             "start_date": event.start_date,
             "end_date": event.end_date,
             "price": event.price,
+            "sold_out": event.sold_out,
+            "rating": event.rating,
+            "rating_count": event.rating_count,
             "source": event.source,
             "source_url": event.source_url,
             "image_url": event.image_url,

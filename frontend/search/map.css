@@ -31,8 +31,8 @@
   --shadow-sm: 0 1px 2px rgba(27, 26, 34, .06);
   --shadow-float: 0 8px 28px rgba(27, 26, 34, .10), 0 1px 3px rgba(27, 26, 34, .06);
   --shadow-panel: 0 24px 60px rgba(27, 26, 34, .16), 0 2px 8px rgba(27, 26, 34, .06);
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;  /* başlık yazı tipi (Outfit) */
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -301,7 +301,9 @@ body.filters-hidden .panel-left { visibility: hidden; }
 .pill.free { background: #E6F4EC; color: #1E6B43; }
 .pill.paid { background: var(--stone); color: var(--ink-2); }
 .pill.unknown { background: var(--stone); color: var(--muted); }
+.pill.soldout { background: #FBE4E4; color: #9A2B2B; }
 .pill.demo { background: #FFF1D6; color: #8A5A00; }
+.pill.rating { display: inline-flex; align-items: center; gap: 3px; background: #FFF4D6; color: #8A6A00; }
 .ev-title {
   margin: 1px 0; font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--ink);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
