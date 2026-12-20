@@ -400,13 +400,18 @@
       d.style.background = `linear-gradient(135deg, ${c}, ${c}cc 60%, #18181b)`;
       return d;
     };
-    if (e.image_url) {
+    if (typeof e.image_url === "string" && /^https?:\/\//i.test(e.image_url.trim())) {
       const img = el("img");
-      img.src = e.image_url;
       img.alt = "";
       img.loading = "lazy";
-      img.onerror = () => img.replaceWith(ph());
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => {
+        img.onerror = null;
+        img.replaceWith(ph());
+      };
       box.appendChild(img);
+      img.src = e.image_url.trim();
     } else {
       box.appendChild(ph());
     }

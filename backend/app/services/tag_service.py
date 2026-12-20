@@ -81,7 +81,7 @@ def extract_event_tags(title, description):
  'Parfüm': ['parfüm', 'parfümü'],
  'Seramik': ['seramik', 'çömlek'],
  'Mum': ['mum atölyesi', 'mum yapımı'],
- 'Konser': ['konser', 'konseri'],
+ 'Konser': ['konser', 'konseri', 'konserler', 'konserleri', 'konserlerinde'],
  'Klasik Müzik': ['klasik müzik', 'senfoni'],
  'Opera': ['opera', 'operası'],
  'Bale': ['bale', 'balesi'],

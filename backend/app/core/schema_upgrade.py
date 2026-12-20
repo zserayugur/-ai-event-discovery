@@ -13,6 +13,8 @@ ADDED_COLUMNS = [
     ("events", "sold_out", "BOOLEAN NOT NULL DEFAULT 0"),
     ("events", "rating", "FLOAT"),
     ("events", "rating_count", "INTEGER"),
+    ("events", "total_seats", "INTEGER"),
+    ("events", "available_seats", "INTEGER"),
 ]
 
 
