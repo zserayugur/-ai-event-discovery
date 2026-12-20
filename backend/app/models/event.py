@@ -12,6 +12,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, S
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 from app.models.user import _now
+from app.models.tag import Tag, event_tags
 
 if TYPE_CHECKING:
     from app.models.venue import Venue
@@ -54,3 +55,8 @@ class Event(Base):
         index=True
     )
     venue: Mapped["Venue | None"] = relationship("Venue")
+
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=event_tags,
+        lazy="selectin",
+    )

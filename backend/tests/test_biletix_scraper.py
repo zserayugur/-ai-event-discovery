@@ -878,3 +878,297 @@ def test_changed_event_url_updates_image_without_duplicate(
         event = db.get(Event, first_id)
         assert event.image_url == updated["image_url"]
         assert db.query(Event).count() == 1
+
+def test_matched_event_source_url_is_refreshed(
+    scraper_test_db, sample_biletix_event
+):
+    session_factory, _ = scraper_test_db
+
+    original = dict(sample_biletix_event)
+
+    original_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    updated = dict(original)
+    updated["source_url"] = (
+        "https://www.biletix.com/etkinlik/"
+        "TEST01/TURKIYE/tr/updated-date"
+    )
+
+    updated_id = biletix_scraper.save_event_to_database(
+        updated
+    )
+
+    assert updated_id == original_id
+
+    with session_factory() as db:
+        assert db.query(Event).count() == 1
+
+        saved = db.get(Event, original_id)
+
+        assert saved.source_url == updated["source_url"]
+        assert saved.start_date == original["start_date"]
+        assert saved.venue_id == original["venue_id"]
+
+
+def test_repeated_source_url_refresh_preserves_event_id(
+    scraper_test_db, sample_biletix_event
+):
+    session_factory, _ = scraper_test_db
+
+    event = dict(sample_biletix_event)
+
+    original_id = biletix_scraper.save_event_to_database(
+        event
+    )
+
+    for day in [20, 21, 22, 22]:
+        event["source_url"] = (
+            "https://www.biletix.com/etkinlik/"
+            f"TEST01/TURKIYE/tr/event-{day}-12-2026"
+        )
+
+        saved_id = biletix_scraper.save_event_to_database(
+            event
+        )
+
+        assert saved_id == original_id
+
+    with session_factory() as db:
+        assert db.query(Event).count() == 1
+
+        saved = db.get(Event, original_id)
+
+        assert saved.source_url == event["source_url"]
+
+
+def test_http_url_does_not_replace_https_url(
+    scraper_test_db, sample_biletix_event
+):
+    session_factory, _ = scraper_test_db
+
+    original = dict(sample_biletix_event)
+
+    original_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    updated = dict(original)
+    updated["source_url"] = (
+        "http://www.biletix.com/etkinlik/"
+        "TEST01/TURKIYE/tr/insecure-url"
+    )
+
+    saved_id = biletix_scraper.save_event_to_database(
+        updated
+    )
+
+    assert saved_id == original_id
+
+    with session_factory() as db:
+        assert db.query(Event).count() == 1
+
+        saved = db.get(Event, original_id)
+
+        assert saved.source_url == original["source_url"]
+
+
+def test_ambiguous_source_url_refresh_preserves_records(
+    scraper_test_db, sample_biletix_event
+):
+    session_factory, _ = scraper_test_db
+
+    original = dict(sample_biletix_event)
+
+    original_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    duplicate_url = (
+        "https://www.biletix.com/etkinlik/"
+        "TEST01/TURKIYE/tr/duplicate"
+    )
+
+    with session_factory() as db:
+        saved = db.get(Event, original_id)
+
+        duplicate = Event(
+            title=saved.title,
+            description=saved.description,
+            category_id=saved.category_id,
+            start_date=saved.start_date,
+            end_date=saved.end_date,
+            venue_id=saved.venue_id,
+            source="Biletix",
+            source_url=duplicate_url,
+            price=saved.price,
+        )
+
+        db.add(duplicate)
+        db.commit()
+
+    updated = dict(original)
+    updated["source_url"] = (
+        "https://www.biletix.com/etkinlik/"
+        "TEST01/TURKIYE/tr/new-url"
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Ambiguous Biletix event match"
+    ):
+        biletix_scraper.save_event_to_database(updated)
+
+    with session_factory() as db:
+        records = db.query(Event).all()
+
+        assert len(records) == 2
+
+        assert {e.source_url for e in records} == {
+            original["source_url"],
+            duplicate_url,
+        }
+
+
+def test_biletix_new_event_tags(
+    scraper_test_db, sample_biletix_event
+):
+    test_session, _ = scraper_test_db
+
+    data = {
+        **sample_biletix_event,
+        "title": "Caz Konseri",
+        "description": "Caz müzik",
+        "tags": extract_event_tags(
+            "Caz Konseri", "Caz müzik"
+        ),
+    }
+
+    event_id = biletix_scraper.save_event_to_database(data)
+
+    with test_session() as db:
+        event = db.get(Event, event_id)
+
+        assert {tag.name for tag in event.tags} == {
+            "Caz", "Konser"
+        }
+
+        assert db.query(Event).count() == 1
+
+
+def test_biletix_existing_event_tag_enrichment(
+    scraper_test_db, sample_biletix_event
+):
+    test_session, _ = scraper_test_db
+
+    data = {
+        **sample_biletix_event,
+        "title": "Rock Konseri",
+    }
+
+    original_id = biletix_scraper.save_event_to_database(data)
+
+    data["tags"] = extract_event_tags(data["title"], None)
+
+    updated_id = biletix_scraper.save_event_to_database(data)
+
+    assert original_id == updated_id
+
+    with test_session() as db:
+        event = db.get(Event, original_id)
+
+        assert {tag.name for tag in event.tags} == {
+            "Rock", "Konser"
+        }
+
+        assert db.query(Event).count() == 1
+
+
+def test_biletix_repeated_tags_are_unique(
+    scraper_test_db, sample_biletix_event
+):
+    from app.models import Tag, event_tags
+
+    test_session, _ = scraper_test_db
+
+    data = {
+        **sample_biletix_event,
+        "tags": ["Konser", "Caz", "Konser", "Caz"],
+    }
+
+    first_id = biletix_scraper.save_event_to_database(data)
+    second_id = biletix_scraper.save_event_to_database(data)
+
+    assert first_id == second_id
+
+    with test_session() as db:
+        assert db.query(Event).count() == 1
+        assert db.query(Tag).count() == 2
+        assert db.query(event_tags).count() == 2
+
+
+def test_biletix_category_only_tagging(
+    scraper_test_db, sample_biletix_event
+):
+    test_session, _ = scraper_test_db
+
+    data = {
+        **sample_biletix_event,
+        "title": "Nurettin Rençber",
+        "category": "Konser",
+        "description": None,
+        "tags": [],
+    }
+
+    first_id = biletix_scraper.save_event_to_database(data)
+    second_id = biletix_scraper.save_event_to_database(data)
+
+    assert first_id == second_id
+
+    with test_session() as db:
+        event = db.get(Event, first_id)
+
+        assert {tag.name for tag in event.tags} == {"Konser"}
+        assert db.query(Event).count() == 1
+
+
+def test_biletix_existing_category_tag_enrichment(
+    scraper_test_db, sample_biletix_event
+):
+    from app.models import Tag, event_tags
+
+    test_session, _ = scraper_test_db
+
+    data = {
+        **sample_biletix_event,
+        "title": "Madrigal",
+        "category": "Konser",
+        "description": None,
+        "tags": [],
+    }
+
+    event_id = biletix_scraper.save_event_to_database(data)
+
+    with test_session() as db:
+        event = db.get(Event, event_id)
+        event.tags.clear()
+        db.commit()
+
+    assert (
+        biletix_scraper.save_event_to_database(data)
+        == event_id
+    )
+
+    assert (
+        biletix_scraper.save_event_to_database(data)
+        == event_id
+    )
+
+    with test_session() as db:
+        event = db.get(Event, event_id)
+
+        assert {tag.name for tag in event.tags} == {"Konser"}
+        assert db.query(Event).count() == 1
+        assert db.query(Tag).count() == 1
+        assert db.query(event_tags).count() == 1

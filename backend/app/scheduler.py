@@ -1,12 +1,11 @@
-
-import logging
+﻿import logging
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-from functools import partial
-
-from app.scrapers.biletix_scraper import main as run_biletix
-from app.scrapers.cankaya_scraper import main as run_cankaya
+from app.scraper_runner import (
+    run_all_scrapers,
+    ScraperAlreadyRunningError,
+)
 
 
 logging.basicConfig(level=logging.INFO)
@@ -16,24 +15,30 @@ logger = logging.getLogger(__name__)
 def update_events():
     logger.info("Etkinlik guncelleme basladi.")
 
-    
-    for name, scraper in [
-         ("Biletix", partial(run_biletix, limit=10)),
-         ("Cankaya", run_cankaya),
-    ]:
+    try:
+        log_path = run_all_scrapers()
 
-        try:
-            logger.info("%s taramasi basladi.", name)
-            scraper()
-            logger.info("%s taramasi tamamlandi.", name)
-        except Exception:
-            logger.exception("%s taramasinda hata olustu.", name)
+        logger.info(
+            "Etkinlik guncelleme tamamlandi. Log: %s",
+            log_path,
+        )
 
-    logger.info("Etkinlik guncelleme tamamlandi.")
+    except ScraperAlreadyRunningError:
+        logger.warning(
+            "Baska bir guncelleme calisiyor. Islem atlandi."
+        )
+
+    except Exception:
+        logger.exception(
+            "Etkinlik guncelleme basarisiz oldu."
+        )
+        raise
 
 
 def main():
-    scheduler = BlockingScheduler(timezone="Europe/Istanbul")
+    scheduler = BlockingScheduler(
+        timezone="Europe/Istanbul"
+    )
 
     scheduler.add_job(
         update_events,
@@ -45,7 +50,10 @@ def main():
         misfire_grace_time=3600,
     )
 
-    logger.info("Zamanlayici hazir. Etkinlikler 6 saatte bir guncellenecek.")
+    logger.info(
+        "Zamanlayici hazir. Etkinlikler 6 saatte bir guncellenecek."
+    )
+
     scheduler.start()
 
 

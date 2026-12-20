@@ -1,0 +1,5 @@
+# Shell scripts must use LF on macOS and Linux.
+*.sh text eol=lf
+
+# Windows batch scripts must use CRLF.
+*.bat text eol=crlf

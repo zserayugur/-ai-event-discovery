@@ -5,6 +5,11 @@ import requests
 from bs4 import BeautifulSoup
 from datetime import datetime, timezone
 from app.database import SessionLocal, normalize_turkish
+from app.services.tag_service import (
+    assign_event_tags,
+    extract_event_tags,
+    extract_category_supported_tags,
+)
 from app.models import Venue, Event, Category
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
@@ -87,85 +92,131 @@ def normalize_category(schema_type):
 
 
 
-def classify_event_category(title, description, current_category):
-    if current_category != "Diğer":
+def classify_event_category(
+    title, description, current_category, source_url=None
+):
+    def normalize(value):
+        return normalize_turkish(
+            " ".join((value or "").split())
+        )
+
+    def contains(text, keywords):
+        return any(
+            re.search(
+                r"(?<!\w)"
+                + re.escape(normalize(keyword))
+                + r"(?!\w)",
+                text,
+            )
+            for keyword in keywords
+        )
+
+    category = normalize(current_category)
+
+    if category not in ("", "diğer", "diger", "di?er"):
         return current_category
 
-    text = f"{title} {description}".casefold()
+    title_text = normalize(title)
+    description_text = normalize(description)
+    text = f"{title_text} {description_text}"
 
-    if any(word in text for word in [
-        "çocuk tiyatrosu", "çocuk oyunu",
-        "tiyatro oyunu", "oyuncular:",
-        "sahneye uyarlanan"
-    ]):
-        return "Tiyatro"
-
-    if any(word in text for word in [
-        "resim atölyesi",
-        "yağlıboya",
-        "tablonuzu yaratın",
-        "sanat atölyesi"
-    ]):
-        return "Atölye"
-
-    if any(word in text for word in [
-        "akvaryum", "sualtı hayvanat bahçesi"
-    ]):
-        return "Aile / Eğlence"
-
-    if any(word in text for word in [
-        "müze", "sergi", "galeri"
-    ]):
-        return "Müze / Sergi"
-
-    if any(word in text for word in [
-        "skyview", "skywalk", "seyir terası"
-    ]):
-        return "Gezi / Deneyim"
-
-    return current_category
-
-
-
-def extract_event_tags(title, description):
-    text = f"{title} {description}".casefold()
-
-    tag_keywords = {
-        "DJ": ["dj"],
-        "Yılbaşı": ["yılbaşı", "yeni yıl"],
-        "Pop": ["pop"],
-        "Parti": ["parti"],
-        "Akvaryum": ["akvaryum"],
-        "Hayvanat Bahçesi": ["hayvanat bahçesi"],
-        "Müze": ["müze", "müzesi", "müzeler", "müzeleri"],
-        "Sanat": ["sanat"],
-        "Festival": ["festival"],
-        "Çocuk": ["çocuk"],
-        "Dans": ["dans"],
-    }
-
-    tags = []
-
-    for tag, keywords in tag_keywords.items():
-
-        if any(
-            re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", text)
-            for keyword in keywords
-        ):
-
-            tags.append(tag)
-
-    theater_keywords = [
-        "çocuk tiyatrosu",
-        "çocuk oyunu",
-        "tiyatro oyunu",
-        "sahneye uyarlanan",
+    title_rules = [
+        ("Atölye", [
+            "atölye", "atölyesi", "workshop",
+            "hisleri harika"
+        ]),
+        ("Bale", [
+            "bale", "balesi", "bale gösterisi"
+        ]),
+        ("Opera", [
+            "opera", "operası"
+        ]),
+        ("Müzikal", [
+            "müzikal", "müzikali"
+        ]),
+        ("Çocuk Etkinliği", [
+            "kids zone", "bilim show"
+        ]),
+        ("Aile / Eğlence", [
+            "wonderluma"
+        ]),
+        ("Tiyatro", [
+            "tiyatro", "tiyatrosu", "kukla oyunu"
+        ]),
+        ("Panel", [
+            "panel", "söyleşi"
+        ]),
     ]
 
-    if any(keyword in text for keyword in theater_keywords):
-        tags.append("Tiyatro")
+    for target, keywords in title_rules:
+        if contains(title_text, keywords):
+            return target
 
-    return tags
+    description_rules = [
+        ("Atölye", [
+            "atölye", "atölyede", "atölyeye",
+            "atölyesi", "atölyesinde", "atölyenin",
+            "atölyeleri", "workshop", "yağlıboya",
+            "tablonuzu yaratın"
+        ]),
+        ("Bale", [
+            "bale gösterisi", "bale eseri"
+        ]),
+        ("Müzikal", [
+            "müzikal tiyatrosu", "çocuk müzikali"
+        ]),
+        ("Tiyatro", [
+            "çocuk tiyatrosu", "çocuk oyunu",
+            "tiyatro oyunu", "tiyatro macerasıyla",
+            "oyuncular", "sahneye uyarlanan",
+            "sahne uyarlamasıyla", "kukla oyunu",
+            "tiyatral çocuk gösterisi"
+        ]),
+        ("Panel", [
+            "söyleşi", "söyleşide", "panel"
+        ]),
+        ("Aile / Eğlence", [
+            "akvaryum", "sualtı hayvanat bahçesi"
+        ]),
+        ("Müze / Sergi", [
+            "müze", "sergi", "galeri"
+        ]),
+        ("Gezi / Deneyim", [
+            "skyview", "skywalk", "seyir terası"
+        ]),
+    ]
+
+    for target, keywords in description_rules:
+        if contains(text, keywords):
+            return target
+
+    # Family URL is a fallback signal, not a specific genre.
+    if source_url and description_text:
+        from urllib.parse import urlsplit
+
+        try:
+            parsed = urlsplit(source_url)
+
+            if (
+                parsed.scheme == "https"
+                and parsed.hostname in {
+                    "www.biletix.com", "biletix.com"
+                }
+                and re.fullmatch(
+                    r"/etkinlik/[^/]+/TURKIYE/(?:tr|en)/family-[^/]+/?",
+                    parsed.path,
+                    flags=re.IGNORECASE,
+                )
+            ):
+                return "Çocuk Etkinliği"
+
+        except ValueError:
+            pass
+
+    return "Diğer"
+
+
+
 
 
 def get_event_details(url):
@@ -504,6 +555,30 @@ def save_event_to_database(event_data):
         if existing_event:
             changed = False
 
+            # Biletix may change the date in an event URL.
+            # Refresh the URL only after a safe event match.
+            from urllib.parse import urlsplit
+
+            allowed_hosts = {"www.biletix.com", "biletix.com"}
+            old_url = existing_event.source_url or ""
+
+            if (
+                existing_event.source == "Biletix"
+                and event_data.get("source", "Biletix") == "Biletix"
+                and old_url != source_url
+                and urlsplit(old_url).hostname in allowed_hosts
+                and urlsplit(source_url).hostname in allowed_hosts
+                and urlsplit(source_url).scheme == "https"
+                and _event_id_from_url(old_url) is not None
+                and _event_id_from_url(old_url) == _event_id_from_url(source_url)
+                and existing_event.start_date == event_data.get("start_date")
+                and existing_event.venue_id is not None
+                and existing_event.venue_id == event_data.get("venue_id")
+            ):
+                existing_event.source_url = source_url
+                changed = True
+                print("Etkinlik kaynak URL guncellendi.")
+
 
             if category_name.strip().casefold() not in ("diğer", "di?er", "diger") and existing_event.category.name != category_name:
                 existing_event.category_id = get_or_create_category(db, category_name)
@@ -525,6 +600,29 @@ def save_event_to_database(event_data):
                 existing_event.image_url = image_url
                 changed = True
                 print("Etkinlik gorseli guncellendi.")
+
+            effective_category = (
+                db.get(Category, existing_event.category_id)
+            )
+
+            detected_tags = extract_category_supported_tags(
+                existing_event.title,
+                existing_event.description,
+                effective_category.name
+                if effective_category is not None
+                else None,
+            )
+
+            if assign_event_tags(
+                db,
+                existing_event,
+                sorted(
+                    set(event_data.get("tags") or [])
+                    | set(detected_tags)
+                ),
+            ):
+                changed = True
+                print("Etkinlik etiketleri guncellendi.")
 
             if changed:
                 db.commit()
@@ -552,6 +650,22 @@ def save_event_to_database(event_data):
         )
 
         db.add(new_event)
+
+        detected_tags = extract_category_supported_tags(
+            new_event.title,
+            new_event.description,
+            category_name,
+        )
+
+        assign_event_tags(
+            db,
+            new_event,
+            sorted(
+                set(event_data.get("tags") or [])
+                | set(detected_tags)
+            ),
+        )
+
         db.commit()
         db.refresh(new_event)
 
@@ -685,6 +799,7 @@ def main(limit=None):
                 database_event["title"],
                 database_event.get("description") or "",
                 database_event["category"],
+                source_url=database_event.get("source_url"),
             )
 
             print(
@@ -698,6 +813,7 @@ def main(limit=None):
             )
 
             print("Otomatik cikarilan etiketler:", event_tags)
+            database_event["tags"] = event_tags
 
             database_venue = prepare_venue_for_database(event)
 

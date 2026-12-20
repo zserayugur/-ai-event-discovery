@@ -6,6 +6,7 @@ from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
 from app.api.deps import require_admin
+from app.services.tag_service import enrich_event_tags
 router = APIRouter(prefix="/events", tags=["Events"])
 
 
@@ -120,6 +121,7 @@ def get_events(
                 "title": event.title,
                 "description": event.description,
                 "category": event.category.name,
+                "tags": sorted(tag.name for tag in event.tags),
                 "start_date": event.start_date,
                 "end_date": event.end_date,
                 "price": event.price,
@@ -164,6 +166,7 @@ def get_event_detail(
             "title": event.title,
             "description": event.description,
             "category": event.category.name,
+            "tags": sorted(tag.name for tag in event.tags),
             "start_date": event.start_date,
             "end_date": event.end_date,
             "price": event.price,
@@ -224,6 +227,7 @@ def create_event(
     new_event = Event(**event_values)
 
     db.add(new_event)
+    enrich_event_tags(db, new_event)
     db.commit()
     db.refresh(new_event)
 
@@ -299,6 +303,9 @@ def update_event(
     for field, value in update_data.items():
         setattr(event, field, value)
 
+    if {"title", "description", "category_id"} & update_data.keys():
+        enrich_event_tags(db, event)
+
     db.commit()
     db.refresh(event)
 
@@ -322,4 +329,3 @@ def delete_event(
 
     db.delete(event)
     db.commit()
-

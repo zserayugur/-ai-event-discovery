@@ -3,6 +3,7 @@ from app.models.event import Category, Event
 from app.models.personalization import Favorite, Interaction, Interest, Rating
 from app.models.user import User
 from app.models.venue import Venue
+from app.models.tag import Tag, event_tags
 
 __all__ = [
     "Category",
@@ -13,4 +14,6 @@ __all__ = [
     "Rating",
     "User",
     "Venue",
+    "Tag",
+    "event_tags",
 ]

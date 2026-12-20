@@ -316,7 +316,11 @@ def main():
     from app.database import SessionLocal
     from app.models.event import Event
     from app.scrapers.biletix_scraper import save_event_to_database
-
+    from app.services.tag_service import (
+        enrich_event_tags,
+        extract_event_tags,
+    )
+    from app.services.cankaya_event_service import find_cross_source_event
     print("\n=== CANKAYA SCRAPER STARTED ===")
 
     results = collect_cankaya_events(limit=10)
@@ -324,6 +328,7 @@ def main():
     saved = 0
     existing = 0
     failed = 0
+
 
     for event in results["valid_events"]:
         try:
@@ -333,6 +338,41 @@ def main():
                 already_saved = db.query(Event).filter(
                     Event.source_url == event["source_url"]
                 ).first()
+
+                if already_saved is None:
+                    already_saved = find_cross_source_event(
+                        db=db,
+                        title=event.get("title"),
+                        start_date=event.get("start_date"),
+                        venue_name=event.get("venue_name"),
+                        city=event.get("location") or "Ankara",
+                        source_url=event.get("source_url"),
+                    )
+
+                if already_saved is not None:
+                    changed = False
+
+                    for field in ("description", "image_url"):
+                        current_value = getattr(already_saved, field)
+                        incoming_value = event.get(field)
+
+                        if (
+                            not (current_value or "").strip()
+                            and incoming_value
+                        ):
+                            setattr(already_saved, field, incoming_value)
+                            changed = True
+
+                    if enrich_event_tags(db, already_saved):
+                        changed = True
+
+                    if changed:
+                        db.commit()
+
+            except Exception:
+                db.rollback()
+                raise
+
             finally:
                 db.close()
 
@@ -342,6 +382,12 @@ def main():
                 continue
 
             prepared = prepare_event_for_database(event)
+
+            prepared["tags"] = extract_event_tags(
+                prepared.get("title"),
+                prepared.get("description"),
+            )
+
             event_id = save_event_to_database(prepared)
 
             if event_id is not None:

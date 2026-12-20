@@ -12,7 +12,12 @@ def normalize_turkish(value):
         return None
 
     value = unicodedata.normalize("NFC", value)
-    return value.replace("I", "ı").replace("İ", "i").casefold()
+    value = value.replace("I", "ı").replace("İ", "i").casefold()
+
+    # Remove redundant combining dots after lowercase i.
+    value = value.replace("i̇", "i")
+
+    return unicodedata.normalize("NFC", value)
 
 
 connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
