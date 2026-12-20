@@ -1,16 +1,21 @@
-
 @echo off
 setlocal
 
-REM Scriptin bulundugu backend klasorune gec
-cd /d "%~dp0"
+chcp 65001 > nul
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+set "PYTHONUNBUFFERED=1"
 
-REM Once backend icindeki sanal ortami dene
-if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" -m app.scrapers.biletix_scraper
-) else (
-    REM Sanal ortam yoksa PATH uzerindeki Python'u kullan
-    python -m app.scrapers.biletix_scraper
+cd /d "%~dp0" || exit /b 1
+
+set "PYTHON=%~dp0.venv\Scripts\python.exe"
+
+if not exist "%PYTHON%" (
+    echo Python virtual environment not found.
+    exit /b 1
 )
 
-endlocal
+"%PYTHON%" -m app.scraper_runner
+
+set "RESULT=%ERRORLEVEL%"
+endlocal & exit /b %RESULT%

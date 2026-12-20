@@ -116,3 +116,192 @@ Yöntem ve sonuçlar: `docs/oneri-degerlendirme.md`.
 
 `app/models/event.py` içindeki `Category` ve `Event` minimal sürümdür; Elifnaz kendi
 alanlarıyla genişletebilir.
+
+
+## Günlük otomatik veri güncelleme (Windows)
+
+Windows ortamında `run_scraper.bat` dosyası kullanılarak
+etkinlik verileri ve mekan koordinatları güncellenebilir.
+
+### Manuel çalıştırma
+
+Backend klasöründe PowerShell üzerinden:
+
+```powershell
+.\run_scraper.bat
+```
+
+Python sanal ortamının `backend/.venv` altında kurulmuş
+ve gerekli bağımlılıkların yüklenmiş olması gerekir.
+
+Güncelleme sırasıyla şu modülleri çalıştırır:
+
+1. Biletix scraper
+2. Devlet Opera ve Balesi scraper
+3. CSO Ada Ankara scraper
+4. Çankaya Belediyesi scraper
+5. Mekan koordinat güncellemesi
+
+Her çalışma için `logs/update_YYYYMMDD_HHMMSS.log`
+dosyası oluşturulur.
+
+UTF-8 karakter kodlaması ve anlık log yazımı desteklenir.
+Bir modül hata verdiğinde diğer modüller çalışmaya devam eder.
+
+Çıkış kodları:
+- `0`: Tüm modüller başarılı çıkış koduyla tamamlandı.
+- `1`: En az bir modül başarısız oldu.
+
+### Windows Görev Zamanlayıcısı ile otomatik çalıştırma
+
+Görev Zamanlayıcısı üzerinden aşağıdaki ayarlarla bir görev oluşturulur:
+
+- Görev adı: Ankara Event Discovery Scraper
+- Tetikleyici: Her gün saat 06:00
+- Program: `C:\Windows\System32\cmd.exe`
+- Bağımsız değişkenler: `/c ""C:\PROJE_YOLU\backend\run_scraper.bat""`
+- Başlangıç dizini: `C:\PROJE_YOLU\backend`
+- Kaçırılan görevi mümkün olan ilk zamanda çalıştır: Etkin
+- Bilgisayarı uyandır: Etkin
+- Pilde çalışmaya izin ver: Etkin
+- Görev zaten çalışıyorsa: Yeni örnek başlatma
+- Maksimum çalışma süresi: 1 saat
+
+`C:\PROJE_YOLU` her bilgisayarın kendi proje dizinine
+göre değiştirilmelidir.
+
+Mevcut görev ayarlarının değiştirilmesi için yönetici
+yetkisi gerekebilir.
+
+### Çalışma durumunu kontrol etme
+
+```powershell
+Get-ScheduledTaskInfo -TaskName "Ankara Event Discovery Scraper" |
+    Format-List LastRunTime, LastTaskResult, NextRunTime
+```
+
+`LastTaskResult: 0` başarılı çalışmayı ifade eder.
+Ayrıntılı sonuçlar ilgili log dosyasından kontrol edilmelidir.
+
+### Sınırlamalar
+
+- Güncelleme yerel `dev.db` veritabanı üzerinde çalışır.
+- Bilgisayar tamamen kapalıyken görev çalışamaz.
+- Interactive oturum ayarında kullanıcı oturumunun açık olması gerekir.
+- Uyku modundan uyandırma donanım ve güç ayarlarına bağlıdır.
+- APScheduler ile Windows Görev Zamanlayıcısı aynı
+  veritabanı üzerinde eş zamanlı kullanılmamalıdır.
+- Loglar ve yerel veritabanı yedekleri GitHub'a gönderilmemelidir.
+- Merkezi sunucu üzerinde otomatik güncelleme henüz
+  yapılandırılmamıştır.
+
+
+## Etkinlik görünürlüğü ve veri kalitesi
+
+Etkinlik listeleme API'sinde Ankara kapsamı ve veri kaynağı
+kontrolleri uygulanır.
+
+- Demo ve sentetik etkinlikler genel etkinlik listesinde gösterilmez.
+- Örnek kaynak bağlantısına sahip etkinlikler filtrelenir.
+- Manuel olmayan etkinliklerde boş olmayan bir kaynak bağlantısının bulunması gerekir.
+- Manuel olarak eklenen etkinlikler kaynak bağlantısı olmadan
+  görüntülenebilir.
+- Manuel etkinlikler de Ankara mekan filtresine tabidir.
+
+### Biletix mükerrer etkinlik kontrolü
+
+Etkinlik kayıtlarında öncelikle mevcut kaynak URL'si kontrol edilir.
+
+Kaynak URL'si değişmişse Biletix etkinlik kodu, başlangıç tarihi
+ve mekan kimliği birlikte değerlendirilir.
+
+- Aynı etkinliğin değişen URL nedeniyle yeniden kaydedilmesi önlenir.
+- Farklı tarihlerdeki ve mekanlardaki etkinlikler ayrı tutulur.
+- Birden fazla olası eşleşme bulunduğunda belirsiz kayıt işlemi
+  engellenir.
+- Mevcut fiyat bilgisi korunur ve eksik fiyat bilgisi tamamlanabilir.
+- Mevcut etkinliklerin kategori ve görsel bilgileri güncellenebilir.
+
+Bu mekanizma mevcut mükerrer kayıtları otomatik olarak silmez.
+Farklı kaynaklar arasındaki mükerrer kayıtların birleştirilmesi
+ayrı bir geliştirme konusudur.
+
+### Mekan normalizasyonu
+
+Biletix mekan eşleştirmesinde Türkçe karakter normalizasyonu,
+büyük-küçük harf dönüşümü ve gereksiz boşlukların temizlenmesi
+uygulanır.
+
+Mekan adı ve şehir bilgisi birlikte değerlendirilir.
+Mevcut mekanların eksik koordinat bilgileri tamamlanabilir.
+
+### Biletix çalışma raporu ve hata yönetimi
+
+Biletix etkinlik işleme döngüsü tamamlandığında aşağıdaki sayaçlar raporlanır:
+
+| Sayaç | Açıklama |
+|---|---|
+| Total | İncelenecek etkinlik URL sayısı |
+| Created | Yeni kaydedilen etkinlik sayısı |
+| Existing | Korunan veya güncellenen mevcut etkinlik sayısı |
+| Skipped | Filtreler nedeniyle atlanan etkinlik sayısı |
+| Failed | İşlenemeyen etkinlik sayısı |
+
+Ankara dışındaki, tarihi geçmiş veya gerekli tarih bilgileri
+eksik etkinlikler atlanır.
+
+Bağlantı, veri işleme ve veritabanı hatalarında ilgili etkinliğin
+kaynak URL'si loglanır. Yakalanan hatalardan sonra diğer
+etkinliklerin işlenmesine devam edilir.
+
+İstekler arasında iki saniyelik bekleme uygulanır.
+
+En az bir etkinlik başarısız olduğunda işlem sonunda RuntimeError
+oluşturulur. Beklenmedik boş sitemap sonucu da başarısız işlem
+olarak değerlendirilir.
+
+Bilinçli olarak limit=0 kullanılması bu kontrolden muaftır.
+
+Windows batch dosyası başarısız modülü loglar, kalan modülleri
+çalıştırır ve genel işlem sonucunu çıkış koduyla bildirir.
+
+### Test ve doğrulama
+
+Biletix testlerini çalıştırmak için:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_biletix_scraper.py -q
+```
+
+Tüm backend testlerini çalıştırmak için:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/ -q
+```
+
+20 Aralık 2026 tarihli doğrulama sonuçları:
+
+- Biletix testleri: 24/24 başarılı.
+- Tüm backend testleri: 136/136 başarılı.
+- Başarısız test sayısı: 0.
+- Python hata çıkış kodu: doğrulandı.
+- Windows batch başarı ve hata senaryoları: doğrulandı.
+- Hata sonrasında diğer modüllerin çalışması: doğrulandı.
+
+Scraper hata senaryoları kontrollü mock testleriyle,
+Windows batch davranışı ise geçici test kopyalarıyla doğrulanmıştır.
+
+Yeni geliştirmelerin canlı veri toplama ortamındaki bütünleşik
+çalışması ayrıca doğrulanmalıdır.
+
+### Bilinen sınırlamalar
+
+- Farklı kaynaklar arasındaki mükerrer etkinlikler henüz
+  otomatik olarak birleştirilmemektedir.
+- Mevcut mükerrer mekan ve etkinlik kayıtları otomatik silinmez.
+- Eş zamanlı kayıt işlemlerinde mükerrer kayıt oluşmaması
+  henüz garanti edilmemektedir.
+- Otomatik etiketlerin veritabanına kalıcı olarak kaydedilmesi
+  geliştirme aşamasındadır.
+- Diğer scraper modüllerinin dahili hata yönetimi ayrıca
+  değerlendirilmelidir.

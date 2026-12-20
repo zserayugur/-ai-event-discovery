@@ -54,14 +54,54 @@
 
         const start = new Date(e.start_date);
         const end = e.end_date ? new Date(e.end_date) : null;
-        const sameDay = end && end.toDateString() === start.toDateString();
+
+        const hasStart = !!e.start_date && !isNaN(start.getTime());
+        const hasEnd = hasStart && end && !isNaN(end.getTime()) && end > start;
+        const sameDay = hasEnd && end.toDateString() === start.toDateString();
+
+        const dateOptions = {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        };
+
+        const formatDate = (date) =>
+            date.toLocaleDateString("tr-TR", dateOptions);
+
         const facts = el("div", "facts");
+
         facts.append(
-            fact("Tarih", U.dayLabel(e.start_date) + (end && !sameDay ? ` – ${U.dayLabel(e.end_date)}` : "")),
-            fact("Saat", U.timeOf(start) + (end && sameDay && end > start ? ` – ${U.timeOf(end)}` : "")),
+            fact(
+                "Tarih",
+                hasStart
+                    ? formatDate(start) +
+                      (hasEnd && !sameDay ? ` – ${formatDate(end)}` : "")
+                    : "Belirtilmemiş"
+            ),
+            fact(
+                "Saat",
+                hasStart
+                    ? U.timeOf(start) +
+                      (hasEnd ? ` – ${U.timeOf(end)}` : "")
+                    : "Belirtilmemiş"
+            ),
             fact("Bölge", U.districtName(e.venue) || "Bilinmiyor"),
             fact("Ücret", price.text)
         );
+
+        if (e.venue) {
+            if (e.venue.city) {
+                facts.appendChild(fact("Şehir", e.venue.city));
+            }
+
+            if (e.venue.address) {
+                facts.appendChild(fact("Adres", e.venue.address));
+            }
+        }
+
+        if (e.source) {
+            facts.appendChild(fact("Kaynak", e.source));
+        }
         if (e.rating != null) {
             facts.appendChild(fact("Puan", `${e.rating.toFixed(1)}${e.rating_count ? ` (${e.rating_count} oy)` : ""}`));
         }
@@ -75,7 +115,12 @@
 
         const actions = el("div", "actions");
         const ticket = el("a", "btn btn-dark");
-        ticket.append(icon("ticket", "small"), el("span", null, e.source ? `Bilet al (${e.source})` : "Bilet al"));
+        ticket.append(
+            icon("ticket", "small"),
+            el("span", null, e.source
+                ? `Bilet / Etkinlik bilgisi (${e.source})`
+                : "Etkinliğin kaynak sayfasına git")
+        );
         if (e.source_url && /^https?:\/\//i.test(e.source_url)) {
             ticket.href = e.source_url;
             ticket.target = "_blank";

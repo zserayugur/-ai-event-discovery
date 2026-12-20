@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 T = TypeVar("T")
 
@@ -86,7 +86,26 @@ class VenueOut(BaseModel):
     longitude: float | None
 
 
-class EventSummaryOut(BaseModel):
+class EventTagsOut(BaseModel):
+    """Etiketleri sirali isim listesi olarak sunar."""
+
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def normalize_tags(cls, value):
+        if value is None:
+            return []
+
+        names = [
+            item if isinstance(item, str) else item.name
+            for item in value
+        ]
+
+        return sorted(set(names))
+
+
+class EventSummaryOut(EventTagsOut):
     """Favori ve öneri listelerinde kullanılan kısa etkinlik formatı.
     Elifnaz /events için kendi formatını belirleyince buna uyarlanacak."""
 
@@ -174,7 +193,7 @@ class EventUpdate(BaseModel):
     venue_id: int | None = Field(default=None, gt=0)
 
 
-class EventResponse(BaseModel):
+class EventResponse(EventTagsOut):
     model_config = ConfigDict(from_attributes=True)
 
     id: int

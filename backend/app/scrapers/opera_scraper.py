@@ -17,10 +17,10 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import requests
-from sqlalchemy import func
 
-from app.database import SessionLocal
+from app.database import SessionLocal, normalize_turkish
 from app.models import Category, Event, Venue
+from app.services.tag_service import enrich_event_tags
 from app.scrapers import biletinial
 
 API_URL = "https://apimain.operabale.gov.tr/v1/web/temsil/program/listele"
@@ -57,7 +57,18 @@ def classify(title: str) -> str:
 
 
 def get_or_create_category(db, name: str) -> int:
-    category = db.query(Category).filter(func.lower(Category.name) == name.casefold()).first()
+    name = " ".join(name.split())
+    normalized_name = normalize_turkish(name)
+
+    category = next(
+        (
+            item
+            for item in db.query(Category).order_by(Category.id).all()
+            if normalize_turkish(" ".join(item.name.split()))
+            == normalized_name
+        ),
+        None,
+    )
     if category:
         return category.id
     category = Category(name=name)
@@ -67,9 +78,23 @@ def get_or_create_category(db, name: str) -> int:
 
 
 def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> int:
-    venue = db.query(Venue).filter(
-        func.lower(Venue.name) == name.casefold(), func.lower(Venue.city) == city.casefold()
-    ).first()
+    name = " ".join(name.split())
+    city = " ".join(city.split())
+
+    normalized_name = normalize_turkish(name)
+    normalized_city = normalize_turkish(city)
+
+    venue = next(
+        (
+            item
+            for item in db.query(Venue).order_by(Venue.id).all()
+            if normalize_turkish(" ".join((item.name or "").split()))
+            == normalized_name
+            and normalize_turkish(" ".join((item.city or "").split()))
+            == normalized_city
+        ),
+        None,
+    )
     if venue:
         if venue.latitude is None and offer and offer.get("latitude") is not None:
             venue.latitude, venue.longitude = str(offer["latitude"]), str(offer["longitude"])
@@ -123,15 +148,20 @@ def save_event(db, item: dict) -> str:
             existing.rating, existing.rating_count = offer["rating"], offer["rating_count"]
             changed = True
         if changed:
+            enrich_event_tags(db, existing)
             db.commit()
             return "fiyat_tamamlandi"
+        if enrich_event_tags(db, existing):
+            db.commit()
+            return "etiket_guncellendi"
+
         return "zaten_kayitli"
 
     category_id = get_or_create_category(db, classify(title))
     venue_id = get_or_create_venue(db, (item.get("sahneAdi") or "Bilinmeyen Sahne").title(), "Ankara", offer)
     images = item.get("afisler") or []
 
-    db.add(Event(
+    new_event = Event(
         title=title,
         description=(item.get("eserKonu") or "").strip() or None,
         category_id=category_id,
@@ -145,7 +175,9 @@ def save_event(db, item: dict) -> str:
         source="Devlet Opera ve Balesi",
         source_url=source_url,
         image_url=images[0] if images else None,
-    ))
+    )
+    db.add(new_event)
+    enrich_event_tags(db, new_event)
     db.commit()
     return "eklendi"
 

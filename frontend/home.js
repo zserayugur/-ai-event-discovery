@@ -258,22 +258,63 @@
   $("districtSelect").addEventListener("change", (e) => { state.district = e.target.value; renderAll(); });
   $("dateSelect").addEventListener("change", (e) => { state.dateId = e.target.value; renderAll(); });
 
+
+  let searchRequestId = 0;
+
   async function runSearch(q) {
+    const requestId = ++searchRequestId;
+
     if (!q) {
       state.searchIds = null;
       state.parsed = null;
       renderParsed();
       return;
     }
+
     try {
-      const res = await Api.get("/search?" + new URLSearchParams({ q: q, limit: "100" }));
-      state.searchIds = new Set(res.data.map((e) => e.id));
-      state.parsed = res.meta && res.meta.parsed_filters;
+      const limit = 100;
+      const ids = new Set();
+
+      const fetchPage = (page) => Api.get(
+        "/search?" + new URLSearchParams({
+          q: q,
+          active_only: "true",
+          limit: String(limit),
+          page: String(page)
+        })
+      );
+
+      const first = await fetchPage(1);
+
+      if (requestId !== searchRequestId) return;
+
+      first.data.forEach((e) => ids.add(e.id));
+
+      const totalPages = Math.ceil(first.meta.total / limit);
+
+      for (let page = 2; page <= totalPages; page++) {
+        const res = await fetchPage(page);
+
+        if (requestId !== searchRequestId) return;
+
+        res.data.forEach((e) => ids.add(e.id));
+      }
+
+      state.searchIds = ids;
+      state.parsed = first.meta.parsed_filters;
+
     } catch (err) {
+      if (requestId !== searchRequestId) return;
+
+      state.searchIds = null;
+      state.parsed = null;
+
       toast(err.message || "Arama yapılamadı", true);
     }
+
     renderParsed();
   }
+
 
   function renderParsed() {
     const box = $("parsedHint");
@@ -966,14 +1007,22 @@
   }
 
   async function loadAllEvents() {
-    const from = startOfDay(new Date()).toISOString();
     const all = [];
+
     for (let page = 1; page <= 20; page++) {
-      const res = await Api.get("/search?" + new URLSearchParams({ date_from: from, limit: "100", page: String(page) }));
+      const res = await Api.get("/search?" + new URLSearchParams({
+        active_only: "true",
+        limit: "100",
+        page: String(page)
+      }));
+
       all.push(...res.data);
+
       if (all.length >= res.meta.total || !res.data.length) break;
     }
+
     all.forEach((e) => (e._district = districtOf(e.venue)));
+
     return all;
   }
 

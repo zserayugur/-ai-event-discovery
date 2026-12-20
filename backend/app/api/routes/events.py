@@ -1,12 +1,12 @@
-
-from datetime import datetime, timezone
-
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, func
 from app.schemas import EventCreate, EventUpdate, EventResponse
-from app.database import get_db
+from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
 from app.api.deps import require_admin
+from app.services.tag_service import enrich_event_tags
 router = APIRouter(prefix="/events", tags=["Events"])
 
 
@@ -42,13 +42,42 @@ def get_events(
     db: Session = Depends(get_db)
 ):
 
-    query = db.query(Event)
 
-    if search:
-        query = query.filter(
-            Event.title.ilike(f"%{search}%")
-        )
+    now = datetime.now()
 
+    query = db.query(Event).filter(
+        Event.venue.has(Venue.city.ilike("Ankara")),
+        ~func.lower(
+            func.trim(func.coalesce(Event.source, ""))
+        ).in_(["demo", "sentetik"]),
+        or_(
+            Event.source_url.is_(None),
+            ~Event.source_url.ilike("%example.com%"),
+        ),
+        or_(
+            func.lower(func.trim(Event.source)) == "manual",
+            and_(
+                Event.source_url.is_not(None),
+                func.trim(Event.source_url) != "",
+            ),
+        ),
+    )
+
+
+    if search and search.strip():
+        normalized_search = normalize_turkish(search.strip())
+
+        if db.get_bind().dialect.name == "sqlite":
+            query = query.filter(
+                func.normalize_turkish(Event.title).contains(
+                    normalized_search,
+                    autoescape=True
+                )
+            )
+        else:
+            query = query.filter(
+                Event.title.ilike(f"%{search.strip()}%")
+            )
     if category:
         query = query.filter(
             Event.category.has(name=category)
@@ -63,13 +92,18 @@ def get_events(
     # zaten kayıtlı bir etkinlik geçmişe düştüğünde satırı silmiyor (sadece yeni
     # eklerken geçmişi atlıyor), bu yüzden burada filtrelemek gerekiyor.
     if not include_past:
-        query = query.filter(Event.start_date >= datetime.now(timezone.utc))
+        query = query.filter(
+            or_(
+                Event.end_date >= now,
+               (Event.end_date.is_(None)) & (Event.start_date >= now),
+            )
+       )
 
     total = query.count()
 
     events = (
      query
-     .order_by(Event.start_date.asc())
+     .order_by(Event.start_date.asc(), Event.id.asc())
      .offset((page - 1) * limit)
      .limit(limit)
      .all()
@@ -87,6 +121,7 @@ def get_events(
                 "title": event.title,
                 "description": event.description,
                 "category": event.category.name,
+                "tags": sorted(tag.name for tag in event.tags),
                 "start_date": event.start_date,
                 "end_date": event.end_date,
                 "price": event.price,
@@ -131,6 +166,7 @@ def get_event_detail(
             "title": event.title,
             "description": event.description,
             "category": event.category.name,
+            "tags": sorted(tag.name for tag in event.tags),
             "start_date": event.start_date,
             "end_date": event.end_date,
             "price": event.price,
@@ -183,9 +219,15 @@ def create_event(
             detail="Bitis tarihi baslangic tarihinden sonra olmalidir."
         )
 
-    new_event = Event(**event_data.model_dump())
+    event_values = event_data.model_dump()
+
+    if not (event_values.get("source") or "").strip():
+        event_values["source"] = "manual"
+
+    new_event = Event(**event_values)
 
     db.add(new_event)
+    enrich_event_tags(db, new_event)
     db.commit()
     db.refresh(new_event)
 
@@ -261,6 +303,9 @@ def update_event(
     for field, value in update_data.items():
         setattr(event, field, value)
 
+    if {"title", "description", "category_id"} & update_data.keys():
+        enrich_event_tags(db, event)
+
     db.commit()
     db.refresh(event)
 
@@ -284,4 +329,3 @@ def delete_event(
 
     db.delete(event)
     db.commit()
-

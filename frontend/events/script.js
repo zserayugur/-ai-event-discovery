@@ -12,10 +12,19 @@ function buildEventCard(event) {
 
     const thumb = U.thumb(event, "event-thumb");
     const date = new Date(event.start_date);
-    const badge = U.el("span", "date-badge");
-    badge.append(U.el("b", null, String(date.getDate())), U.el("span", null, date.toLocaleDateString("tr-TR", { month: "short" })));
-    thumb.appendChild(badge);
 
+    if (event.start_date && !isNaN(date.getTime())) {
+        const badge = U.el("span", "date-badge");
+
+        badge.append(
+            U.el("b", null, String(date.getDate())),
+            U.el("span", null, date.toLocaleDateString("tr-TR", {
+                month: "short"
+            }))
+        );
+
+        thumb.appendChild(badge);
+    }
     const body = U.el("div", "event-body");
     const top = U.el("div", "ev-top");
     const tag = U.el("span", "event-tag");
@@ -34,7 +43,35 @@ function buildEventCard(event) {
     const title = U.el("h3", null, event.title);
 
     const when = U.el("p", "ev-meta");
-    when.append(U.icon("clock"), U.el("span", null, U.dateLabel(event.start_date)));
+
+    const startDate = new Date(event.start_date);
+    const endDate = event.end_date ? new Date(event.end_date) : null;
+
+    const hasStart = !!event.start_date && !isNaN(startDate.getTime());
+    const hasEnd = hasStart && endDate &&
+        !isNaN(endDate.getTime()) && endDate > startDate;
+
+    let dateText = "Tarih belirtilmemiş";
+
+    if (hasStart) {
+        dateText = U.dateLabel(event.start_date);
+
+        if (hasEnd) {
+            const sameDay =
+                startDate.toDateString() === endDate.toDateString();
+
+            if (sameDay) {
+                dateText += ` – ${U.timeOf(endDate)}`;
+            } else {
+                dateText += ` – ${U.dateLabel(event.end_date)}`;
+            }
+        }
+    }
+
+    when.append(
+        U.icon("clock"),
+        U.el("span", null, dateText)
+    );
     const where = U.el("p", "ev-meta");
     const place = [event.venue ? event.venue.name : "Mekân belirtilmemiş", U.districtName(event.venue)].filter(Boolean).join(" · ");
     where.append(U.icon("map-pin"), U.el("span", null, place));
@@ -119,9 +156,22 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
 
     } catch (error) {
         console.error("Etkinlikler alınamadı:", error);
-        if (!append) {
+
+        if (append) {
+            pagination.page = Math.max(1, pagination.page - 1);
+            loadMoreButton.hidden = false;
+
+            alert("Daha fazla etkinlik yüklenemedi. Lütfen tekrar deneyin.");
+        } else {
+            loadMoreButton.hidden = true;
             container.textContent = "";
-            container.appendChild(emptyBox("Etkinlikler yüklenemedi", "Sunucuya ulaşılamadı, biraz sonra tekrar dene."));
+
+            container.appendChild(
+                emptyBox(
+                    "Etkinlikler yüklenemedi",
+                    "Sunucuya ulaşılamadı, biraz sonra tekrar dene."
+                )
+            );
         }
     }
 }

@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, inspect, text
 
 from app.core.schema_upgrade import upgrade_schema
 from app.database import SessionLocal
-from app.models import Category, Event, User
+from app.models import Category, Event, User, Venue
 from scripts import make_admin
 
 START = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
@@ -127,3 +127,55 @@ def test_upgrade_schema_adds_column_to_old_db(tmp_path):
     assert "is_admin" in cols
     with engine.connect() as conn:
         assert conn.execute(text("SELECT email, is_admin FROM users")).one() == ("eski@example.com", 0)
+
+def test_admin_manual_event_visible_without_source_url(
+    client, category_id
+):
+    headers = register(client, "admin@example.com")
+    set_admin("admin@example.com")
+
+    db = SessionLocal()
+
+    try:
+        venue = Venue(
+            name="Test Ankara Mekani",
+            city="Ankara",
+        )
+
+        db.add(venue)
+        db.commit()
+        venue_id = venue.id
+
+    finally:
+        db.close()
+
+    created = client.post(
+        "/api/events",
+        json={
+            "title": "Manual Event Test",
+            "category_id": category_id,
+            "venue_id": venue_id,
+            "start_date": START,
+        },
+        headers=headers,
+    )
+
+    assert created.status_code == 201
+
+    event = created.json()
+
+    assert event["source"] == "manual"
+    assert event["source_url"] is None
+
+    response = client.get(
+        "/api/events",
+        params={"search": "Manual Event Test"},
+    )
+
+    assert response.status_code == 200
+
+    ids = {
+        item["id"] for item in response.json()["data"]
+    }
+
+    assert event["id"] in ids

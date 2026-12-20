@@ -317,3 +317,328 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Otomatik çalıştırmanın ortak sunucu ortamına taşınması.
 - Etkinlik kategorilerinin iyileştirilmesi (ör. Çizmeli Kedi).
 - Etkinlik detay sayfası tasarımının tamamlanması.
+
+---
+
+### 10 Aralık 2026 · Elifnaz
+
+**Etkinlik kategorilerinin iyileştirilmesi**
+- Biletix scraper'ına tiyatro ve atölye sınıflandırma kuralları eklendi.
+- Çizmeli Kedi etkinliğinin kategorisi Diğer'den Tiyatro'ya güncellendi.
+- Resim – Moonlight ve Resim – Van Gogh'un Sonbahar Evi etkinlikleri Atölye olarak sınıflandırıldı.
+- Resim – Horse Klimt etkinliği Atölye kategorisiyle veritabanına eklendi.
+- Mevcut etkinliklerin kategorilerini güncelleme mekanizması kontrol edildi.
+
+**Otomatik etiketleme düzeltmeleri**
+- Nurettin Rençber konserinin mekân adından kaynaklanan yanlış Tiyatro etiketi düzeltildi.
+- Çizmeli Kedi etkinliğinin Çocuk ve Tiyatro etiketleri doğrulandı.
+- Cyrano de Bergerac etkinliğinde tekrarlanan Tiyatro etiketi sorunu giderildi.
+- Tiyatro etiketleri için daha belirgin anahtar kelime kuralları oluşturuldu.
+
+**Testler ve doğrulama**
+- `tests/test_biletix_scraper.py` dosyası oluşturuldu.
+- Kategori ve etiketleme için 7 yeni otomatik test eklendi.
+- 7 scraper testinin tamamı başarıyla geçti.
+- Toplam 64 backend testi başarıyla geçti.
+- Çizmeli Kedi'nin Tiyatro kategorisi veritabanından doğrulandı.
+
+**Önceki görevlerin durumu**
+- Gerçek Ankara etkinliklerinin toplanması: Tamamlandı (8 Aralık).
+- Scraper'ın günlük otomatik çalıştırılması: Yerel Windows ortamında kuruldu ve test edildi (8 Aralık).
+- Etkinlik listeleme ve detay sayfalarının ilk sürümleri: Tamamlandı (3 Aralık).
+- Etkinlik kategorilerinin iyileştirilmesi: İlk düzeltmeler tamamlandı (10 Aralık).
+- Yanlış Tiyatro etiketinin düzeltilmesi: Tamamlandı (10 Aralık).
+
+**Devam edilecek işler**
+- Atölye kategorisinin frontend filtrelerinde kontrol edilmesi.
+- Etkinlik detay sayfasının tasarımının geliştirilmesi.
+- Frontend'in diğer ekip modülleriyle birleştirilmesi.
+- Ankara etkinlik kaynaklarının genişletilmesi.
+- Otomatik scraper'ın ortak sunucu ortamına taşınması.
+- Kategori ve etiket kurallarının farklı etkinliklerle genişletilmesi.
+
+### 11 Aralık 2026 · Elifnaz
+
+**Çankaya Belediyesi scraper geliştirmesi**
+- `backend/app/scrapers/cankaya_scraper.py` dosyası eklendi.
+- Çankaya Belediyesi etkinliklerinin toplanması ve veritabanına aktarılması sağlandı.
+- Kaynak URL üzerinden mükerrer etkinlik kontrolü uygulandı.
+- Yeni, mevcut, atlanan ve hatalı etkinlikler için raporlama eklendi.
+
+**Scraper hata yönetimi**
+- `backend/run_scraper.bat` güncellendi.
+- Biletix scraper hata verse bile Çankaya scraper'ın çalışmaya devam etmesi sağlandı.
+- Başarılı çalışmada `0`, hata durumunda `1` çıkış kodu döndürülmesi sağlandı.
+- Çankaya scraper'a kayıt ve tarama hatalarını raporlama mekanizması eklendi.
+
+**Otomatik çalıştırma**
+- Windows Görev Zamanlayıcı geçmiş kayıtları etkinleştirildi.
+- Pil kullanımına geçildiğinde görevin durdurulması ayarı kapatıldı.
+- Günlük 12.00 zamanlaması doğrulandı.
+- Terminal üzerinden scraper çalıştırması başarıyla tamamlandı.
+- Windows Görev Zamanlayıcı testinde `1` hata kodu alındı; nedeni araştırılıyor.
+
+**Testler**
+- Çankaya scraper'ın başarılı çalışma, kayıt hatası ve tarama hatası senaryoları test edildi.
+- Batch dosyasının başarı ve hata çıkış kodları doğrulandı.
+- Çankaya kaynağındaki 10 mevcut etkinliğin tekrar kaydedilmediği kontrol edildi.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Commit: `660af82`
+- Biletix scraper, Çankaya scraper, testler ve batch dosyası commit edildi.
+
+**Devam edilecek işler**
+- Windows Görev Zamanlayıcı hatasının giderilmesi.
+- Atölye kategorisinin frontend filtrelerinde kontrol edilmesi.
+- Etkinlik detay sayfasının geliştirilmesi.
+- Ekip modülleriyle entegrasyonun tamamlanması.
+
+---
+### 13 Aralık 2026 · Elifnaz
+
+**Gerçek etkinlik verilerinin entegrasyonu**
+- Biletix ve Çankaya Belediyesi scraper'ları geliştirildi.
+- Çankaya Belediyesi'nden yeni etkinlikler veritabanına aktarıldı.
+- Etkinlik API'sine Ankara konumu, geçerli kaynak URL'si ve etkinlik tarihine dayalı filtreleme uygulandı.
+- Geçmiş veya geçersiz kaynak bağlantısına sahip etkinliklerin listelenmesi engellendi.
+- Etkinlik listeleme sayfasında 9 gerçek etkinliğin başarıyla görüntülendiği doğrulandı.
+
+**Frontend geliştirmeleri**
+- `frontend/events/script.js` dosyasında etkinlik kartları düzenlendi.
+- Başlangıç ve bitiş tarihi bulunan etkinlikler için tarih aralığı gösterimi eklendi.
+- Etkinlik görsellerinin ve bilgilerinin API üzerinden doğru şekilde görüntülendiği kontrol edildi.
+- Ana sayfadaki etkinlik sorgularından birine `live_only=true` parametresi eklendi.
+
+**Otomatik etkinlik güncelleme sistemi**
+- `backend/app/scheduler.py` dosyası oluşturuldu.
+- APScheduler kullanılarak 6 saatlik etkinlik güncelleme zamanlaması tanımlandı.
+- Biletix ve Çankaya scraper'larının sıralı çalışması sağlandı.
+- Scraper'lardan biri hata verdiğinde diğerinin çalışmaya devam etmesini sağlayan hata yönetimi eklendi.
+- Zamanlayıcı yapılandırması ve hata toleransı test edildi.
+
+**API ve testler**
+- Arama API'sine isteğe bağlı `live_only` parametresi eklendi.
+- Mevcut arama testleriyle uyumluluk korundu.
+- `python -m pytest -q` sonucunda 77 test başarıyla tamamlandı.
+- Etkinlik API'sinin HTTP 200 yanıtı verdiği doğrulandı.
+- `git diff --check` ile kod biçim kontrolü başarıyla tamamlandı.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Değişiklikler yerel ortamda hazırlandı.
+- Yeni commit ve push henüz yapılmadı.
+
+**Devam edilecek işler**
+- Ana sayfa, arama, harita ve takvim modüllerinin canlı veri entegrasyonunu ekip ile doğrulamak.
+- Otomatik güncelleme sisteminin sürekli çalışacağı ortamı yapılandırmak.
+- Değişiklikleri gözden geçirerek GitHub'a göndermek.
+- Ekip modülleriyle son entegrasyon kontrollerini tamamlamak.
+
+
+---
+
+### 19 Aralık 2026 · Elifnaz
+
+**GitHub ve ekip entegrasyonu**
+- `origin/main` üzerindeki güncel ekip geliştirmeleri `feature/event-discovery` branch'ine entegre edildi.
+- Birleştirme çakışmaları giderildi ve mevcut yerel geliştirmeler korundu.
+- Güncel veritabanı yapısı ve etkinlik API'si kontrol edildi.
+
+**Etkinlik arama ve filtreleme**
+- Etkinlik listeleme sayfasındaki arama sorunları giderildi.
+- SQLite için Türkçe karakter normalizasyonu geliştirildi.
+- Türkçe büyük/küçük harf duyarsız arama desteği sağlandı.
+- Geçmiş, devam eden ve gelecekteki etkinliklerin filtrelenmesi düzenlendi.
+- Arama API'sine isteğe bağlı `active_only` parametresi eklendi.
+- Mevcut API davranışı ve doğal dil aramasıyla geriye dönük uyumluluk korundu.
+
+**Ana sayfa entegrasyonu**
+- Ana sayfadaki arama çubuğunun Türkçe karakter desteği düzeltildi.
+- Ana sayfanın etkinlik havuzu ve arama sorguları aynı aktif etkinlik filtresine bağlandı.
+- Devam eden etkinliklerin arama sonuçlarında görüntülenmesi sağlandı.
+- Arama sonuç sayısı ile görüntülenen etkinlikler arasındaki tespit edilen tutarsızlık giderildi.
+
+**Frontend geliştirmeleri**
+- Etkinlik detay sayfasına etkinlik görseli desteği eklendi.
+- Başlangıç ve bitiş tarihlerinin gösterimi düzenlendi.
+- Orijinal etkinlik kaynağına yönlendirme butonu geliştirildi.
+- Etkinlik listeleme sayfasına sayfalama ve daha fazla etkinlik yükleme mekanizması eklendi.
+- API bağlantı hatalarında kullanıcıya hata mesajı gösterilmesi sağlandı.
+- Ek etkinlik yükleme hatalarında mevcut kartların korunması sağlandı.
+
+**Testler ve kalite kontrolü**
+- Etkinlik listeleme, arama, kategori filtreleme, sayfalama ve detay API'si test edildi.
+- Türkçe karakter ve aktif etkinlik filtreleri için 9 yeni arama regresyon testi eklendi.
+- Arama testleri: 22/22 başarılı.
+- Tüm backend testleri: 100/100 başarılı.
+- Backend test süresi: 28,82 saniye.
+- Starlette/AnyIO kaynaklı bir deprecation uyarısı gözlemlendi; başarısız test bulunmuyor.
+- Manuel frontend arama testleri başarıyla tamamlandı.
+- `git diff --check` kontrolünde tespit edilen gereksiz boşluklar temizlendi.
+
+**Git**
+- Branch: `feature/event-discovery`
+- Güncel geliştirmeler yerel ortamda tamamlandı.
+- Commit, push ve Pull Request işlemleri bekliyor.
+- Geçici test veritabanı Git kapsamına alınmayacak.
+
+**Tespit edilen ek sorunlar ve devam edilecek işler**
+- Ana sayfadaki yatay etkinlik kaydırma bileşeninin sayfa göstergesi güncellenmiyor.
+- Doğal dil aramasında hafta sonu tarih aralığının gösteriminde saat dilimi kaynaklı olabilecek tutarsızlık bulunuyor.
+- Aktif etkinlik filtrelemesinin saat dilimi sınır durumları ayrıca doğrulanmalı.
+- Ana sayfadaki geniş kapsamlı aramaların 100 kayıt sınırı değerlendirilmeli.
+- İlgili ekip üyeleriyle kalan frontend ve entegrasyon sorunları paylaşılmalı.
+- Otomatik scraper sisteminin sürekli çalışacağı ortam ayrıca doğrulanmalı.
+- Son Git kontrollerinin ardından değişiklikler Pull Request üzerinden ekibe sunulmalı.
+
+
+---
+
+### 19 Aralık 2026 · Elifnaz — Windows Otomatik Veri Güncelleme
+
+**Ekip entegrasyonu ve admin yetkilendirme**
+- Güncel `origin/main` değişiklikleri `feature/event-discovery` branch'ine entegre edildi.
+- Etkinlik ekleme, düzenleme ve silme işlemlerindeki admin yetkilendirme değişiklikleri kontrol edildi.
+- Admin yetkilendirme testleri: 8/8 başarılı.
+- Tüm backend testleri: 108/108 başarılı (30,13 saniye).
+- Yerel veritabanında `users.is_admin` sütununun mevcut olduğu doğrulandı.
+
+**Windows otomatik veri güncelleme sistemi**
+- `backend/run_scraper.bat` dosyası genişletildi.
+- Biletix, Devlet Opera ve Balesi, CSO Ada Ankara ve Çankaya Belediyesi scraper'ları ortak güncelleme akışına dahil edildi.
+- Mekan koordinatlarını tamamlayan `scripts.geocode_venues` modülü güncelleme akışına eklendi.
+- Python yorumlayıcısının doğrudan proje sanal ortamından çalıştırılması sağlandı.
+- Tarih ve saat bazlı log dosyaları oluşturuldu.
+- Modüllerden biri hata verdiğinde diğerlerinin çalışmaya devam etmesi sağlandı.
+- Başarısız modüller için sıfırdan farklı çıkış kodu üretildi.
+- Windows kaynaklı UnicodeEncodeError sorunu UTF-8 yapılandırmasıyla giderildi.
+- Python çıktı tamponlaması kapatılarak canlı log takibi sağlandı.
+
+**Windows Görev Zamanlayıcısı**
+- Mevcut Ankara Event Discovery Scraper görevi güncellendi.
+- Günlük çalışma saati 12:00'dan 06:00'a alındı.
+- Kaçırılan görevlerin uygun koşullarda telafi edilmesi doğrulandı.
+- Aynı zamanlanmış görevin eş zamanlı çalışması engellendi.
+- Pilde çalışma ve uyku modundan uyandırma ayarları kontrol edildi.
+
+**Canlı testler ve veri bütünlüğü**
+- Güncelleme öncesinde SQLite veritabanı yedeklendi.
+- Beş güncelleme modülünün tamamı başarıyla çalıştırıldı.
+- Windows Görev Zamanlayıcısı üzerinden bütünleşik çalışma testi tamamlandı.
+- LastTaskResult: 0.
+- Bütünleşik çalışma süresi: yaklaşık 18 dakika 50 saniye.
+- Etkinlik sayısı: 477 -> 602.
+- Net etkinlik artışı: 125.
+- Toplam mekan sayısı: 82.
+- Koordinatı bulunan mekan sayısı: 80.
+- Veritabanı bütünlük kontrolü: başarılı.
+- Foreign key ihlali: 0.
+- Git diff kontrolü: başarılı.
+
+**Bilinen sınırlamalar**
+- Emaar Akvaryum ve CSO Ada Ana Salon mekanlarının koordinatları bulunamadı.
+- Windows otomatik güncellemesi yerel bilgisayar ve açık kullanıcı oturumuna bağlıdır.
+- Merkezi sunucu üzerinde sürekli çalışan bir zamanlayıcı henüz yapılandırılmamıştır.
+- Scraper çıkış kodları başarılı olsa da kaynak verilerinin doğruluğu ayrıca değerlendirilmelidir.
+- APScheduler ve Windows Görev Zamanlayıcısı aynı veritabanı için eş zamanlı kullanılmamalıdır.
+
+**Git ve devam edilecek işler**
+- Branch: `feature/event-discovery`.
+- Windows güncelleme geliştirmeleri yerel ortamda tamamlandı.
+- Log, yedek ve test veritabanı dosyaları Git kapsamına alınmayacak.
+- Otomatik etiketleme geliştirmeleri geçici olarak stash içerisinde korunmaktadır.
+- Dokümantasyon ve Git işlemlerinden sonra etiketleme çalışmalarına devam edilecektir.
+
+---
+
+### 20 Aralık 2026 · Elifnaz — Etkinlik Veri Kalitesi ve Scraper Güvenilirliği
+
+**Etkinlik görünürlüğü**
+- Etkinlik listeleme API'sinde kaynak bilgisi kontrolleri geliştirildi.
+- Demo ve sentetik etkinliklerin listelenmesi engellendi.
+- Örnek kaynak bağlantısına sahip etkinlikler filtrelendi.
+- Kaynak bağlantısı bulunmayan scraper kayıtları filtrelendi.
+- Manuel etkinliklerin kaynak bağlantısı olmadan görüntülenmesi sağlandı.
+- Ankara mekan filtresi korundu.
+- Etkinlik görünürlüğü için 12 yeni regresyon testi eklendi.
+- Manuel etkinlik görünürlüğü için 1 yeni admin testi eklendi.
+
+**Çankaya Belediyesi veri kaynakları**
+- HTML tabanlı ve bilet API tabanlı scraper yapıları karşılaştırıldı.
+- HTML scraper içerisindeki Türkçe karakter sorunları giderildi.
+- Salt okunur veri toplama testinde 43 etkinlik incelendi.
+- 38 geçerli etkinlik, 5 atlanan etkinlik ve 0 başarısız işlem tespit edildi.
+- İki kaynak arasında saat dilimi farklılığı tespit edildi.
+- Ortak scraper entegrasyonu ekip koordinasyonuna bırakıldı.
+
+**Biletix mükerrer etkinlik kontrolü**
+- Ortak etkinlik eşleştirme fonksiyonu geliştirildi.
+- Kaynak URL'si üzerinden mevcut kayıt kontrolü korundu.
+- Değişen URL'ler için etkinlik kodu, başlangıç tarihi ve mekan kimliği birlikte değerlendirildi.
+- Farklı tarih, etkinlik kodu, mekan ve kaynaklara ait kayıtların ayrı tutulması test edildi.
+- Belirsiz etkinlik eşleşmelerinde kayıt işlemi engellendi.
+- Mevcut fiyat bilgisinin korunması doğrulandı.
+- Mükerrer etkinlik kontrolü için 6 yeni kalıcı test eklendi.
+
+**Mekan normalizasyonu**
+- Türkçe karakterlere duyarlı mekan adı ve şehir eşleştirmesi geliştirildi.
+- Büyük-küçük harf ve gereksiz boşluk farklılıkları giderildi.
+- Mevcut mekanların eksik koordinatlarının tamamlanması test edildi.
+- Farklı mekan ve şehirlerin ayrı tutulması doğrulandı.
+- Mekan eşleştirmesi için 5 yeni kalıcı test eklendi.
+- Mevcut veritabanında Opera kaynaklı 8 eşleşen mekan kaydı tespit edildi.
+- Mevcut kayıtlar üzerinde silme veya birleştirme işlemi yapılmadı.
+
+**Biletix scraper hata yönetimi**
+- Total, Created, Existing, Skipped ve Failed sayaçları eklendi.
+- Güncelleme sonu sonuç raporu geliştirildi.
+- Başarısız etkinliklerin kaynak URL'leri loglanmaya başlandı.
+- Bağlantı, veri işleme ve SQLAlchemy hataları için hata yönetimi geliştirildi.
+- Yakalanan hatalardan sonra diğer etkinliklerin işlenmesi sağlandı.
+- İstekler arasındaki iki saniyelik bekleme mekanizması korundu.
+- Başarısız etkinlik bulunduğunda RuntimeError üretilmesi sağlandı.
+- Beklenmedik boş sitemap sonucu hata olarak değerlendirildi.
+- Bilinçli limit=0 kullanımı desteklendi.
+- Çalışma ve hata yönetimi için 4 yeni kalıcı test eklendi.
+
+**Windows güncelleme sistemi doğrulaması**
+- Python hata çıkış kodunun 1 olduğu doğrulandı.
+- Windows batch dosyasının geçici kopyalarıyla kontrollü testler gerçekleştirildi.
+- Başarılı çalışma senaryosunda çıkış kodu 0 olarak doğrulandı.
+- Başarısız çalışma senaryosunda çıkış kodu 1 olarak doğrulandı.
+- Biletix başarısız olduğunda diğer modüllerin çalışmaya devam ettiği doğrulandı.
+- Başarısız modül ve işlem bitiş logları kontrol edildi.
+- Kontrollü testlerde gerçek kaynaklara istek gönderilmedi ve mevcut veritabanı değiştirilmedi.
+
+**Testler ve kalite kontrolü**
+- Önceki backend test sayısı: 108.
+- Yeni eklenen kalıcı test sayısı: 28.
+- Biletix testleri: 24/24 başarılı.
+- Biletix test süresi: 0,80 saniye.
+- Tüm backend testleri: 136/136 başarılı.
+- Backend test süresi: 183,25 saniye.
+- Başarısız test sayısı: 0.
+- Starlette/AnyIO kaynaklı bir deprecation uyarısı gözlemlendi.
+- Git diff kontrolünde tespit edilen gereksiz satır sonu boşluğu giderildi.
+- Backend README dosyası güncellendi.
+
+**Git**
+- Branch: feature/event-discovery.
+- Geliştirmeler yerel çalışma ortamında tamamlandı.
+- Son Git kontrolü, commit ve push işlemleri bekliyor.
+- Geçici test veritabanı Git kapsamına alınmayacak.
+- Otomatik etiketleme geliştirmeleri stash içerisinde korunmaktadır.
+
+**Bilinen sınırlamalar ve devam edilecek işler**
+- Yeni scraper geliştirmelerinin canlı ortamda doğrulanması.
+- Otomatik etiketleme geliştirmelerinin stash üzerinden geri yüklenmesi.
+- Etiketlerin veritabanına kalıcı olarak kaydedilmesi.
+- Kategori sınıflandırma kurallarının geliştirilmesi.
+- Etiketlerin API ve frontend entegrasyonunun tamamlanması.
+- Çankaya veri kaynakları arasındaki saat dilimi farkının giderilmesi.
+- Ortak scraper ve zamanlayıcı kararlarının ekip ile netleştirilmesi.
+- Mevcut mükerrer mekan ve etkinlik kayıtlarının güvenli şekilde değerlendirilmesi.
+- Farklı kaynaklar arasındaki mükerrer etkinlik kontrolünün geliştirilmesi.
+- Eş zamanlı kayıt işlemlerinin ayrıca değerlendirilmesi.
+- Son canlı sistem ve frontend kontrollerinin gerçekleştirilmesi.

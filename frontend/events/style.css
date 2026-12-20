@@ -295,6 +295,7 @@ html[data-theme="dark"] .pill.rating { background: #3D3220; color: #E8C97A; }
     color: var(--ink);
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -310,6 +311,7 @@ html[data-theme="dark"] .pill.rating { background: #3D3220; color: #E8C97A; }
     line-height: 1.5;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -448,3 +450,8 @@ html[data-theme="dark"] .pill.rating { background: #3D3220; color: #E8C97A; }
 .thumb-ph.is-big .thumb-ph-label { font-size: 13px; }
 .rel-thumb { position: relative; }
 .rel-thumb .thumb-ph img.thumb-ph-mark { width: 55%; }
+
+/* Son sayfada daha fazla göster butonunu gizle */
+#load-more-button[hidden] {
+    display: none;
+}

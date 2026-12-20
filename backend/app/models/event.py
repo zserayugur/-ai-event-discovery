@@ -6,10 +6,16 @@ listeleme işinde venues, tags ve diğer alanlarla genişletebilir.
 """
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 from app.models.user import _now
+from app.models.tag import Tag, event_tags
+
+if TYPE_CHECKING:
+    from app.models.venue import Venue
 
 
 class Category(Base):
@@ -49,3 +55,8 @@ class Event(Base):
         index=True
     )
     venue: Mapped["Venue | None"] = relationship("Venue")
+
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=event_tags,
+        lazy="selectin",
+    )
