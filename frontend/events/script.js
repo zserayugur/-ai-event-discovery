@@ -77,6 +77,7 @@ function buildEventCard(event) {
     where.append(U.icon("map-pin"), U.el("span", null, place));
 
     body.append(top, title, when, where);
+    window.EventTags.append(body, event.tags);
 
     if (event.description) {
         body.appendChild(U.el("p", "event-desc", event.description));

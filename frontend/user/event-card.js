@@ -114,6 +114,11 @@
             meta.textContent = parts.join(" · ");
             body.append(top, title, meta, actions);
         }
+        if (window.EventTags) {
+            const tags = window.EventTags.create(event.tags);
+            if (tags) body.insertBefore(tags, actions);
+        }
+
         card.append(thumb, body);
 
         return { element: card, body: body, actions: actions };
