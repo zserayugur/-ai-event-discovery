@@ -679,3 +679,202 @@ def test_scraper_zero_limit_is_allowed(
     details_mock.assert_not_called()
 
     assert "STATUS: SUCCESS" in capsys.readouterr().out
+
+# Biletix image extraction tests
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (
+            "https://example.com/event.jpg",
+            "https://example.com/event.jpg",
+        ),
+        (
+            "  https://example.com/event.jpg  ",
+            "https://example.com/event.jpg",
+        ),
+        (
+            [
+                "invalid-image",
+                "https://example.com/event.jpg",
+            ],
+            "https://example.com/event.jpg",
+        ),
+        (
+            {"url": "https://example.com/event.jpg"},
+            "https://example.com/event.jpg",
+        ),
+        (
+            {"contentUrl": "https://example.com/event.jpg"},
+            "https://example.com/event.jpg",
+        ),
+        (
+            [{"url": "https://example.com/event.jpg"}],
+            "https://example.com/event.jpg",
+        ),
+        (
+            "HTTPS://example.com/event.jpg",
+            "HTTPS://example.com/event.jpg",
+        ),
+    ],
+)
+def test_extract_valid_event_image(value, expected):
+    assert biletix_scraper._first_image(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        [],
+        {},
+        "invalid-image",
+        "ftp://example.com/event.jpg",
+        "javascript:alert(1)",
+        {"url": "invalid-image"},
+    ],
+)
+def test_extract_invalid_event_image(value):
+    assert not biletix_scraper._first_image(value)
+
+# Biletix image persistence tests
+
+def test_new_event_image_is_saved(
+    scraper_test_db, sample_biletix_event
+):
+    test_session, _ = scraper_test_db
+    image_url = "https://example.com/event.jpg"
+
+    event_data = {
+        **sample_biletix_event,
+        "image_url": image_url,
+    }
+
+    event_id = biletix_scraper.save_event_to_database(
+        event_data
+    )
+
+    assert event_id is not None
+
+    with test_session() as db:
+        event = db.get(Event, event_id)
+        assert event.image_url == image_url
+        assert db.query(Event).count() == 1
+
+
+@pytest.mark.parametrize(
+    "new_image",
+    [
+        "https://example.com/new.jpg",
+        "http://example.com/new.jpg",
+        "HTTPS://example.com/new.jpg",
+    ],
+)
+def test_existing_event_image_is_updated(
+    scraper_test_db, sample_biletix_event, new_image
+):
+    test_session, _ = scraper_test_db
+
+    original = {
+        **sample_biletix_event,
+        "image_url": "https://example.com/old.jpg",
+    }
+
+    first_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    updated = {
+        **original,
+        "image_url": new_image,
+        "price": None,
+    }
+
+    second_id = biletix_scraper.save_event_to_database(
+        updated
+    )
+
+    assert first_id == second_id
+
+    with test_session() as db:
+        event = db.get(Event, first_id)
+        assert event.image_url == new_image
+        assert event.price == 250
+        assert db.query(Event).count() == 1
+
+
+@pytest.mark.parametrize(
+    "invalid_image",
+    [
+        None,
+        "",
+        "invalid-image",
+        "ftp://example.com/event.jpg",
+        "javascript:alert(1)",
+    ],
+)
+def test_invalid_image_preserves_existing_image(
+    scraper_test_db, sample_biletix_event, invalid_image
+):
+    test_session, _ = scraper_test_db
+    original_image = "https://example.com/original.jpg"
+
+    original = {
+        **sample_biletix_event,
+        "image_url": original_image,
+    }
+
+    first_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    updated = {
+        **original,
+        "image_url": invalid_image,
+    }
+
+    second_id = biletix_scraper.save_event_to_database(
+        updated
+    )
+
+    assert first_id == second_id
+
+    with test_session() as db:
+        event = db.get(Event, first_id)
+        assert event.image_url == original_image
+        assert db.query(Event).count() == 1
+
+
+def test_changed_event_url_updates_image_without_duplicate(
+    scraper_test_db, sample_biletix_event
+):
+    test_session, _ = scraper_test_db
+
+    original = {
+        **sample_biletix_event,
+        "image_url": "https://example.com/old.jpg",
+    }
+
+    first_id = biletix_scraper.save_event_to_database(
+        original
+    )
+
+    updated = {
+        **original,
+        "source_url": original["source_url"].replace(
+            "original", "changed"
+        ),
+        "image_url": "https://example.com/new.jpg",
+    }
+
+    second_id = biletix_scraper.save_event_to_database(
+        updated
+    )
+
+    assert first_id == second_id
+
+    with test_session() as db:
+        event = db.get(Event, first_id)
+        assert event.image_url == updated["image_url"]
+        assert db.query(Event).count() == 1

@@ -18,6 +18,8 @@
   --terracotta: #F86C2F;
   --terracotta-dark: #D9541B;
   --terracotta-soft: #FFF0E8;
+  /* sayfa zemini: paletteki pembe → krem geçişi, sağ üstte mavi ışık */
+  --page-bg: radial-gradient(ellipse 70% 60% at 100% 0%, #C0D6FF 0%, transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, rgba(192,214,255,.55) 0%, transparent 70%), linear-gradient(160deg, #FFD5FB 0%, #FCE6F3 40%, #FCF4F0 100%);
 
   /* ikincil palet tonları (adaçayı, petrol mavisi, gül) */
   --sage-tone: #FFD5FB;
@@ -45,6 +47,9 @@ html { -webkit-font-smoothing: antialiased; }
 body {
   margin: 0;
   background: var(--paper);
+  background-image: var(--page-bg, none);
+  background-attachment: fixed;
+  min-height: 100vh;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -111,6 +116,7 @@ html[data-theme="dark"] {
   --terracotta: #B596D6;
   --terracotta-dark: #9A79BE;
   --terracotta-soft: #2E2238;
+  --page-bg: radial-gradient(ellipse 70% 60% at 100% 0%, rgba(74,46,91,.85) 0%, transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, rgba(45,54,30,.55) 0%, transparent 70%), linear-gradient(160deg, #2D142C 0%, #24182A 40%, #1E1E24 100%);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
   --shadow-float: 0 8px 28px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
 }

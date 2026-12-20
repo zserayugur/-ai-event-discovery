@@ -26,7 +26,7 @@ function validate(name, email, password, passwordAgain) {
 }
 
 if (Api.isLoggedIn()) {
-    window.location.href = "for-you.html";
+    window.location.href = "../index.html?gorunum=senin-icin#eventsSection";
 }
 
 registerForm.addEventListener("submit", async (event) => {

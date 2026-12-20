@@ -90,7 +90,7 @@ saveButton.addEventListener("click", async () => {
         await Api.put("/users/me/interests", { category_ids: Array.from(selected) });
         const me = await Api.get("/users/me");
         Api.updateUser(me.data);
-        window.location.href = "for-you.html";
+        window.location.href = "../index.html?gorunum=senin-icin#eventsSection";
     } catch (error) {
         showMessage(error.message);
         saveButton.disabled = false;

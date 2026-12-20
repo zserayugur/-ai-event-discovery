@@ -151,29 +151,7 @@
   // Tekerlek/trackpad zoom'u Leaflet'e bırakılmıyor: Leaflet bir zoom animasyonu sürerken gelen
   // kaydırmaları yok sayıyor, trackpad'de zoom bu yüzden "takılıyor" gibi hissediliyordu.
   const map = L.map("map", { zoomControl: false, minZoom: 7, maxZoom: 19, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
-  (function smoothWheelZoom() {
-    let acc = 0, pt = null, raf = 0;
-    map.getContainer().addEventListener(
-      "wheel",
-      (e) => {
-        e.preventDefault();
-        const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-        acc -= px * (e.ctrlKey ? 0.02 : 0.006); // ctrlKey: trackpad'de iki parmakla sıkıştırma
-        pt = map.mouseEventToContainerPoint(e);
-        if (!raf) raf = requestAnimationFrame(apply);
-      },
-      { passive: false }
-    );
-    function apply() {
-      raf = 0;
-      const step = Math.max(-1, Math.min(1, acc)); // karede en fazla 1 seviye, kalan sonraki kareye
-      acc -= step;
-      const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + step));
-      if (Math.abs(z - map.getZoom()) > 0.001) map.setZoomAround(pt, z, { animate: false });
-      if (z <= map.getMinZoom() || z >= map.getMaxZoom()) acc = 0;
-      if (Math.abs(acc) > 0.001) raf = requestAnimationFrame(apply);
-    }
-  })();
+  Kit.smoothWheelZoom(map); // map-shared.js
   map.createPane("districtPane").style.zIndex = 405;
   map.createPane("mahPane").style.zIndex = 410;
   map.createPane("labelPane").style.zIndex = 590;

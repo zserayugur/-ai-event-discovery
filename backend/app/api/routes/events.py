@@ -9,6 +9,27 @@ from app.api.deps import require_admin
 router = APIRouter(prefix="/events", tags=["Events"])
 
 
+def _coord(value):
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _venue_out(venue):
+    """Liste ve detayda aynı mekan bilgisi (harita sayfasındaki hızlı bakışla aynı alanlar)."""
+    if venue is None:
+        return None
+    return {
+        "id": venue.id,
+        "name": venue.name,
+        "city": venue.city,
+        "address": venue.address,
+        "latitude": _coord(venue.latitude),
+        "longitude": _coord(venue.longitude),
+    }
+
+
 @router.get("")
 def get_events(
     search: str | None = None,
@@ -101,13 +122,14 @@ def get_events(
                 "category": event.category.name,
                 "start_date": event.start_date,
                 "end_date": event.end_date,
-                "image_url": event.image_url,
                 "price": event.price,
                 "sold_out": event.sold_out,
                 "rating": event.rating,
                 "rating_count": event.rating_count,
+                "source": event.source,
+                "image_url": event.image_url,
                 "venue_id": event.venue_id,
-
+                "venue": _venue_out(event.venue),
             }
             for event in events
         ],
@@ -152,12 +174,7 @@ def get_event_detail(
             "source_url": event.source_url,
             "image_url": event.image_url,
             "venue_id": event.venue_id,
-            "venue": {
-                "id": event.venue.id,
-                "name": event.venue.name,
-                "city": event.venue.city,
-                "address": event.venue.address
-            } if event.venue else None
+            "venue": _venue_out(event.venue)
         }
     }
 

@@ -192,15 +192,6 @@ def get_event_details(url):
 
     data = json.loads(script.string)
 
-    image = data.get("image")
-
-    if isinstance(image, list):
-        image = image[0] if image else None
-
-    if isinstance(image, dict):
-        image = image.get("url") or image.get("contentUrl")
-
-
     location = data.get("location") or {}
     address = location.get("address") or {}
     geo = location.get("geo") or {}
@@ -208,6 +199,7 @@ def get_event_details(url):
 
     event = {
         "title": data.get("name"),
+        "image_url": _first_image(data.get("image")),
         "description": data.get("description"),
         "category": normalize_category(data.get("@type")),
         "location": address.get("addressLocality"),
@@ -217,13 +209,33 @@ def get_event_details(url):
         "start_date": data.get("startDate"),
         "end_date": data.get("endDate"),
         "source_url": data.get("url"),
-        "image_url": image,
         # Bazı etkinliklerde (ör. tükenmiş/ücretsiz) fiyat gelmiyor, None kalır.
         "price": offers.get("price"),
         "price_currency": offers.get("priceCurrency"),
     }
 
     return event
+
+
+def _first_image(value):
+    """JSON-LD "image" alanı tek URL, URL listesi ya da ImageObject olabilir; ilk http(s) URL'sini döner."""
+    if isinstance(value, list):
+        for item in value:
+            url = _first_image(item)
+            if url:
+                return url
+        return None
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("contentUrl")
+    if isinstance(value, str) and value.strip().lower().startswith(("http://", "https://")):
+        return value.strip()
+    return None
+
+
+def get_event_image(url):
+    """Sadece etkinlik görselini döner (eski kayıtların görselini tamamlamak için)."""
+    event = get_event_details(url)
+    return event.get("image_url") if event else None
 
 
 def get_event_duration(start_date, end_date):
@@ -505,11 +517,14 @@ def save_event_to_database(event_data):
 
             image_url = event_data.get("image_url")
 
-            if image_url and existing_event.image_url != image_url:
+            if (
+                isinstance(image_url, str)
+                and image_url.lower().startswith(("https://", "http://"))
+                and existing_event.image_url != image_url
+            ):
                 existing_event.image_url = image_url
                 changed = True
                 print("Etkinlik gorseli guncellendi.")
-
 
             if changed:
                 db.commit()

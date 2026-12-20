@@ -253,3 +253,10 @@
     transition: background-color .2s, border-color .2s;
 }
 .site-nav-theme:hover { background-color: var(--stone, #F4F2EE); }
+
+/* Angora logosu (js/site-nav.js). Koyu temada koyu zemin sürümü görünür. */
+.site-nav-logo { height: 42px; width: auto; display: block; }
+.site-nav-logo.is-dark { display: none; }
+html[data-theme="dark"] .site-nav-logo.is-light { display: none; }
+html[data-theme="dark"] .site-nav-logo.is-dark { display: block; }
+@media (max-width: 760px) { .site-nav-logo { height: 36px; } }

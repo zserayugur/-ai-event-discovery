@@ -16,7 +16,7 @@ function nextPage(user) {
     if (next && next.startsWith("/") && !next.startsWith("//")) {
         return next;
     }
-    return user.onboarding_done ? "for-you.html" : "interests.html";
+    return user.onboarding_done ? "../index.html?gorunum=senin-icin#eventsSection" : "interests.html";
 }
 
 if (Api.isLoggedIn()) {

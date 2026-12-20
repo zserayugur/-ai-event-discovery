@@ -1,125 +1,99 @@
 
-// Kategori renkleri harita sayfasıyla aynı (css/rota-theme.css)
-function categoryColor(name) {
-    const key = String(name || "").toLocaleLowerCase("tr-TR");
-    const value = getComputedStyle(document.documentElement).getPropertyValue("--c-" + key).trim();
-    return value || getComputedStyle(document.documentElement).getPropertyValue("--c-default").trim() || "#64616E";
-}
+// Kartlar harita sayfasındaki etkinlik kartlarıyla aynı bilgileri gösterir (events/event-ui.js):
+// görsel ya da kategori renginde kapak, kategori + ücret + puan, "Bugün • 20:00", mekân · ilçe.
+const U = window.EventUI;
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 12;
 const pagination = { page: 1, totalPages: 1, searchText: "", category: "" };
 
 function buildEventCard(event) {
-    const card = document.createElement("div");
-    card.className = "event-card";
+    const card = U.el("a", "event-card");
+    card.href = `detail.html?id=${encodeURIComponent(event.id)}`;
 
-    // Görselsiz kart üst kısmı: kategori renginde, baş harfli (harita sayfasıyla aynı)
+    const thumb = U.thumb(event, "event-thumb");
+    const date = new Date(event.start_date);
 
-    const color = categoryColor(event.category);
-    const thumb = document.createElement("div");
-    thumb.className = "event-thumb";
-    thumb.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
+    if (event.start_date && !isNaN(date.getTime())) {
+        const badge = U.el("span", "date-badge");
 
-    const showFallback = () => {
-        thumb.replaceChildren();
-        thumb.textContent = (event.category || "?")
-            .charAt(0)
-            .toLocaleUpperCase("tr-TR");
-    };
+        badge.append(
+            U.el("b", null, String(date.getDate())),
+            U.el("span", null, date.toLocaleDateString("tr-TR", {
+                month: "short"
+            }))
+        );
 
-    if (event.image_url) {
-        const img = document.createElement("img");
-        img.src = event.image_url;
-        img.alt = event.title || "Etkinlik afisi";
-        img.loading = "lazy";
-        img.style.width = "100%";
-        img.style.height = "100%";
-        img.style.objectFit = "cover";
-
-        img.onerror = showFallback;
-        thumb.appendChild(img);
-    } else {
-        showFallback();
+        thumb.appendChild(badge);
     }
+    const body = U.el("div", "event-body");
+    const top = U.el("div", "ev-top");
+    const tag = U.el("span", "event-tag");
+    const dot = U.el("span", "r-dot");
+    dot.style.background = U.catColor(U.catName(event));
+    tag.append(dot, U.el("span", null, U.titleCase(U.catName(event))));
+    const price = U.priceInfo(event.price, event.sold_out);
+    top.append(tag, U.el("span", "pill " + price.cls, price.text));
+    if (event.rating != null) {
+        const rating = U.el("span", "pill rating");
+        rating.append(U.icon("sparkles", "small"), U.el("span", null, `${event.rating.toFixed(1)}${event.rating_count ? ` (${event.rating_count})` : ""}`));
+        top.appendChild(rating);
+    }
+    if (U.isDemo(event)) top.appendChild(U.el("span", "pill demo", "Demo"));
 
+    const title = U.el("h3", null, event.title);
 
-    const body = document.createElement("div");
-    body.className = "event-body";
-
-    const category = document.createElement("span");
-    category.className = "event-tag";
-    const dot = document.createElement("span");
-    dot.className = "r-dot";
-    dot.style.background = color;
-    const categoryName = document.createElement("span");
-    categoryName.textContent = event.category
-        ? event.category.charAt(0).toLocaleUpperCase("tr-TR") + event.category.slice(1)
-        : "";
-    category.append(dot, categoryName);
-
-
-    const title = document.createElement("h3");
-    title.textContent = event.title;
-
-    const date = document.createElement("p");
+    const when = U.el("p", "ev-meta");
 
     const startDate = new Date(event.start_date);
-
     const endDate = event.end_date ? new Date(event.end_date) : null;
 
-    const dateOptions = {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    };
+    const hasStart = !!event.start_date && !isNaN(startDate.getTime());
+    const hasEnd = hasStart && endDate &&
+        !isNaN(endDate.getTime()) && endDate > startDate;
 
-    if (endDate && endDate > startDate) {
-        date.textContent =
-            startDate.toLocaleDateString("tr-TR", dateOptions) +
-            " – " +
-            endDate.toLocaleDateString("tr-TR", dateOptions);
-    } else {
-        date.textContent = startDate.toLocaleString("tr-TR", {
-            weekday: "short",
-            day: "numeric",
-            month: "long",
-            hour: "2-digit",
-            minute: "2-digit"
-        });
+    let dateText = "Tarih belirtilmemiş";
+
+    if (hasStart) {
+        dateText = U.dateLabel(event.start_date);
+
+        if (hasEnd) {
+            const sameDay =
+                startDate.toDateString() === endDate.toDateString();
+
+            if (sameDay) {
+                dateText += ` – ${U.timeOf(endDate)}`;
+            } else {
+                dateText += ` – ${U.dateLabel(event.end_date)}`;
+            }
+        }
     }
 
+    when.append(
+        U.icon("clock"),
+        U.el("span", null, dateText)
+    );
+    const where = U.el("p", "ev-meta");
+    const place = [event.venue ? event.venue.name : "Mekân belirtilmemiş", U.districtName(event.venue)].filter(Boolean).join(" · ");
+    where.append(U.icon("map-pin"), U.el("span", null, place));
 
-    body.append(category, title, date);
-
-    if (event.sold_out) {
-        const price = document.createElement("p");
-        price.className = "event-price event-price--soldout";
-        price.textContent = "Tükendi";
-        body.appendChild(price);
-    } else if (event.price !== null && event.price !== undefined) {
-        const price = document.createElement("p");
-        price.className = "event-price";
-        price.textContent = event.price > 0
-            ? `${event.price.toLocaleString("tr-TR")} ₺`
-            : "Ücretsiz";
-        body.appendChild(price);
-    }
+    body.append(top, title, when, where);
 
     if (event.description) {
-        const desc = document.createElement("p");
-        desc.className = "event-desc";
-        desc.textContent = event.description;
-        body.appendChild(desc);
+        body.appendChild(U.el("p", "event-desc", event.description));
     }
 
-    const detailLink = document.createElement("a");
-    detailLink.href = `detail.html?id=${event.id}`;
-    detailLink.textContent = "Detayları Gör →";
-    detailLink.className = "detail-link";
-    body.appendChild(detailLink);
+    const more = U.el("span", "detail-link");
+    more.append(U.el("span", null, "Detayları gör"), U.icon("arrow-right", "small"));
+    body.appendChild(more);
 
     card.append(thumb, body);
     return card;
+}
+
+function emptyBox(titleText, text) {
+    const box = U.el("div", "empty");
+    box.append(U.el("h3", null, titleText), U.el("p", null, text));
+    return box;
 }
 
 async function loadEvents(searchText = "", category = "", { append = false } = {}) {
@@ -132,7 +106,8 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
         pagination.page = 1;
         pagination.searchText = searchText;
         pagination.category = category;
-        container.innerHTML = "<p>Etkinlikler yükleniyor...</p>";
+        container.textContent = "";
+        for (let i = 0; i < 6; i++) container.appendChild(U.el("div", "sk sk-card"));
         loadMoreButton.hidden = true;
     }
 
@@ -162,13 +137,15 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
         const result = await response.json();
         const events = result.data;
         pagination.totalPages = result.pagination?.total_pages || 1;
+        const total = result.pagination?.total;
+        document.getElementById("events-count").textContent = total != null ? `${total.toLocaleString("tr-TR")} etkinlik` : "";
 
         if (!append) {
             container.innerHTML = "";
         }
 
         if (!append && events.length === 0) {
-            container.textContent = "Ankara'da etkinlik bulunamadı.";
+            container.appendChild(emptyBox("Etkinlik bulunamadı", "Aramayı ya da kategoriyi değiştirip tekrar dene."));
             loadMoreButton.hidden = true;
             return;
         }
@@ -177,19 +154,24 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
 
         loadMoreButton.hidden = pagination.page >= pagination.totalPages;
 
-
-
     } catch (error) {
         console.error("Etkinlikler alınamadı:", error);
 
         if (append) {
-            pagination.page -= 1;
+            pagination.page = Math.max(1, pagination.page - 1);
             loadMoreButton.hidden = false;
 
             alert("Daha fazla etkinlik yüklenemedi. Lütfen tekrar deneyin.");
         } else {
             loadMoreButton.hidden = true;
-            container.textContent = "Etkinlikler yüklenirken hata oluştu.";
+            container.textContent = "";
+
+            container.appendChild(
+                emptyBox(
+                    "Etkinlikler yüklenemedi",
+                    "Sunucuya ulaşılamadı, biraz sonra tekrar dene."
+                )
+            );
         }
     }
 }

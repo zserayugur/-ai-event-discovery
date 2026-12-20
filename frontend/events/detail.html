@@ -1,31 +1,36 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Etkinlik Detayı | Ankara Etkinlik Keşif</title>
-    <link rel="stylesheet" href="../css/rota-theme.css?v=20261220-t2">
-    <link rel="stylesheet" href="style.css?v=20261220-t2">
-    <link rel="stylesheet" href="../js/site-nav.css?v=20261220-t2">
+    <title>Etkinlik Detayı | Angora</title>
+    <link rel="stylesheet" href="../css/rota-theme.css?v=20261220-g1">
+    <link rel="stylesheet" href="style.css?v=20261220-l4">
+    <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
 </head>
 <body>
 
-    <header>
-        <h1>Etkinlik Detayı</h1>
-        <p>Ankara'daki etkinlikler hakkında bilgi edin!</p>
-    </header>
+    <main class="detail-main">
+        <div class="pv-bar">
+            <a class="chip-btn" href="../index.html" id="back-link"></a>
+            <a class="chip-btn" href="../search/map.html" id="map-link"></a>
+        </div>
 
-    <main>
-        <a href="index.html">← Etkinliklere Geri Dön</a>
-
-        <section id="event-detail">
-            <h2>Etkinlik bilgileri yükleniyor...</h2>
-        </section>
+        <article id="event-detail" class="detail-card" aria-live="polite">
+            <div class="hero sk"></div>
+            <div class="pv-body">
+                <div class="sk sk-line"></div>
+                <div class="sk sk-title"></div>
+            </div>
+        </article>
     </main>
 
     <script src="../js/api.js?v=20261211-9"></script>
-    <script src="../js/site-nav.js?v=20261220-t2"></script>
-    <script src="detail.js?v=20261211-9"></script>
+    <script src="../js/site-nav.js?v=20261220-z1"></script>
+    <script src="../js/ankara-districts.js?v=20261211-9"></script>
+    <script src="../search/map-icons.js?v=20261211-9"></script>
+    <script src="../search/map-geo.js?v=20261211-9"></script>
+    <script src="event-ui.js?v=20261220-e2"></script>
+    <script src="detail.js?v=20261220-e2"></script>
 </body>
 </html>

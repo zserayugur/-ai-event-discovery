@@ -134,6 +134,7 @@
     dateId: "all",
     deal: null,
     sort: "recommended",
+    forYou: false, // "Senin için" görünümü: yalnız öneri motorunun seçtikleri, öneri sırasıyla
     eventsPage: 0,
     savedIds: new Set(),
     mapVenueId: null,
@@ -144,6 +145,7 @@
     const r = except === "date" ? null : rangeFor(state.dateId);
     const deal = except === "deal" ? null : DEALS.find((d) => d.id === state.deal);
     return state.events.filter((e) => {
+      if (state.forYou && !state.recs[e.id]) return false;
       if (state.searchIds && !state.searchIds.has(e.id)) return false;
       if (except !== "category" && state.categoryId !== null && e.category.id !== state.categoryId) return false;
       if (except !== "district" && state.district && e._district !== state.district) return false;
@@ -153,11 +155,22 @@
     });
   }
 
+  const shuffleKeys = new Map();
+  function shuffleKey(id) {
+    if (!shuffleKeys.has(id)) shuffleKeys.set(id, Math.random());
+    return shuffleKeys.get(id);
+  }
+
   function sorted(list) {
     const byDate = (a, b) => new Date(a.start_date) - new Date(b.start_date);
     const copy = list.slice();
-    if (state.sort === "date") return copy.sort(byDate);
-    if (state.sort === "price") return copy.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || byDate(a, b));
+    if (state.sort === "date" && !state.forYou) return copy.sort(byDate);
+    if (state.sort === "price" && !state.forYou) return copy.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || byDate(a, b));
+    if (!state.forYou) {
+      // "Tüm etkinlikler": tercihe göre değil karışık sırada, "Senin için"den ayrışsın.
+      // Sıra sayfa açılışında bir kez belirlenir, filtre değiştirince kartlar yer değiştirmez.
+      return copy.sort((a, b) => shuffleKey(a.id) - shuffleKey(b.id));
+    }
     const rank = (e) => (state.recs[e.id] ? state.recOrder.indexOf(e.id) : 10000);
     return copy.sort((a, b) => rank(a) - rank(b) || byDate(a, b));
   }
@@ -245,26 +258,63 @@
   $("districtSelect").addEventListener("change", (e) => { state.district = e.target.value; renderAll(); });
   $("dateSelect").addEventListener("change", (e) => { state.dateId = e.target.value; renderAll(); });
 
+
+  let searchRequestId = 0;
+
   async function runSearch(q) {
+    const requestId = ++searchRequestId;
+
     if (!q) {
       state.searchIds = null;
       state.parsed = null;
       renderParsed();
       return;
     }
+
     try {
-     const res = await Api.get("/search?" + new URLSearchParams({
-    q: q,
-    active_only: "true",
-    limit: "100"
-  }));
-      state.searchIds = new Set(res.data.map((e) => e.id));
-      state.parsed = res.meta && res.meta.parsed_filters;
+      const limit = 100;
+      const ids = new Set();
+
+      const fetchPage = (page) => Api.get(
+        "/search?" + new URLSearchParams({
+          q: q,
+          active_only: "true",
+          limit: String(limit),
+          page: String(page)
+        })
+      );
+
+      const first = await fetchPage(1);
+
+      if (requestId !== searchRequestId) return;
+
+      first.data.forEach((e) => ids.add(e.id));
+
+      const totalPages = Math.ceil(first.meta.total / limit);
+
+      for (let page = 2; page <= totalPages; page++) {
+        const res = await fetchPage(page);
+
+        if (requestId !== searchRequestId) return;
+
+        res.data.forEach((e) => ids.add(e.id));
+      }
+
+      state.searchIds = ids;
+      state.parsed = first.meta.parsed_filters;
+
     } catch (err) {
+      if (requestId !== searchRequestId) return;
+
+      state.searchIds = null;
+      state.parsed = null;
+
       toast(err.message || "Arama yapılamadı", true);
     }
+
     renderParsed();
   }
+
 
   function renderParsed() {
     const box = $("parsedHint");
@@ -385,10 +435,18 @@
     grid.textContent = "";
     const list = sorted(filtered());
     $("eventsCounter").textContent = `${list.length} etkinlik`;
-    $("eventsTitle").textContent = user ? "Senin için seçilen etkinlikler" : "Öne çıkan etkinlikler";
-    $("eventsSubtitle").textContent = user
-      ? "İlgi alanlarına ve beğenilerine göre sıralandı."
-      : "Şu sıralar popüler ve yaklaşan Ankara etkinlikleri. Giriş yaparsan sana göre sıralanır.";
+    $("eventsTitle").textContent = state.forYou ? "Senin için önerilenler" : "Tüm etkinlikler";
+    $("eventsSubtitle").textContent = state.forYou
+      ? "Öneri motoru ilgi alanlarına, beğenilerine ve tıkladıklarına göre seçti. Her kartta nedenini görebilirsin."
+      : user
+        ? "Ankara'daki yaklaşan etkinlikler karışık sırada. Sana özel olanlar için Senin için'e geç."
+        : "Ankara'daki yaklaşan etkinlikler karışık sırada. Giriş yaparsan sana özel öneriler de görürsün.";
+    $("modeAll").setAttribute("aria-pressed", String(!state.forYou));
+    $("modeForYou").setAttribute("aria-pressed", String(state.forYou));
+    $("editInterests").hidden = !(user && state.forYou);
+    $("sortSelect").disabled = state.forYou; // öneriler kendi sırasıyla gelir
+    $("sortSelect").options[0].textContent = state.forYou ? "Önerilen" : "Karışık";
+    if (state.forYou) $("sortSelect").value = "recommended";
 
     if (!list.length) {
       prevBtn.hidden = true;
@@ -396,7 +454,7 @@
       pageInfo.hidden = true;
       const empty = el("div", "empty");
       empty.append(
-        el("h3", null, state.events.length ? "Aramana uygun etkinlik bulunamadı" : "Henüz yaklaşan etkinlik yok"),
+        el("h3", null, state.forYou && !Object.keys(state.recs).length ? "Henüz sana özel öneri yok" : state.events.length ? "Aramana uygun etkinlik bulunamadı" : "Henüz yaklaşan etkinlik yok"),
         el("p", null, state.events.length ? "Filtreleri gevşetmeyi ya da başka bir arama yapmayı dene." : "Backend açık mı? Demo veri için: python -m scripts.seed_demo")
       );
       if (state.events.length) {
@@ -469,6 +527,23 @@
   }
 
   $("sortSelect").onchange = (e) => { state.sort = e.target.value; state.eventsPage = 0; renderEvents(); };
+  function setForYou(on) {
+    if (on && !user) {
+      // giriş sonrası bu görünüme geri dön
+      location.href = "user/login.html?next=" + encodeURIComponent(location.pathname + "?gorunum=senin-icin#eventsSection");
+      return;
+    }
+    state.forYou = on;
+    state.eventsPage = 0;
+    const url = new URL(location.href);
+    if (on) url.searchParams.set("gorunum", "senin-icin");
+    else url.searchParams.delete("gorunum");
+    history.replaceState(null, "", url);
+    renderEvents();
+  }
+  $("modeAll").onclick = () => setForYou(false);
+  $("modeForYou").onclick = () => setForYou(true);
+  state.forYou = !!user && new URLSearchParams(location.search).get("gorunum") === "senin-icin";
   $("eventsPrevBtn").onclick = () => { state.eventsPage = Math.max(0, state.eventsPage - 1); renderEvents(); };
   $("eventsNextBtn").onclick = () => { state.eventsPage += 1; renderEvents(); };
 
@@ -535,7 +610,8 @@
   let userMoved = false;
 
   function initMap() {
-    map = L.map("homeMap", { zoomControl: false, scrollWheelZoom: false, minZoom: 7, maxZoom: 19, zoomSnap: 0.25 });
+    map = L.map("homeMap", { zoomControl: false, scrollWheelZoom: false, minZoom: 7, maxZoom: 19, zoomSnap: 0 });
+    Kit.smoothWheelZoom(map); // harita sayfasıyla aynı akıcı tekerlek/trackpad zoom'u (map-shared.js)
     map.createPane("districtPane").style.zIndex = 405;
     showAnkara(false);
     Kit.addBasemap(map);
@@ -934,15 +1010,15 @@
     const all = [];
 
     for (let page = 1; page <= 20; page++) {
-        const res = await Api.get("/search?" + new URLSearchParams({
-            active_only: "true",
-            limit: "100",
-            page: String(page)
-        }));
+      const res = await Api.get("/search?" + new URLSearchParams({
+        active_only: "true",
+        limit: "100",
+        page: String(page)
+      }));
 
-        all.push(...res.data);
+      all.push(...res.data);
 
-        if (all.length >= res.meta.total || !res.data.length) break;
+      if (all.length >= res.meta.total || !res.data.length) break;
     }
 
     all.forEach((e) => (e._district = districtOf(e.venue)));
@@ -986,5 +1062,7 @@
     fillSelects();
     updateSavedBadge();
     renderAll();
+    // "Senin için" bağlantılarıyla gelince (…#eventsSection) veri yüklendikten sonra bölüme in
+    if (location.hash === "#eventsSection") $("eventsSection").scrollIntoView({ block: "start" });
   })();
 })();

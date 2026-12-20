@@ -1,127 +1,226 @@
+/* Etkinlik detay sayfası (Elifnaz).
+ * Harita sayfasında bir etkinliğe tıklanınca açılan hızlı bakış paneliyle aynı içerik:
+ * kapak görseli + kategori/ücret rozetleri, mekân, başlık, Tarih/Saat/Bölge/Ücret kutuları,
+ * "Neden öneriyoruz?", açıklama, Bilet ve Yol tarifi düğmeleri, benzer etkinlikler.
+ * Veri: GET /api/events/{id}, GET /api/events/{id}/similar, GET /api/recommendations
+ */
+(function () {
+    "use strict";
 
-async function loadEventDetail() {
+    const U = window.EventUI;
+    const { el, icon } = U;
+    const user = Api.currentUser();
     const container = document.getElementById("event-detail");
 
-    const params = new URLSearchParams(window.location.search);
-    const eventId = params.get("id");
+    const back = document.getElementById("back-link");
+    back.append(icon("chevron-left", "small"), el("span", null, "Ana sayfaya dön"));
+    const mapLink = document.getElementById("map-link");
+    mapLink.append(icon("map", "small"), el("span", null, "Haritada keşfet"));
 
-    if (!eventId || !/^[1-9]\d*$/.test(eventId)) {
-        container.textContent = "Geçerli bir etkinlik seçilmedi.";
-        return;
+    function message(text) {
+        container.textContent = "";
+        const box = el("div", "empty");
+        box.append(el("h3", null, "Etkinlik bulunamadı"), el("p", null, text));
+        const a = el("a", "btn btn-dark", "Ana sayfaya dön");
+        a.href = "../index.html";
+        box.appendChild(a);
+        container.appendChild(box);
     }
 
-    try {
-        const response = await fetch(
-            `http://127.0.0.1:8000/api/events/${eventId}`
-        );
+    function fact(k, v) {
+        const f = el("div", "fact");
+        f.append(el("span", null, k), el("b", null, v));
+        return f;
+    }
 
-        if (!response.ok) {
-            throw new Error("Etkinlik alınamadı: " + response.status);
-        }
+    function render(e) {
+        document.title = `${e.title} | Angora`;
+        container.textContent = "";
+        const category = U.catName(e);
+        const price = U.priceInfo(e.price, e.sold_out);
 
-        const result = await response.json();
-        const event = result.data;
+        const hero = U.thumb(e, "hero", true);
+        const badges = el("div", "hero-badges");
+        badges.append(el("span", "badge", U.titleCase(category)), el("span", "badge", price.text));
+        if (U.isDemo(e)) badges.appendChild(el("span", "badge", "Demo verisi"));
+        hero.appendChild(badges);
 
-        container.innerHTML = "";
+        const body = el("div", "pv-body");
+        const head = el("div");
+        const vl = el("div", "venue-line");
+        vl.append(icon("map-pin", "small"), el("span", null, e.venue ? e.venue.name : "Mekân belirtilmemiş"));
+        head.append(vl, el("h1", "pv-title", e.title));
+        body.appendChild(head);
 
-        if (event.image_url) {
-            const image = document.createElement("img");
-            image.src = event.image_url;
-            image.alt = event.title;
-            image.className = "event-detail-image";
+        const start = new Date(e.start_date);
+        const end = e.end_date ? new Date(e.end_date) : null;
 
-            image.addEventListener("error", () => {
-                image.remove();
-            });
-
-            container.appendChild(image);
-        }
-
-
-        function addInfo(label, value) {
-            if (value === null || value === undefined || value === "") {
-                return;
-            }
-
-            const p = document.createElement("p");
-            const strong = document.createElement("strong");
-
-            strong.textContent = label + ": ";
-            p.append(strong, document.createTextNode(String(value)));
-            container.appendChild(p);
-        }
-
-        const title = document.createElement("h2");
-        title.textContent = event.title;
-        container.appendChild(title);
-
-        const description = document.createElement("p");
-        description.textContent =
-            event.description || "Açıklama bulunmuyor.";
-        container.appendChild(description);
-
-        addInfo("Kategori", event.category);
-
-
-        const startDate = event.start_date
-            ? new Date(event.start_date)
-            : null;
-
-        const endDate = event.end_date
-            ? new Date(event.end_date)
-            : null;
+        const hasStart = !!e.start_date && !isNaN(start.getTime());
+        const hasEnd = hasStart && end && !isNaN(end.getTime()) && end > start;
+        const sameDay = hasEnd && end.toDateString() === start.toDateString();
 
         const dateOptions = {
             day: "numeric",
             month: "long",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit"
+            year: "numeric"
         };
 
-        if (startDate && endDate && startDate.getTime() !== endDate.getTime()) {
-            addInfo("Başlangıç", startDate.toLocaleString("tr-TR", dateOptions));
-            addInfo("Bitiş", endDate.toLocaleString("tr-TR", dateOptions));
-        } else if (startDate) {
-            addInfo("Tarih", startDate.toLocaleString("tr-TR", dateOptions));
-        } else if (endDate) {
-            addInfo("Bitiş", endDate.toLocaleString("tr-TR", dateOptions));
-        }
+        const formatDate = (date) =>
+            date.toLocaleDateString("tr-TR", dateOptions);
 
+        const facts = el("div", "facts");
 
-        if (event.venue) {
-            addInfo("Mekân", event.venue.name);
-            addInfo("Şehir", event.venue.city);
-            addInfo("Adres", event.venue.address);
-        }
-
-        addInfo(
-            "Fiyat",
-            event.price === null || event.price === undefined
-                ? null
-                : event.price === 0
-                    ? "Ücretsiz"
-                    : event.price + " TL"
+        facts.append(
+            fact(
+                "Tarih",
+                hasStart
+                    ? formatDate(start) +
+                      (hasEnd && !sameDay ? ` – ${formatDate(end)}` : "")
+                    : "Belirtilmemiş"
+            ),
+            fact(
+                "Saat",
+                hasStart
+                    ? U.timeOf(start) +
+                      (hasEnd ? ` – ${U.timeOf(end)}` : "")
+                    : "Belirtilmemiş"
+            ),
+            fact("Bölge", U.districtName(e.venue) || "Bilinmiyor"),
+            fact("Ücret", price.text)
         );
 
-        addInfo("Kaynak", event.source);
+        if (e.venue) {
+            if (e.venue.city) {
+                facts.appendChild(fact("Şehir", e.venue.city));
+            }
 
-        if (event.source_url) {
-            const link = document.createElement("a");
-            link.href = event.source_url;
-            link.className = "event-source-button";
-            link.textContent = "Etkinliğin kaynak sayfasına git →";
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-
-            container.appendChild(link);
+            if (e.venue.address) {
+                facts.appendChild(fact("Adres", e.venue.address));
+            }
         }
 
-    } catch (error) {
-        console.error("Etkinlik detayı alınamadı:", error);
-        container.textContent =
-            "Etkinlik bilgileri yüklenirken hata oluştu.";
-    }
-}
+        if (e.source) {
+            facts.appendChild(fact("Kaynak", e.source));
+        }
+        if (e.rating != null) {
+            facts.appendChild(fact("Puan", `${e.rating.toFixed(1)}${e.rating_count ? ` (${e.rating_count} oy)` : ""}`));
+        }
+        body.appendChild(facts);
 
-loadEventDetail();
+        const why = el("div", "why");
+        why.hidden = true;
+        body.appendChild(why);
+
+        body.appendChild(el("p", "desc", e.description || "Bu etkinlik için açıklama yok."));
+
+        const actions = el("div", "actions");
+        const ticket = el("a", "btn btn-dark");
+        ticket.append(
+            icon("ticket", "small"),
+            el("span", null, e.source
+                ? `Bilet / Etkinlik bilgisi (${e.source})`
+                : "Etkinliğin kaynak sayfasına git")
+        );
+        if (e.source_url && /^https?:\/\//i.test(e.source_url)) {
+            ticket.href = e.source_url;
+            ticket.target = "_blank";
+            ticket.rel = "noopener noreferrer";
+            ticket.onclick = () => track(e.id, "ticket_click");
+        } else ticket.setAttribute("aria-disabled", "true");
+        const dir = el("a", "btn btn-light");
+        dir.append(icon("navigation", "small"), el("span", null, "Yol tarifi"));
+        if (U.hasCoords(e.venue)) {
+            dir.href = `https://www.google.com/maps/dir/?api=1&destination=${e.venue.latitude},${e.venue.longitude}`;
+            dir.target = "_blank";
+            dir.rel = "noopener noreferrer";
+        } else dir.setAttribute("aria-disabled", "true");
+        const onMap = el("a", "btn btn-light");
+        onMap.href = "../search/map.html";
+        onMap.append(icon("map", "small"), el("span", null, "Haritada keşfet"));
+        actions.append(ticket, dir, onMap);
+        body.appendChild(actions);
+
+        const rel = el("div", "related");
+        rel.appendChild(el("h4", null, "Benzer etkinlikler"));
+        const rl = el("div", "related-list");
+        rl.appendChild(el("p", "muted-small", "Yükleniyor…"));
+        rel.appendChild(rl);
+        body.appendChild(rel);
+
+        container.append(hero, body);
+
+        loadWhy(e, why);
+        loadSimilar(e, rl);
+        track(e.id, "view");
+    }
+
+    async function loadWhy(e, box) {
+        try {
+            const res = await Api.get("/recommendations?limit=50");
+            const rec = (res.data || []).find((r) => r.event && r.event.id === e.id);
+            if (!rec) return;
+            const h = el("div", "why-head");
+            h.append(icon("sparkles", "small"), el("span", null, user ? "Neden öneriyoruz?" : "Neden öne çıkıyor?"));
+            box.append(h, el("p", null, rec.reason));
+            if (!user) {
+                const note = el("p", "why-note");
+                const a = el("a", null, "Giriş yap");
+                a.href = "../user/login.html?next=" + encodeURIComponent(location.pathname + location.search);
+                note.append(a, " ilgi alanlarına göre kişisel öneri al.");
+                box.appendChild(note);
+            }
+            box.hidden = false;
+        } catch (err) {
+            /* öneri yoksa kutu gizli kalır */
+        }
+    }
+
+    async function loadSimilar(e, box) {
+        let items = null;
+        try {
+            items = (await Api.get(`/events/${e.id}/similar?limit=4`)).data;
+        } catch (err) {
+            items = null;
+        }
+        box.textContent = "";
+        if (!items || !items.length) {
+            box.appendChild(el("p", "muted-small", items ? "Benzer etkinlik bulunamadı." : "Benzer etkinlikler alınamadı."));
+            return;
+        }
+        items.forEach((it) => {
+            const s = it.event;
+            const a = el("a", "rel-item");
+            a.href = "detail.html?id=" + encodeURIComponent(s.id);
+            const th = U.thumb(s, "rel-thumb");
+            const t = el("div", "rel-text");
+            t.append(
+                el("p", "rel-title", s.title),
+                el("p", "rel-sub", `${U.dayLabel(s.start_date)}${s.venue ? " · " + s.venue.name : ""} · ${it.reason}`)
+            );
+            a.append(th, t, icon("arrow-right"));
+            box.appendChild(a);
+        });
+    }
+
+    function track(eventId, type) {
+        if (!user) return;
+        Api.post("/interactions", { event_id: eventId, type: type }).catch(() => {});
+    }
+
+    async function load() {
+        const id = new URLSearchParams(location.search).get("id");
+        if (!id || !/^[1-9]\d*$/.test(id)) {
+            message("Geçerli bir etkinlik seçilmedi.");
+            return;
+        }
+        try {
+            const res = await Api.get(`/events/${id}`);
+            render(res.data);
+        } catch (err) {
+            console.error("Etkinlik detayı alınamadı:", err);
+            message(err && err.status === 404 ? "Bu etkinlik kaldırılmış olabilir." : "Etkinlik bilgileri yüklenirken hata oluştu.");
+        }
+    }
+
+    load();
+})();

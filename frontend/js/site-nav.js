@@ -19,9 +19,9 @@
 
     const user = window.Api ? Api.currentUser() : null;
 
-    // Koyu tema: seçim tarayıcıda saklanır. Harita sayfası kendi renklerinde kalır (düğme orada yok).
+    // Koyu tema: seçim tarayıcıda saklanır. Harita sayfasında da sayfa renkleri değişir, harita aynı kalır.
     const THEME_KEY = "rota-theme";
-    const themeAllowed = !/\/search\/map\.html$/.test(window.location.pathname);
+    const themeAllowed = true;
     function applyTheme(t) {
         if (themeAllowed && t === "dark") document.documentElement.dataset.theme = "dark";
         else delete document.documentElement.dataset.theme;
@@ -30,16 +30,15 @@
     try { theme = localStorage.getItem(THEME_KEY); } catch (e) { /* gizli sekme */ }
     applyTheme(theme);
 
+    // Liste sayfası menüde yok: ana sayfa aynı işi görüyor, listeye ana sayfadaki "Tümünü gör" ile gidilir.
     const links = [
+        ["index.html", "Ana sayfa"],
         ["search/map.html", "Harita"],
-        ["events/index.html", "Liste"],
         ["search/calendar.html", "Takvim"],
     ];
+    // "Senin için" ayrı sayfa değil, ana sayfada "Senin için" seçeneği (index.html?gorunum=senin-icin)
     if (user) {
-        links.push(["user/for-you.html", "Senin için"]);
         links.push(["user/profile.html", "Profilim"]);
-    } else {
-        links.push(["user/for-you.html", "Popüler"]);
     }
 
     function samePage(path) {
@@ -71,11 +70,24 @@
     const brand = document.createElement("a");
     brand.className = "site-nav-brand";
     brand.href = url("index.html");
-    const dot = document.createElement("span");
-    dot.className = "site-nav-dot";
-    const brandName = document.createElement("span");
-    brandName.textContent = "Rota Ankara";
-    brand.append(dot, brandName);
+    brand.setAttribute("aria-label", "Angora ana sayfa");
+    // Angora logosu: açık ve koyu tema için iki sürüm, site-nav.css hangisinin görüneceğini seçer
+    [["angora-logo-acik.svg", "site-nav-logo is-light"], ["angora-logo-koyu.svg", "site-nav-logo is-dark"]].forEach(([file, cls]) => {
+        const img = document.createElement("img");
+        img.src = url("img/logo/" + file);
+        img.alt = "";
+        img.className = cls;
+        brand.appendChild(img);
+    });
+
+    // Sekme simgesi (sayfada yoksa eklenir)
+    if (!document.querySelector('link[rel="icon"]')) {
+        const icon = document.createElement("link");
+        icon.rel = "icon";
+        icon.type = "image/svg+xml";
+        icon.href = url("img/logo/angora-simge.svg");
+        document.head.appendChild(icon);
+    }
 
     // Sayfa bağlantıları (mobilde "Menü" butonuyla açılan panel)
     const list = document.createElement("div");

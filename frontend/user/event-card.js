@@ -42,18 +42,31 @@
         return DETAIL_PAGE + "?id=" + encodeURIComponent(event.id);
     }
 
+    // Kart, etkinlik detay sayfası ve haritadaki kartlarla aynı bilgileri gösterir
+    // (../events/event-ui.js): görsel ya da simgeli kapak, tarih rozeti, kategori + ücret,
+    // "Bugün • 20:00", mekân · ilçe. event-ui.js yüklenmemişse eski basit görünüme düşer.
     function create(event, options) {
         options = options || {};
-        const categoryName = event.category ? event.category.name : "";
+        const U = window.EventUI;
+        const categoryName = event.category ? (event.category.name || event.category) : "";
         const color = categoryColor(categoryName);
 
         const card = document.createElement("article");
         card.className = "event-card";
 
-        const thumb = document.createElement("div");
-        thumb.className = "event-thumb";
-        thumb.style.background = "linear-gradient(140deg, " + color + ", " + color + "b3)";
-        thumb.textContent = capitalize(categoryName).charAt(0) || "?";
+        let thumb;
+        if (U) {
+            thumb = U.thumb(event, "event-thumb");
+            const date = new Date(event.start_date);
+            const badge = U.el("span", "date-badge");
+            badge.append(U.el("b", null, String(date.getDate())), U.el("span", null, date.toLocaleDateString("tr-TR", { month: "short" })));
+            thumb.appendChild(badge);
+        } else {
+            thumb = document.createElement("div");
+            thumb.className = "event-thumb";
+            thumb.style.background = "linear-gradient(140deg, " + color + ", " + color + "b3)";
+            thumb.textContent = capitalize(categoryName).charAt(0) || "?";
+        }
 
         const body = document.createElement("div");
         body.className = "event-body";
@@ -65,6 +78,8 @@
             body.appendChild(reason);
         }
 
+        const top = document.createElement("div");
+        top.className = "ev-top";
         const tag = document.createElement("span");
         tag.className = "event-tag";
         const dot = document.createElement("span");
@@ -73,21 +88,32 @@
         const tagName = document.createElement("span");
         tagName.textContent = capitalize(categoryName);
         tag.append(dot, tagName);
+        top.appendChild(tag);
 
         const title = document.createElement("h3");
         title.textContent = event.title;
 
-        const meta = document.createElement("p");
-        const parts = [formatDate(event.start_date), formatPrice(event.price)];
-        if (event.venue && event.venue.name) {
-            parts.splice(1, 0, event.venue.name);
-        }
-        meta.textContent = parts.join(" · ");
-
         const actions = document.createElement("div");
         actions.className = "card-actions";
 
-        body.append(tag, title, meta, actions);
+        if (U) {
+            const price = U.priceInfo(event.price, event.sold_out);
+            top.appendChild(U.el("span", "pill " + price.cls, price.text));
+            const when = U.el("p", "ev-meta");
+            when.append(U.icon("clock"), U.el("span", null, U.dateLabel(event.start_date)));
+            const where = U.el("p", "ev-meta");
+            const place = [event.venue ? event.venue.name : "Mekân belirtilmemiş", U.districtName(event.venue)].filter(Boolean).join(" · ");
+            where.append(U.icon("map-pin"), U.el("span", null, place));
+            body.append(top, title, when, where, actions);
+        } else {
+            const meta = document.createElement("p");
+            const parts = [formatDate(event.start_date), formatPrice(event.price)];
+            if (event.venue && event.venue.name) {
+                parts.splice(1, 0, event.venue.name);
+            }
+            meta.textContent = parts.join(" · ");
+            body.append(top, title, meta, actions);
+        }
         card.append(thumb, body);
 
         return { element: card, body: body, actions: actions };
