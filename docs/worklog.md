@@ -642,3 +642,169 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Farklı kaynaklar arasındaki mükerrer etkinlik kontrolünün geliştirilmesi.
 - Eş zamanlı kayıt işlemlerinin ayrıca değerlendirilmesi.
 - Son canlı sistem ve frontend kontrollerinin gerçekleştirilmesi.
+
+### 21 December 2026 - Elifnaz - Event Discovery, Group Planning and Database Compatibility
+
+**Event data collection and scraper reliability**
+
+- Integrated both Cankaya Municipality API and HTML event sources.
+- Normalized API timestamps from UTC to Turkey local time.
+- Preserved local timestamps provided by the HTML source.
+- Implemented title normalization and duplicate detection.
+- Prioritized API records while using HTML data for enrichment.
+- Preserved distinct event sessions and venue identities.
+- Integrated automated category classification and event tagging.
+- Improved scraper scheduling, logging, and failure isolation.
+- Investigated Passo integration and documented HTTP 403 access restrictions.
+- No access restriction bypass was attempted.
+
+**Event discovery and filtering**
+
+- Implemented date range, price range, and venue filters.
+- Added input validation and timezone normalization.
+- Preserved Ankara-only discovery and event visibility rules.
+- Applied filters before pagination.
+- Implemented strict and start-only availability filtering.
+- Excluded missing or invalid event durations in strict mode.
+- Preserved existing event listing and detail functionality.
+
+**Numeric seat availability**
+
+- Added total_seats and available_seats to the event model.
+- Preserved sold_out status and unknown numeric seat information.
+- Validated incoming seat counts and capacity consistency.
+- Integrated numeric seat information into event API responses.
+- Added reusable seat availability components to the frontend.
+- Displayed known, unknown, and sold-out states.
+- Verified desktop and mobile presentation.
+
+**Group availability and event matching**
+
+- Implemented common availability calculation for multiple participants.
+- Supported between 2 and 50 participants.
+- Supported up to 30 availability intervals per participant.
+- Normalized timestamps to Turkey local time.
+- Merged overlapping and adjacent availability intervals.
+- Calculated common availability across all participants.
+- Supported multiple disjoint common intervals.
+- Implemented authenticated group availability API endpoints.
+- Matched events against complete common availability windows.
+- Excluded sold-out events and events with insufficient known capacity.
+- Supported optional filtering for sufficient known seat availability.
+- Implemented stable ordering and pagination.
+- Replaced large OR expressions with a VALUES CTE and correlated EXISTS.
+- Verified maximum-size requests with 1500 input intervals
+  and 1451 disjoint common availability windows.
+- Verified maximum-size matching on SQLite and PostgreSQL.
+
+**Group planner frontend**
+
+- Implemented a dedicated group planning page.
+- Added navigation from the homepage.
+- Supported adding and removing participants and availability intervals.
+- Displayed common availability periods and total common duration.
+- Displayed matching events and group seat status.
+- Integrated pagination and known-seat filtering.
+- Added event detail navigation.
+- Improved form accessibility through unique input identifiers
+  and explicit label associations.
+- Verified desktop and mobile layouts in light and dark themes.
+
+**Venue coordinate reliability**
+
+- Implemented a shared coordinate validation service.
+- Rejected missing, incomplete, non-finite, and out-of-range coordinates.
+- Rejected zero-zero coordinate pairs.
+- Preserved existing valid coordinates during scraper updates.
+- Supported repairing missing or invalid coordinates using valid source data.
+- Integrated shared validation into Biletix, CSO, and Opera scrapers.
+- Returned null coordinate pairs for invalid event venue coordinates.
+- Audited existing local venue coordinate data.
+- Corrected selected invalid or missing local coordinates.
+- Preserved existing event relationships during local corrections.
+- Did not automatically merge potentially distinct venue records.
+- Preserved the existing geocoding implementation owned by another team member.
+
+**Frontend reliability and reusable components**
+
+- Integrated reusable event tags across relevant frontend views.
+- Improved shared event image validation and rendering.
+- Added safe handling of unavailable or invalid image URLs.
+- Avoided requests to the restricted Cankaya ticket image host.
+- Preserved category-based image fallbacks where applicable.
+- Integrated shared image handling into the group planner.
+- Improved image dimensions and responsive presentation.
+- Verified relevant homepage, event list, detail, profile,
+  and group planner behavior.
+
+**PostgreSQL and SQLite compatibility**
+
+- Configured an isolated local PostgreSQL test database.
+- Added explicit test database configuration safety checks.
+- Preserved SQLite as the default automated test database.
+- Updated schema upgrade Boolean defaults for database compatibility.
+- Verified schema upgrades and existing record preservation.
+- Identified PostgreSQL Turkish casing differences.
+- Implemented Turkish-aware PostgreSQL title normalization.
+- Preserved dotted and dotless I distinctions.
+- Added Unicode NFC normalization.
+- Enabled literal percent, underscore, and slash matching.
+- Preserved the existing SQLite normalization implementation.
+- Added 20 permanent search regression tests.
+- Cleared temporary PostgreSQL connection environment information
+  after completing PostgreSQL tests.
+
+**Testing and verification**
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 627/627 passed |
+| Selected PostgreSQL regression | 296/296 passed |
+| PostgreSQL schema upgrade checks | 8/8 passed |
+| Test database configuration safety checks | 20/20 passed |
+| Turkish normalization diagnostic checks | 22/22 passed |
+| Extended event API regression on PostgreSQL | 46/46 passed |
+| Failed tests in final regression runs | 0 |
+
+- Full SQLite regression duration: 92.33 seconds.
+- Selected PostgreSQL regression duration: 73.34 seconds.
+- One existing Starlette/AnyIO deprecation warning remains.
+- Git diff whitespace checks passed during development.
+- Diagnostic and subset test results overlap with regression coverage
+  and are not counted as additional unique backend tests.
+
+**Documentation**
+
+- Updated event listing and availability API documentation.
+- Documented group availability requests and responses.
+- Documented group seat matching and pagination rules.
+- Documented Turkish title search behavior.
+- Documented numeric seat availability and coordinate validation.
+- Updated database schema documentation.
+- Documented database compatibility and regression results.
+- Documented Passo access limitations.
+
+**Known limitations**
+
+- Passo is not integrated because direct access was restricted.
+- Seat counts represent stored source information, not live reservations.
+- Sufficient seat counts do not guarantee adjacent seats.
+- Group availability is entered manually and calculated per request.
+- Registered friend relationships, invitations, and shared calendars
+  are not implemented by the group planner.
+- Stored event durations may not represent actual session durations.
+- Numeric coordinate validation does not guarantee physical location accuracy.
+- Existing venue aliases and potential duplicates require careful review.
+- Full Unicode casefold equivalence across all languages is not guaranteed.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Git and remaining integration work**
+
+- Current branch: feature/event-availability-and-seats.
+- Previous event discovery improvements were developed in earlier branches.
+- Current changes have been developed and tested locally.
+- Final documentation and repository review are in progress.
+- Temporary databases, backups, logs, and credentials must remain
+  outside version control.
+- Commit, push, pull request, and team integration remain pending
+  for the current development branch.

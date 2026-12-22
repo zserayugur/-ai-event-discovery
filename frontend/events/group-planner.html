@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arkadaslarinla Planla | Angora</title>
+
+    <link rel="icon" type="image/svg+xml"
+          href="../img/logo/angora-simge.svg">
+
+    <link rel="stylesheet"
+          href="../css/rota-theme.css?v=20261220-g1">
+
+    <link rel="stylesheet"
+          href="../js/site-nav.css?v=20261220-l1">
+
+    <link rel="stylesheet"
+          href="../css/event-tags.css?v=20261220-tags1">
+
+    <link rel="stylesheet"
+          href="../css/event-seats.css?v=20261221-seats2">
+
+    <link rel="stylesheet"
+          href="group-planner.css?v=20261221-dimensions1">
+</head>
+
+<body class="gp-page">
+
+<main class="gp-main">
+
+    <a class="gp-back" href="../index.html">
+        &larr; Ana sayfaya d&ouml;n
+    </a>
+
+    <header class="gp-hero">
+        <span class="gp-kicker">
+            Birlikte ke&#351;fet
+        </span>
+
+        <h1>Arkada&#351;lar&#305;nla Planla</h1>
+
+        <p>
+            Ortak m&uuml;saitlik saatlerinizi bulun ve
+            birlikte kat&#305;labilece&#287;iniz Ankara
+            etkinliklerini ke&#351;fedin.
+        </p>
+    </header>
+
+    <div class="gp-layout">
+
+        <section class="gp-panel" aria-labelledby="gp-form-title">
+
+            <h2 id="gp-form-title">
+                Grubunu olu&#351;tur
+            </h2>
+
+            <p class="gp-muted">
+                Her kat&#305;l&#305;mc&#305; i&ccedil;in
+                uygun tarih ve saat aral&#305;klar&#305;n&#305; ekle.
+            </p>
+
+            <form id="gp-form">
+
+                <div id="gp-participants"></div>
+
+                <button
+                    id="gp-add-participant"
+                    class="gp-button gp-secondary"
+                    type="button">
+                    + Arkada&#351; ekle
+                </button>
+
+                <p class="gp-muted gp-small">
+                    En az 2, en fazla 50 kat&#305;l&#305;mc&#305;.
+                    Ki&#351;i ba&#351;&#305;na en fazla 30 zaman
+                    aral&#305;&#287;&#305;.
+                </p>
+
+                <label class="gp-checkbox">
+                    <input
+                        id="gp-known-seats"
+                        type="checkbox">
+
+                    <span>
+                        Yaln&#305;zca yeterli koltuk bilgisi
+                        bulunan etkinlikleri g&ouml;ster
+                    </span>
+                </label>
+
+                <button
+                    id="gp-submit"
+                    class="gp-button gp-primary"
+                    type="submit"
+                    disabled>
+                    Ortak M&uuml;saitli&#287;i Bul
+                </button>
+
+                <p id="gp-error"
+                   class="gp-error"
+                   role="alert"
+                   hidden></p>
+
+            </form>
+
+        </section>
+
+        <section
+            class="gp-panel gp-results"
+            aria-labelledby="gp-results-title">
+
+            <h2 id="gp-results-title">
+                Ortak plan&#305;n&#305;z
+            </h2>
+
+            <div id="gp-loading"
+                 role="status"
+                 hidden>
+                Uygun etkinlikler aran&#305;yor...
+            </div>
+
+            <div id="gp-placeholder" class="gp-empty">
+                <span class="gp-empty-icon" aria-hidden="true">
+                    &#128197;
+                </span>
+
+                <h3>Birlikte ke&#351;fetmeye haz&#305;r m&#305;s&#305;n?</h3>
+
+                <p>
+                    Kat&#305;l&#305;mc&#305;lar&#305;n m&uuml;saitlik
+                    bilgilerini ekledi&#287;inde ortak saatleriniz
+                    ve uygun etkinlikler burada g&ouml;r&uuml;necek.
+                </p>
+            </div>
+
+            <div id="gp-result-content" hidden>
+
+                <div id="gp-summary"
+                     aria-live="polite"></div>
+
+                <div id="gp-common-intervals"></div>
+
+                <div class="gp-results-head">
+                    <h3>Uygun etkinlikler</h3>
+                    <span id="gp-event-count"></span>
+                </div>
+
+                <div id="gp-events"></div>
+
+                <button
+                    id="gp-load-more"
+                    class="gp-button gp-secondary"
+                    type="button"
+                    hidden>
+                    Daha fazla g&ouml;ster
+                </button>
+
+            </div>
+
+            <p class="gp-notice">
+                Koltuk bilgileri kaynak sitelerden al&#305;nan
+                son kay&#305;tlara dayan&#305;r.
+                Canl&#305; rezervasyon garantisi verilmez.
+            </p>
+
+        </section>
+
+    </div>
+
+    <footer class="gp-footer">
+        Angora &middot; Ankara k&uuml;lt&uuml;r ve
+        ke&#351;if rehberi
+    </footer>
+
+</main>
+
+<script src="../js/api.js?v=20261211-9"></script>
+<script src="../js/site-nav.js?v=20261220-z1"></script>
+<script src="../js/event-tags.js?v=20261220-tags1"></script>
+<script src="../js/event-seats.js?v=20261221-seats1"></script>
+
+<script src="../js/event-images.js?v=20261221-dimensions1"></script>
+<script src="group-planner.js?v=20261221-dimensions1"></script>
+
+</body>
+</html>

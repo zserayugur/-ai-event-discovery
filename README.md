@@ -24,6 +24,115 @@ Ortak işler: API sözleşmesi & DB şeması (1. hafta, üçü birlikte), UI tas
 test yazımı (herkes kendi özelliği için), rapor/README (herkes kendi bölümü, Seray birleştirir),
 sunum ve demo (İrem hazırlar).
 
+## Event Data Sources and Access Limitations
+
+The current event discovery pipeline integrates the following sources:
+
+| Source | Integration status |
+|---|---|
+| Biletix | Integrated |
+| State Opera and Ballet | Integrated |
+| CSO Ada Ankara | Integrated |
+| Cankaya Municipality API | Integrated |
+| Cankaya Municipality HTML | Integrated |
+| Biletinial | Integrated for event enrichment |
+| Passo | Not integrated due to access restrictions |
+
+### Passo Access Limitation
+
+On December 21, 2026, direct HTTP requests to the Passo homepage,
+Turkish homepage, robots.txt and sitemap.xml returned HTTP 403
+responses with a Cloudflare access restriction page.
+
+No usable event links or structured JSON-LD event data could be
+retrieved through these requests.
+
+Therefore, Passo is not included in the automated scraper runner.
+This avoids introducing an unreliable data collection module.
+
+Future integration requires an authorized API or another permitted
+and reliable data access method.
+
+No access restriction bypass was attempted.
+
+## Event Discovery and Group Planning
+
+### Event discovery features
+
+- Automated event collection from integrated data sources.
+- Scheduled scraper execution every six hours.
+- Duplicate detection and event data normalization.
+- Automatic category classification and event tagging.
+- Turkish-aware event title search.
+- Date, price, category, and venue filtering.
+- Strict and start-only availability filtering.
+- Event listing, pagination, and detail views.
+- Numeric seat availability and sold-out indicators.
+- Shared venue coordinate validation and repair.
+- Reusable event tag, seat, and image components.
+- Responsive desktop and mobile presentation.
+
+### Group availability planner
+
+Authenticated users can manually enter availability intervals
+for multiple participants and discover suitable Ankara events.
+
+- Supports 2 to 50 participants.
+- Supports up to 30 availability intervals per participant.
+- Calculates common availability across all participants.
+- Supports multiple disjoint common availability windows.
+- Matches events that fit completely within a common interval.
+- Excludes sold-out events and insufficient known seat capacity.
+- Supports optional filtering for sufficient known seats.
+- Provides paginated results and event detail navigation.
+- Supports desktop and mobile layouts in light and dark themes.
+
+Frontend entry point: `frontend/events/group-planner.html`.
+
+### Database compatibility and testing
+
+The event discovery and group planning features have been
+verified using SQLite and an isolated local PostgreSQL database.
+
+Latest verification: December 21, 2026.
+
+| Test scope | Result |
+| --- | --- |
+| Full SQLite backend regression | 627/627 passed |
+| Selected PostgreSQL regression | 296/296 passed |
+| PostgreSQL schema upgrade checks | 8/8 passed |
+| Test database configuration safety checks | 20/20 passed |
+| Turkish normalization diagnostic checks | 22/22 passed |
+
+No failures were observed in the final regression runs.
+One existing Starlette/AnyIO deprecation warning remains.
+
+The selected PostgreSQL regression covers event discovery,
+filtering, availability, group matching, seat information,
+and coordinate handling. Full-project PostgreSQL compatibility
+is not claimed.
+
+### Current limitations
+
+- Seat counts reflect the latest stored source information.
+- Live seat availability and adjacent seats are not guaranteed.
+- Group availability is manually entered and is not persisted.
+- Registered friend relationships, invitations, and shared
+  calendar synchronization are not implemented by the planner.
+- Event matching depends on stored event start and end times.
+- Stored event durations may not reflect actual session durations.
+- Numeric coordinate validation does not guarantee physical
+  venue location accuracy.
+- Full Unicode casefold equivalence across all languages
+  is not guaranteed.
+- Passo integration remains unavailable due to access restrictions.
+
+### Technical documentation
+
+- [API Contract](docs/api-contract.md)
+- [Database Schema](docs/db-schema.md)
+- [Development Worklog](docs/worklog.md)
+
 ## Proje Yapısı
 
 ```

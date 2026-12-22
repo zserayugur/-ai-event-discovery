@@ -23,12 +23,78 @@
   ayrı ayrı). Çözüm: tek platform + yapay zekâ destekli keşif/öneri/arama.
 - Takım ve sorumluluk dağılımı (kök `README.md`'deki tablo).
 
-### 2. Kişi 1 (Elifnaz) — Etkinlik verisi ve keşif
-- Scraper'ın ne yaptığını kısaca anlat (Biletix'ten JSON-LD ile veri çekme,
-  kategori/etiket çıkarımı) — **demoda canlı çalıştırmak zorunlu değil**,
-  kod üzerinden gösterilebilir (bkz. "Olası sorular" altındaki veri notu).
-- Ana sayfa: etkinlik listesi, arama kutusu, kategori filtresi.
-- Bir etkinliğe tıkla → detay sayfası.
+### 2. Person 1 (Elifnaz) - Event Data and Discovery
+
+**1. Event collection and data processing**
+
+- Explain the integrated event sources: Biletix, State Opera
+  and Ballet, CSO Ada Ankara, and Cankaya Municipality.
+- Explain Biletinial enrichment.
+- Briefly demonstrate structured event data extraction.
+- Explain automatic category classification and event tagging.
+- Explain duplicate detection and timezone normalization.
+- Describe automated scraper execution every six hours.
+- Mention logging and failure isolation.
+- Live scraper execution is not required during the presentation.
+
+**2. Event discovery and filtering**
+
+- Open the homepage and display collected Ankara events.
+- Demonstrate Turkish-aware event title search.
+- Demonstrate category filtering.
+- Explain date, price, venue, and availability filters.
+- Demonstrate event listing and pagination.
+- Open an event detail page.
+- Show event information, tags, venue, and ticket source link.
+
+**3. Numeric seat availability**
+
+- Show an event with known seat information, if available.
+- Demonstrate unknown and sold-out states where available.
+- Explain the difference between total capacity and available seats.
+- Clarify that seat counts represent the latest stored source data,
+  not guaranteed real-time availability.
+
+**4. Group availability planner**
+
+- Sign in with a valid user account.
+- Open the group planner from the homepage.
+- Add at least two participants.
+- Enter overlapping availability intervals.
+- Calculate common availability.
+- Display matching events and group seat status.
+- Demonstrate the known-seat filter.
+- Open a matching event detail page.
+- Explain that participants and intervals are entered manually.
+
+**5. Technical implementation and verification**
+
+- Explain shared venue coordinate validation.
+- Explain Turkish-aware search on SQLite and PostgreSQL.
+- Explain the VALUES CTE approach for large availability requests.
+- Present the full SQLite regression result: 627/627 passed.
+- Present the selected PostgreSQL regression result: 296/296 passed.
+- Mention the PostgreSQL schema upgrade result: 8/8 passed.
+
+**Demo preparation for Person 1**
+
+- Use previously collected real event records.
+- Verify that upcoming events exist before the presentation.
+- Select a valid event with a usable stored duration.
+- Prepare overlapping participant intervals around that event.
+- Prepare examples of known and unknown seat information.
+- Confirm that the group planner works with the selected account.
+- Do not depend on live external scraper requests.
+- Do not assume that seeded demo events appear in public discovery.
+
+**Known limitations to explain if asked**
+
+- Passo is not integrated because direct access was restricted.
+- Stored event durations may not represent actual session durations.
+- Seat availability is not a reservation guarantee.
+- Registered friend relationships and calendar synchronization
+  are not implemented by the group planner.
+- Full-project PostgreSQL compatibility is not claimed.
 
 ### 3. Kişi 2 (Seray) — Kullanıcı ve kişiselleştirme
 - Kayıt ol / giriş yap akışı.
@@ -66,13 +132,21 @@
 
 ## Olası sorular ve dürüst cevaplar
 
-**"Bu etkinlikler gerçek mi?"**
-Hayır — demoda `scripts/seed_demo.py` ile eklenen örnek veri kullanılıyor.
-Gerçek veri için Biletix scraper'ı (`app/scrapers/biletix_scraper.py`) yazıldı
-ve çalışıyor, ama şu an sitemap'teki ilk 10 URL'yle sınırlı ve yalnızca şehri
-tam olarak "Ankara" olan etkinlikleri alıyor — düzenli ve kapsamlı çalışacak
-şekilde ölçeklendirilmesi devam eden bir iş (bkz. `docs/worklog.md`).
-Bunu saklamak yerine "yol haritamızda" demek daha güçlü bir cevap.
+**"Are these real events?"**
+
+The event discovery pipeline collects real event records from
+integrated external sources. Seeded demonstration records may
+also exist for testing other application features.
+
+Public event discovery excludes demo and synthetic records,
+example source URLs, and scraper records without valid source
+links according to the existing visibility rules.
+
+The Person 1 demonstration should use previously collected
+real events rather than depend on live scraper execution.
+
+Passo is not currently integrated because direct requests
+returned HTTP 403 access restrictions.
 
 **"Öneri motoru nasıl çalışıyor?"**
 İçerik tabanlı (ilgi alanı + favori + puan + tıklama sinyalleri) ve iş
@@ -86,9 +160,18 @@ filtreye çeviriyor). Maliyetsiz, deterministik ve test edilmesi kolay olduğu
 için bu yaklaşım seçildi; arayüz sabit kalacağı için ileride bir LLM'e
 geçmek mümkün.
 
-**"Testleriniz var mı, kaç tane?"**
-`pytest -q` ile gösterin — şu an 57 test geçiyor, her özellik için ayrı test
-dosyaları var.
+**"How many automated tests do you have?"**
+
+Latest local verification on December 21, 2026:
+
+- Full SQLite backend regression: 627/627 passed.
+- Selected PostgreSQL regression: 296/296 passed.
+- PostgreSQL schema upgrade verification: 8/8 passed.
+- No failures in the final regression runs.
+- One existing Starlette/AnyIO deprecation warning remains.
+
+PostgreSQL results cover selected test modules and must not
+be presented as a full PostgreSQL backend regression.
 
 **"Deploy ettiniz mi?"**
 Henüz canlıya almadık; `docs/deploy.md`'de Render.com örneğiyle adımlar

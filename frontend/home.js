@@ -408,21 +408,13 @@
       d.appendChild(mark);
       return d;
     };
-    if (typeof e.image_url === "string" && /^https?:\/\//i.test(e.image_url.trim())) {
-      const img = el("img");
-      img.alt = "";
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.referrerPolicy = "no-referrer";
-      img.onerror = () => {
-        img.onerror = null;
-        img.replaceWith(ph());
-      };
-      box.appendChild(img);
-      img.src = e.image_url.trim();
-    } else {
-      box.appendChild(ph());
-    }
+    const img = window.EventImages.create(e.image_url, {
+      onError: (failedImage) => {
+        failedImage.replaceWith(ph());
+      }
+    });
+
+    box.appendChild(img || ph());
     return box;
   }
 
@@ -855,6 +847,9 @@
     body.appendChild(head);
     window.EventTags.append(head, e.tags);
 
+    const seatPanel = window.EventSeats.create(e);
+    body.appendChild(seatPanel);
+
     const rec = state.recs[e.id];
     if (rec) {
       const why = el("div", "m-why");
@@ -896,6 +891,15 @@
 
     loadDetail(e).then((d) => {
       if (modal.hidden || !box.contains(head)) return;
+
+      if (d) {
+        const updatedSeats = window.EventSeats.create(d);
+        const previousSeats = body.querySelector(".event-seats");
+
+        if (previousSeats) {
+          previousSeats.replaceWith(updatedSeats);
+        }
+      }
       if (d && Array.isArray(d.tags)) {
         const previousTags = head.querySelector(".event-tags");
         if (previousTags) previousTags.remove();
