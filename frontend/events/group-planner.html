@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arkadaşlarınla Planla | Angora</title>
+    <link rel="icon" type="image/svg+xml" href="../img/logo/angora-simge.svg">
+    <link rel="stylesheet" href="../css/rota-theme.css?v=20261220-g1">
+    <link rel="stylesheet" href="style.css?v=20261220-l4">
+    <link rel="stylesheet" href="../user/user.css?v=20261220-l2">
+    <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
+    <link rel="stylesheet" href="../css/event-tags.css?v=20261220-tags1">
+    <link rel="stylesheet" href="group-planner.css?v=20261222-tema1">
+</head>
+<body>
+
+    <!-- Üst menü js/site-nav.js ile eklenir -->
+    <header>
+        <h1>Arkadaşlarınla Planla</h1>
+        <p>Ortak müsait saatlerinizi bulun, birlikte gidebileceğiniz Ankara etkinliklerini görün.</p>
+    </header>
+
+    <main>
+        <div class="gp-layout">
+
+            <section class="panel-card" aria-labelledby="gp-form-title">
+                <h2 id="gp-form-title">Grubunu oluştur</h2>
+                <p>Her katılımcı için uygun tarih ve saat aralıklarını ekle.</p>
+
+                <form id="gp-form">
+                    <div id="gp-participants"></div>
+
+                    <button id="gp-add-participant" class="btn secondary" type="button">+ Arkadaş ekle</button>
+
+                    <p class="gp-hint">En az 2, en fazla 50 katılımcı. Kişi başına en fazla 30 zaman aralığı.</p>
+
+                    <label class="gp-checkbox">
+                        <input id="gp-known-seats" type="checkbox">
+                        <span>Yalnızca yeterli koltuk bilgisi bulunan etkinlikleri göster</span>
+                    </label>
+
+                    <button id="gp-submit" class="btn full" type="submit" disabled>Ortak müsaitliği bul</button>
+
+                    <p id="gp-error" class="message error" role="alert" hidden></p>
+                </form>
+            </section>
+
+            <section class="panel-card" aria-labelledby="gp-results-title">
+                <h2 id="gp-results-title">Ortak planınız</h2>
+
+                <p id="gp-loading" role="status" hidden>Uygun etkinlikler aranıyor...</p>
+
+                <div id="gp-placeholder" class="empty">
+                    <h3>Birlikte keşfetmeye hazır mısın?</h3>
+                    <p>Katılımcıların müsait saatlerini eklediğinde ortak saatleriniz ve uygun etkinlikler burada görünecek.</p>
+                </div>
+
+                <div id="gp-result-content" hidden>
+                    <div id="gp-summary" aria-live="polite"></div>
+                    <div id="gp-common-intervals"></div>
+
+                    <div class="events-head">
+                        <h3>Uygun etkinlikler</h3>
+                        <span id="gp-event-count" class="list-count"></span>
+                    </div>
+
+                    <div id="gp-events" class="events-grid"></div>
+
+                    <button id="gp-load-more" class="btn secondary" type="button" hidden>Daha fazla göster</button>
+                </div>
+
+                <p class="gp-hint">Koltuk bilgileri kaynak sitelerden alınan son kayıtlara dayanır. Canlı rezervasyon garantisi verilmez.</p>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="../js/api.js?v=20261211-9"></script>
+    <script src="../js/site-nav.js?v=20261220-z1"></script>
+    <script src="../js/ankara-districts.js?v=20261211-9"></script>
+    <script src="../search/map-icons.js?v=20261211-9"></script>
+    <script src="../search/map-geo.js?v=20261211-9"></script>
+    <script src="../js/event-images.js?v=20261221-images1"></script>
+    <script src="event-ui.js?v=20261221-images1"></script>
+    <script src="../js/event-tags.js?v=20261220-tags1"></script>
+    <script src="../user/event-card.js?v=20261220-tags4"></script>
+    <script src="group-planner.js?v=20261222-tema1"></script>
+</body>
+</html>
