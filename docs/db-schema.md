@@ -119,7 +119,7 @@ Kullanıcının ilgi alanı seçtiği kategoriler.
 - Common availability is calculated dynamically from stored intervals.
 - Event matching uses existing event durations, venue relationships,
   sold-out status, and numeric seat information.
-- Personal calendar synchronization remains pending.
+- Personal calendar backend is implemented; frontend verification remains pending.
 
 ### `groups` (Elifnaz)
 
@@ -235,6 +235,9 @@ Constraints and relationships:
 - users to group_invitations: inviter and invitee relationships.
 - group_members to group_member_availability: one-to-many.
 - users to groups: many-to-many through group_members.
+- groups to group_events: one-to-many.
+- events to group_events: one-to-many.
+- groups to events: many-to-many through group_events.
 
 #### Data integrity and concurrency
 
@@ -246,34 +249,70 @@ Constraints and relationships:
 - SQLite and PostgreSQL concurrency tests passed.
 - Existing manual group availability endpoints remain supported.
 - Common availability is calculated from stored member intervals.
-- Matching events are calculated dynamically rather than persisted.
+- Matching results are calculated dynamically.
+- Explicit group event selections are persisted separately.
 
 #### Schema compatibility and verification
 
 Verification completed on December 22, 2026.
 
-- Four persistent group tables were introduced.
+- Five persistent group tables are now available.
 - Models are registered with the existing SQLAlchemy metadata.
 - Missing tables are created through the existing startup mechanism.
 - No existing event or personalization tables were replaced.
 - Dedicated persistent group tests: 37/37 passed.
-- Dedicated persistent availability tests: 38/38 passed.
-- Related SQLite regression: 166/166 passed.
-- Related PostgreSQL regression: 166/166 passed.
-- Full SQLite backend regression: 742/742 passed.
+- Historical persistent availability tests: 38/38 passed.
+- Historical SQLite regression: 166/166 passed.
+- Historical PostgreSQL regression: 166/166 passed.
+- Historical full SQLite backend regression: 742/742 passed.
+- Latest persistent availability tests: 40/40 passed.
+- Final full SQLite backend regression: 810/810 passed.
+- Final selected PostgreSQL regression: 264/264 passed.
 - PostgreSQL testing used an isolated local test database.
 - Full-project PostgreSQL compatibility is not claimed.
 
 #### Current limitations
 
-- Personal calendar synchronization is pending.
-- No group event selection or personal calendar tables are introduced
-  by this implementation.
+- Personal calendar frontend integration remains pending.
+- Group event selections are persisted in group_events.
+- Personal calendar entries are derived from favorites and group selections.
 - Member removal and invitation cancellation are not implemented.
 - Reissued invitations reuse their existing identifiers.
 - Invitation version validation uses the existing creation timestamp.
-- No additional database column or migration is required.
+- Invitation version validation requires no additional column.
 - Event matching does not reserve seats or purchase tickets.
+
+### group_events (Elifnaz)
+
+Stores events explicitly selected by persistent groups.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| id | Integer, PK | Unique selection identifier |
+| group_id | Integer, FK | References groups.id |
+| event_id | Integer, FK | References events.id |
+| created_at | DateTime | Selection creation timestamp |
+
+Constraints and relationships:
+
+- Unique constraint on group_id and event_id.
+- Both foreign keys are indexed.
+- Both foreign keys use cascading deletion.
+- Duplicate selections are prevented.
+- Group owners manage selections.
+- Group members can retrieve selections.
+- Personal calendars combine group selections and favorites.
+- Duplicate calendar entries are eliminated.
+- Selection does not modify event seat counts.
+
+Verification:
+
+- SQLite and PostgreSQL schema compatibility checked.
+- Dedicated group calendar tests: 43/43 passed.
+- Previous PostgreSQL integration: 238/238 passed.
+- Pre-integration SQLite group regression: 232/232 passed.
+- Final full SQLite regression: 810/810 passed.
+- Final selected PostgreSQL regression: 264/264 passed.
 
 ### `favorites` (Seray)
 | Alan | Tip | Açıklama |

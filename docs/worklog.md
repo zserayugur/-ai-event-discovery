@@ -1349,3 +1349,111 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
   interest-based group recommendation ranking.
 - Observe the first automatic six-hour scheduled execution.
 - Verify a complete live execution of the seven-module runner.
+
+
+## December 22, 2026 - Elifnaz: Group Calendar, Matching and Image Reliability
+
+### Implemented features
+
+- Added the GroupEvent model and group_events table.
+- Implemented authenticated group event selection endpoints.
+- Implemented the combined personal calendar endpoint.
+- Preserved owner and membership authorization.
+- Added duplicate selection protection and calendar deduplication.
+- Extended persistent matching to include unknown end times.
+- Preserved strict matching through require_known_end.
+- Added group_time_status to matching responses.
+- Added one image retry before fallback.
+- Integrated shared image handling into map thumbnails.
+- Updated frontend cache versions.
+- Reviewed the existing rating implementation without changing
+  recommendation-engine behavior.
+
+### Real-data matching investigation
+
+The local database contained 501 upcoming Ankara events.
+Only 46 had positive stored durations, while 455 had identical
+start and end times.
+
+A two-person availability window on December 23, 2026,
+from 18:00 to 22:00 was evaluated.
+
+- Previous strict policy: 0 events.
+- Updated flexible policy: 8 possible events.
+- All eight matches had unknown end times and seat availability.
+- No source event records were modified.
+
+### Verification before main integration
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 808/808 passed |
+| Group SQLite regression | 232/232 passed |
+| Dedicated group calendar tests | 43/43 passed |
+| Previous PostgreSQL calendar integration | 238/238 passed |
+| Frontend unit tests | 36/36 passed |
+| JavaScript syntax checks | 25/25 passed |
+| Controlled browser image checks | 8/8 passed |
+| Python dependency check | Passed |
+| Root database safety check | Passed |
+
+Full SQLite regression duration: 318.38 seconds.
+Group regression duration: 147.24 seconds.
+
+Three existing FastAPI and Starlette deprecation warnings remain.
+Subset test counts overlap with the full regression suite.
+
+### Remaining integration verification
+
+- Integrate the latest main branch while preserving team changes.
+- Repeat regression tests after integration.
+- Verify the updated matching policy on PostgreSQL.
+- Verify group selection and personal calendar frontend flows.
+- Display unknown time and seat information clearly.
+- Confirm updated behavior on team members' environments.
+- Verify the first scheduled execution under the updated schedule.
+
+## December 22, 2026 - Elifnaz: Final Integrated Regression
+
+### Main integration
+
+- Created a safety backup of local commit f6e2797.
+- Integrated main commit 64991ab, including PR #35.
+- Preserved the incoming persistent group invitation interface.
+- Resolved the map.html script reference conflict.
+- Preserved shared image handling and incoming map updates.
+- Verified script loading order and selected team files.
+- Confirmed that no unresolved merge conflicts remain.
+
+### Final verification results
+
+| Verification | Result | Duration |
+| --- | --- | --- |
+| Full SQLite backend regression | 810/810 passed | 225.22 seconds |
+| Selected PostgreSQL regression | 264/264 passed | 172.08 seconds |
+| Frontend unit tests | 36/36 passed | - |
+| JavaScript syntax checks | 26/26 passed | - |
+| Python dependency check | Passed | - |
+| Staged tree preservation | Passed | - |
+| Root database preservation | Passed | - |
+
+- Total successful automated test executions: 1110.
+- No failed automated tests.
+- SQLite and PostgreSQL test coverage overlaps.
+- JavaScript syntax checks are counted separately.
+- PostgreSQL verification covered selected modules only.
+- PostgreSQL tests used the isolated event_discovery_test database.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- No database files or credentials were added to version control.
+
+### Remaining delivery and team integration
+
+- Complete the merge commit, push, and pull request.
+- Verify CI before merging the pull request.
+- Connect group event selection to the frontend.
+- Connect the personal calendar to GET /api/users/me/calendar.
+- Display group_time_status and group_seat_status appropriately.
+- Verify the integrated group workflow in a real browser.
+- Confirm behavior on team members' environments.
+- Verify the first automatic execution under the updated schedule.
+- Verify a complete live execution of the seven-module scraper runner.

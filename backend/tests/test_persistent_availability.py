@@ -649,7 +649,7 @@ def test_persistent_event_matching(event_scenario):
     create(title="Other City", city="Istanbul")
     create(title="Past Event", start=-500, end=-499)
 
-    result = event_scenario["request"]()
+    result = event_scenario["request"]({"require_known_end": "true"})
 
     events = result["data"]["events"]
 
@@ -935,3 +935,62 @@ def test_concurrent_different_member_updates(
 
     with SessionLocal() as db:
         assert db.query(GroupMemberAvailability).count() == 2
+
+
+def test_persistent_unknown_end_matching(event_scenario):
+    create = event_scenario["create"]
+
+    known = create(
+        title="Known duration", start=1, end=3
+    )
+
+    missing = create(
+        title="Missing end", start=1, end=None
+    )
+
+    equal = create(
+        title="Equal end", start=2, end=2
+    )
+
+    create(title="Too early", start=0, end=None)
+    create(title="Too late", start=4, end=None)
+    create(title="Overruns window", start=3, end=5)
+    create(title="Sold out", end=None, sold_out=True)
+    create(title="Insufficient seats", end=None, available=1)
+
+    result = event_scenario["request"]()
+
+    events = result["data"]["events"]
+
+    assert [event["id"] for event in events] == [
+        known, missing, equal
+    ]
+
+    assert [
+        event["group_time_status"] for event in events
+    ] == [
+        "confirmed",
+        "unknown_end",
+        "unknown_end",
+    ]
+
+    assert result["pagination"]["total"] == 3
+
+
+def test_persistent_strict_duration_filter(event_scenario):
+    create = event_scenario["create"]
+
+    known = create(title="Known duration", start=1, end=3)
+
+    create(title="Missing end", end=None)
+    create(title="Equal end", start=2, end=2)
+
+    result = event_scenario["request"](
+        {"require_known_end": "true"}
+    )
+
+    events = result["data"]["events"]
+
+    assert [event["id"] for event in events] == [known]
+    assert events[0]["group_time_status"] == "confirmed"
+    assert result["pagination"]["total"] == 1

@@ -1011,18 +1011,18 @@
       box.textContent = titleCase(e.category.name).charAt(0);
       box.style.background = `linear-gradient(140deg, ${color}, ${color}b3)`;
     };
-    if (e.image_url && /^https?:\/\//i.test(e.image_url)) {
-      const img = el("img");
-      img.src = e.image_url;
-      img.alt = "";
-      img.loading = "lazy";
-      img.referrerPolicy = "no-referrer";
-      img.onerror = () => {
-        img.remove();
+    const img = window.EventImages.create(e.image_url, {
+      onError: (failedImage) => {
+        failedImage.remove();
         ph();
-      };
+      }
+    });
+
+    if (img) {
       box.appendChild(img);
-    } else ph();
+    } else {
+      ph();
+    }
     return box;
   }
 

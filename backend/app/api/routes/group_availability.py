@@ -142,6 +142,12 @@ def serialize_group_event(event: Event, participant_count: int):
 
     result["group_seat_status"] = status
     result["required_seats"] = participant_count
+    result["group_time_status"] = (
+        "confirmed"
+        if event.end_date is not None
+        and event.end_date > event.start_date
+        else "unknown_end"
+    )
 
     return result
 
@@ -201,8 +207,7 @@ def match_group_events(
             Event.end_date <= Event.start_date,
         )
 
-        # Manual planning permits unknown event durations.
-        # Persistent groups require a valid complete duration.
+        # Unknown durations are allowed unless strict matching is requested.
         if allow_unknown_end:
             end_matches_window = or_(
                 end_unknown,
