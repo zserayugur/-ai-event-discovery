@@ -5,7 +5,18 @@ from app.models.user import User
 from app.models.venue import Venue
 from app.models.tag import Tag, event_tags
 
+from app.models.group import (
+    Group,
+    GroupMember,
+    GroupInvitation,
+    GroupMemberAvailability,
+)
+
 __all__ = [
+    "Group",
+    "GroupMember",
+    "GroupInvitation",
+    "GroupMemberAvailability",
     "Category",
     "Event",
     "Favorite",

@@ -112,12 +112,160 @@ Kullanıcının ilgi alanı seçtiği kategoriler.
 
 #### Group availability persistence
 
-- Group availability is calculated per request.
-- Participant names and availability intervals are not persisted.
-- No additional friend, invitation, or shared calendar tables
-  were introduced by the group planner.
+- The original manual group planner calculates availability per request.
+- Manually entered participant names and intervals are not persisted.
+- The persistent group system stores registered group memberships,
+  invitations, and individual member availability intervals.
+- Common availability is calculated dynamically from stored intervals.
 - Event matching uses existing event durations, venue relationships,
   sold-out status, and numeric seat information.
+- Personal calendar synchronization remains pending.
+
+### `groups` (Elifnaz)
+
+Persistent groups created by registered users.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| id | Integer, PK | Unique group identifier |
+| owner_id | Integer, FK | References users.id |
+| name | String(100) | Group name |
+| created_at | DateTime | Creation timestamp |
+
+- Each group has one owner.
+- The owner automatically becomes the first group member.
+- Group names are validated by the API.
+- Each group supports up to 50 members.
+- Deleting the owner cascades to owned groups.
+
+### `group_members` (Elifnaz)
+
+Stores registered users who belong to a persistent group.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| id | Integer, PK | Unique membership identifier |
+| group_id | Integer, FK | References groups.id |
+| user_id | Integer, FK | References users.id |
+| joined_at | DateTime | Membership creation timestamp |
+
+Constraints and relationships:
+
+- Unique constraint on group_id and user_id.
+- Duplicate group memberships are prevented.
+- Foreign keys use cascading deletion.
+- Group ownership is determined through groups.owner_id.
+- Accepted invitations create membership records.
+- Pending and rejected invitations do not create memberships.
+
+### `group_invitations` (Elifnaz)
+
+Stores invitations sent to registered users.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| id | Integer, PK | Unique invitation identifier |
+| group_id | Integer, FK | References groups.id |
+| inviter_id | Integer, FK | References users.id |
+| invitee_id | Integer, FK | References users.id |
+| status | String(20) | pending, accepted, or rejected |
+| created_at | DateTime | Invitation creation timestamp |
+| responded_at | DateTime, nullable | Acceptance or rejection timestamp |
+
+Constraints and relationships:
+
+- Unique constraint on group_id and invitee_id.
+- Allowed statuses are pending, accepted, and rejected.
+- The default invitation status is pending.
+- Inviter and invitee must be different users.
+- Pending invitations must have a null responded_at value.
+- Accepted and rejected invitations require a response timestamp.
+- Foreign keys use cascading deletion.
+- A composite index supports invitee and status lookups.
+- Rejected invitations may be reissued using the existing record.
+- Membership creation and invitation acceptance are transactional.
+
+### `group_member_availability` (Elifnaz)
+
+Stores personal availability intervals for individual group members.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| id | Integer, PK | Unique availability identifier |
+| member_id | Integer, FK | References group_members.id |
+| start_at | DateTime | Availability start in UTC |
+| end_at | DateTime | Availability end in UTC |
+| created_at | DateTime | Record creation timestamp |
+
+Constraints and relationships:
+
+- The end timestamp must be strictly after the start timestamp.
+- Unique constraint on member_id, start_at, and end_at.
+- The member_id foreign key is indexed.
+- Deleting a membership removes its availability records.
+- Deleting a group cascades through its memberships.
+- Availability is isolated by group membership.
+
+#### Availability storage rules
+
+- Each member may submit up to 30 input intervals per request.
+- Overlapping, adjacent, and duplicate intervals are merged.
+- Incoming timestamps are normalized before storage.
+- Naive timestamps are interpreted as Turkey local time.
+- Availability timestamps are stored in UTC.
+- API responses use Europe/Istanbul time.
+- Availability replacement is performed transactionally.
+- Empty replacement requests clear the member's availability.
+- Invalid requests do not replace valid stored intervals.
+- Concurrent replacements preserve complete availability sets.
+
+#### Persistent group relationships
+
+- users to groups: one-to-many ownership.
+- groups to group_members: one-to-many.
+- users to group_members: one-to-many.
+- groups to group_invitations: one-to-many.
+- users to group_invitations: inviter and invitee relationships.
+- group_members to group_member_availability: one-to-many.
+- users to groups: many-to-many through group_members.
+
+#### Data integrity and concurrency
+
+- Database constraints prevent duplicate memberships and invitations.
+- Foreign keys preserve referential integrity.
+- Group-level transactional locking protects invitation operations.
+- Group capacity is checked during invitation creation and acceptance.
+- Availability replacement uses transactional locking.
+- SQLite and PostgreSQL concurrency tests passed.
+- Existing manual group availability endpoints remain supported.
+- Common availability is calculated from stored member intervals.
+- Matching events are calculated dynamically rather than persisted.
+
+#### Schema compatibility and verification
+
+Verification completed on December 22, 2026.
+
+- Four persistent group tables were introduced.
+- Models are registered with the existing SQLAlchemy metadata.
+- Missing tables are created through the existing startup mechanism.
+- No existing event or personalization tables were replaced.
+- Dedicated persistent group tests: 37/37 passed.
+- Dedicated persistent availability tests: 38/38 passed.
+- Related SQLite regression: 166/166 passed.
+- Related PostgreSQL regression: 166/166 passed.
+- Full SQLite backend regression: 742/742 passed.
+- PostgreSQL testing used an isolated local test database.
+- Full-project PostgreSQL compatibility is not claimed.
+
+#### Current limitations
+
+- Personal calendar synchronization is pending.
+- No group event selection or personal calendar tables are introduced
+  by this implementation.
+- Member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers.
+- Invitation version validation remains a possible improvement.
+- Event matching does not reserve seats or purchase tickets.
 
 ### `favorites` (Seray)
 | Alan | Tip | Açıklama |

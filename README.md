@@ -89,36 +89,89 @@ for multiple participants and discover suitable Ankara events.
 
 Frontend entry point: `frontend/events/group-planner.html`.
 
+### Persistent groups and registered friend availability
+
+The platform now provides a persistent backend for group planning
+with registered users.
+
+- Create, list, rename, and delete persistent groups.
+- Automatically register the group creator as owner and first member.
+- Invite registered users through their email addresses.
+- Accept or reject received group invitations.
+- Support up to 50 members per group.
+- Store individual availability intervals for each group member.
+- Support up to 30 input intervals per member.
+- Merge overlapping, adjacent, and duplicate intervals.
+- Store availability timestamps in UTC.
+- Return availability information in Turkey local time.
+- Calculate common availability across all group members.
+- Exclude pending and rejected invitations from group calculations.
+- Display readiness information through the common availability API.
+- Match upcoming Ankara events against common availability windows.
+- Filter sold-out events and insufficient known seat availability.
+- Protect group operations through authentication and authorization.
+- Preserve data integrity during concurrent invitation and
+  availability operations.
+
+The persistent group backend introduces four database tables
+and 14 authenticated API endpoints.
+
+The existing manual group planner remains supported.
+
+Persistent group frontend integration and personal calendar
+synchronization remain pending team integration tasks.
+
 ### Database compatibility and testing
 
 The event discovery and group planning features have been
 verified using SQLite and an isolated local PostgreSQL database.
 
-Latest verification: December 21, 2026.
+Latest verification: December 22, 2026.
 
 | Test scope | Result |
 | --- | --- |
-| Full SQLite backend regression | 627/627 passed |
-| Selected PostgreSQL regression | 296/296 passed |
+| Full SQLite backend regression | 742/742 passed |
+| Dedicated persistent group tests | 37/37 passed |
+| Dedicated persistent availability tests | 38/38 passed |
+| Related SQLite group regression | 166/166 passed |
+| Related PostgreSQL group regression | 166/166 passed |
+| Previous selected PostgreSQL regression | 296/296 passed |
 | PostgreSQL schema upgrade checks | 8/8 passed |
 | Test database configuration safety checks | 20/20 passed |
 | Turkish normalization diagnostic checks | 22/22 passed |
 
-No failures were observed in the final regression runs.
-One existing Starlette/AnyIO deprecation warning remains.
+- Full SQLite regression duration: 152.22 seconds.
+- Related PostgreSQL group regression duration: 77.02 seconds.
+- Failed tests in the latest regression runs: 0.
+- Python syntax and dependency checks passed.
+- Three existing FastAPI and Starlette deprecation warnings remain.
 
-The selected PostgreSQL regression covers event discovery,
-filtering, availability, group matching, seat information,
-and coordinate handling. Full-project PostgreSQL compatibility
-is not claimed.
+The selected PostgreSQL tests cover event discovery, filtering,
+availability, group matching, seat information, coordinate
+handling, persistent memberships, invitations, and concurrency.
+
+PostgreSQL tests use an isolated local test database.
+Full-project PostgreSQL compatibility is not claimed.
+
+Subset and diagnostic results overlap with regression coverage
+and must not be added together as unique test counts.
 
 ### Current limitations
 
 - Seat counts reflect the latest stored source information.
 - Live seat availability and adjacent seats are not guaranteed.
-- Group availability is manually entered and is not persisted.
-- Registered friend relationships, invitations, and shared
-  calendar synchronization are not implemented by the planner.
+- The original manual group planner does not persist participant data.
+- The persistent group backend stores memberships, invitations,
+  and individual availability intervals.
+- Persistent group frontend integration remains pending.
+- Personal calendar synchronization remains pending.
+- Interest-based group recommendation ranking is a separate
+  team integration task.
+- Invitations are in-application records, not external emails.
+- Member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers.
+- Additional invitation version validation may be needed.
+- Event matching does not reserve seats or purchase tickets.
 - Event matching depends on stored event start and end times.
 - Stored event durations may not reflect actual session durations.
 - Numeric coordinate validation does not guarantee physical

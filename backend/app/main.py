@@ -8,6 +8,7 @@ from app.api.routes import (
     categories,
     events,
     group_availability,
+    groups,
     personalization,
     recommendations,
     search,
@@ -57,6 +58,7 @@ app.include_router(personalization.router, prefix="/api")
 app.include_router(recommendations.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(group_availability.router, prefix="/api")
+app.include_router(groups.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(search.router, prefix="/api")
 app.include_router(similar.router, prefix="/api")

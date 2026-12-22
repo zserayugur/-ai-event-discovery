@@ -808,3 +808,151 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
   outside version control.
 - Commit, push, pull request, and team integration remain pending
   for the current development branch.
+
+## December 22, 2026 - Elifnaz: Persistent Groups and Registered Friend Availability
+
+**Development branch:** feature/persistent-groups
+
+**Group management and database models**
+
+- Implemented persistent group creation, listing, retrieval,
+  renaming, and deletion.
+- Introduced four SQLAlchemy database models:
+  - Group
+  - GroupMember
+  - GroupInvitation
+  - GroupMemberAvailability
+- Registered the new models with the existing database metadata.
+- Automatically assigned group creators as owners and first members.
+- Enforced a maximum group capacity of 50 members.
+- Implemented foreign key relationships and cascading deletion.
+- Added uniqueness and check constraints for data integrity.
+- Protected private group information through authorization checks.
+
+**Registered user invitations**
+
+- Implemented invitations using registered user email addresses.
+- Normalized email addresses before user lookup.
+- Implemented received and outgoing invitation listing.
+- Implemented invitation acceptance and rejection.
+- Created persistent memberships upon invitation acceptance.
+- Prevented self-invitations and duplicate pending invitations.
+- Prevented invitations to existing group members.
+- Supported reissuing previously rejected invitations.
+- Enforced recipient-only invitation responses.
+- Protected concurrent invitation operations through
+  transactional group-level locking.
+- Verified group capacity during invitation creation and acceptance.
+
+**Persistent member availability**
+
+- Implemented personal availability retrieval and replacement.
+- Supported up to 30 input intervals per group member.
+- Validated availability interval boundaries.
+- Merged overlapping, adjacent, and duplicate intervals.
+- Normalized availability timestamps to UTC for storage.
+- Returned availability information in Turkey local time.
+- Supported clearing availability through empty replacement requests.
+- Preserved valid stored availability when invalid requests were submitted.
+- Isolated availability records by group and membership.
+- Prevented unauthorized access and modification.
+- Verified concurrent availability replacement behavior.
+
+**Common availability calculation**
+
+- Calculated common availability across all group members.
+- Excluded pending and rejected invitations from group membership.
+- Implemented member readiness and missing availability counts.
+- Implemented insufficient member and waiting states.
+- Supported multiple common availability intervals.
+- Calculated total common availability duration.
+- Preserved the privacy of individual member availability.
+- Reused the existing interval intersection service.
+
+**Group event matching**
+
+- Refactored existing event matching into a reusable implementation.
+- Preserved the original manual group planner endpoints.
+- Integrated persistent group availability with event discovery.
+- Matched upcoming Ankara events against complete common intervals.
+- Excluded events with missing or invalid durations.
+- Excluded sold-out events and insufficient known seat capacity.
+- Preserved optional filtering for sufficient known seats.
+- Calculated required seat counts from actual group membership.
+- Preserved stable event ordering and pagination.
+
+**Homepage search result ordering**
+
+- Preserved backend search relevance ordering on the homepage.
+- Prevented random event ordering from overriding search results.
+- Preserved explicit date and price sorting options.
+- Verified the search result presentation in the browser.
+- Integrated the search ordering fix through pull request #27.
+
+**API integration**
+
+- Implemented five group management endpoints.
+- Implemented five invitation management endpoints.
+- Implemented four persistent availability endpoints.
+- Registered the group router with the FastAPI application.
+- Preserved existing manual group availability API compatibility.
+- Total new authenticated endpoints: 14.
+
+**Testing and verification**
+
+| Verification | Result |
+| --- | --- |
+| Dedicated persistent group tests | 37/37 passed |
+| Dedicated persistent availability tests | 38/38 passed |
+| Related SQLite group regression | 166/166 passed |
+| Related PostgreSQL group regression | 166/166 passed |
+| Full SQLite backend regression | 742/742 passed |
+| Python syntax checks | Passed |
+| Dependency compatibility checks | Passed |
+| Tracked Git diff whitespace checks | Passed |
+| Failed tests in final regression runs | 0 |
+
+- Added 75 dedicated automated tests.
+- Verified invitation acceptance and rejection concurrency.
+- Verified duplicate invitation prevention under concurrency.
+- Verified concurrent acceptance near maximum group capacity.
+- Verified concurrent availability replacement.
+- Verified isolation between different group members.
+- Verified authentication and authorization requirements.
+- Verified cascading deletion and database constraints.
+- Full SQLite regression duration: 152.22 seconds.
+- Related PostgreSQL regression duration: 77.02 seconds.
+- PostgreSQL tests used an isolated local test database.
+- Temporary database connection environment information was cleared.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Subset test results overlap with the full regression coverage.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Documentation**
+
+- Documented all 14 persistent group API endpoints.
+- Documented request and response structures.
+- Documented authentication, authorization, and error codes.
+- Updated database schema documentation for four new tables.
+- Documented data integrity and concurrency behavior.
+- Updated the root README with persistent group features.
+- Updated regression test results and implementation limitations.
+
+**Known limitations and remaining integration**
+
+- Persistent group frontend integration remains pending.
+- Personal calendar synchronization remains pending.
+- Group event selection and calendar persistence are not implemented
+  in the current branch.
+- Interest-based group recommendation ranking is a separate
+  team integration task.
+- Invitations are in-application records, not external emails.
+- Group member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers.
+- Stale invitation actions may require additional version validation.
+- Event matching depends on stored event durations and seat information.
+- Event matching does not guarantee reservations or adjacent seats.
+- Final documentation review, commit, push, and pull request
+  remain pending.
+- Temporary databases, credentials, backups, and logs must remain
+  outside version control.

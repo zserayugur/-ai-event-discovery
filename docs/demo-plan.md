@@ -67,14 +67,40 @@
 - Open a matching event detail page.
 - Explain that participants and intervals are entered manually.
 
-**5. Technical implementation and verification**
+**5. Persistent groups and registered friend availability**
+
+- Explain the difference between manual and persistent group planning.
+- Explain persistent group creation using registered user accounts.
+- Demonstrate creating a group with the authenticated owner account.
+- Invite another registered user using their email address.
+- Switch to the invited user's account.
+- Retrieve and accept the received invitation.
+- Show that the accepted user becomes a group member.
+- Submit personal availability intervals for both members.
+- Retrieve common availability and member readiness information.
+- Display events matching the complete common availability window.
+- Explain group seat requirements and known-seat filtering.
+- Explain authentication, ownership, and membership restrictions.
+- Explain that group data remains stored in the database.
+- Use the FastAPI Swagger interface if the persistent group
+  frontend integration is not ready.
+- Do not present personal calendar synchronization or interest-based
+  group ranking as completed until team integration is verified.
+
+**6. Technical implementation and verification**
 
 - Explain shared venue coordinate validation.
 - Explain Turkish-aware search on SQLite and PostgreSQL.
 - Explain the VALUES CTE approach for large availability requests.
-- Present the full SQLite regression result: 627/627 passed.
-- Present the selected PostgreSQL regression result: 296/296 passed.
+- Explain the four persistent group database tables.
+- Explain the 14 authenticated persistent group API endpoints.
+- Explain transactional locking and database integrity constraints.
+- Present the 75 newly added automated tests.
+- Present the full SQLite regression result: 742/742 passed.
+- Present the related PostgreSQL group regression: 166/166 passed.
+- Mention the previous selected PostgreSQL regression: 296/296 passed.
 - Mention the PostgreSQL schema upgrade result: 8/8 passed.
+- Clarify that subset test results overlap with regression coverage.
 
 **Demo preparation for Person 1**
 
@@ -83,7 +109,14 @@
 - Select a valid event with a usable stored duration.
 - Prepare overlapping participant intervals around that event.
 - Prepare examples of known and unknown seat information.
-- Confirm that the group planner works with the selected account.
+- Confirm that the manual group planner works with the selected account.
+- Prepare two registered accounts for persistent group demonstration.
+- Prepare valid authentication tokens for API demonstrations.
+- Prepare overlapping availability intervals for both accounts.
+- Verify group creation, invitation acceptance, and event matching.
+- Prepare the Swagger interface at http://127.0.0.1:8000/docs
+  as a fallback for incomplete frontend integration.
+- Use demonstration accounts rather than personal credentials.
 - Do not depend on live external scraper requests.
 - Do not assume that seeded demo events appear in public discovery.
 
@@ -92,8 +125,15 @@
 - Passo is not integrated because direct access was restricted.
 - Stored event durations may not represent actual session durations.
 - Seat availability is not a reservation guarantee.
-- Registered friend relationships and calendar synchronization
-  are not implemented by the group planner.
+- The original manual planner does not persist participant data.
+- Persistent groups, invitations, and member availability are
+  implemented in the backend.
+- Persistent group frontend integration remains pending.
+- Personal calendar synchronization remains pending.
+- Interest-based group ranking is a separate team integration task.
+- Invitations are in-application records, not external emails.
+- Member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers.
 - Full-project PostgreSQL compatibility is not claimed.
 
 ### 3. Kişi 2 (Seray) — Kullanıcı ve kişiselleştirme
@@ -162,13 +202,22 @@ geçmek mümkün.
 
 **"How many automated tests do you have?"**
 
-Latest local verification on December 21, 2026:
+Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 627/627 passed.
-- Selected PostgreSQL regression: 296/296 passed.
+- Full SQLite backend regression: 742/742 passed.
+- Dedicated persistent group tests: 37/37 passed.
+- Dedicated persistent availability tests: 38/38 passed.
+- Related SQLite group regression: 166/166 passed.
+- Related PostgreSQL group regression: 166/166 passed.
+- Previous selected PostgreSQL regression: 296/296 passed.
 - PostgreSQL schema upgrade verification: 8/8 passed.
-- No failures in the final regression runs.
-- One existing Starlette/AnyIO deprecation warning remains.
+- No failures in the latest regression runs.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Full SQLite regression duration: 152.22 seconds.
+- Related PostgreSQL group regression duration: 77.02 seconds.
+
+The 75 new tests are included in the full SQLite regression.
+Subset results must not be added together as unique test counts.
 
 PostgreSQL results cover selected test modules and must not
 be presented as a full PostgreSQL backend regression.
