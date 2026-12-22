@@ -143,6 +143,7 @@ Güncelleme sırasıyla şu modülleri çalıştırır:
 4. Çankaya Belediyesi API scraper
 5. Çankaya Belediyesi HTML scraper
 6. Mekan koordinat güncellemesi
+7. Event tag backfill (`scripts.backfill_event_tags`)
 
 Her çalışma için `logs/update_YYYYMMDD_HHMMSS_ffffff.log`
 dosyası oluşturulur.
@@ -160,7 +161,7 @@ Bir modül hata verdiğinde diğer modüller çalışmaya devam eder.
 Görev Zamanlayıcısı üzerinden aşağıdaki ayarlarla bir görev oluşturulur:
 
 - Görev adı: Ankara Event Discovery Scraper
-- Tetikleyici: Her gün saat 06:00
+- Triggers: Every day at 00:00, 06:00, 12:00 and 18:00 (six-hour intervals, Europe/Istanbul).
 - Program: `C:\Windows\System32\cmd.exe`
 - Bağımsız değişkenler: `/c ""C:\PROJE_YOLU\backend\run_scraper.bat""`
 - Başlangıç dizini: `C:\PROJE_YOLU\backend`
@@ -370,3 +371,75 @@ Koltuk bilgileri anlık rezervasyon garantisi değildir.
 - Etiketler veritabanında kalıcı olarak saklanır.
 - Tekrarlanan etiket ekleme işlemleri mükerrer ilişki oluşturmaz.
 - Mevcut etiketler otomatik olarak silinmez.
+
+## Scheduler Verification - December 22, 2026
+
+The existing local Windows scheduled task was updated
+from one daily trigger to four daily triggers.
+
+| Execution time | Timezone |
+|---|---|
+| 00:00 | Europe/Istanbul |
+| 06:00 | Europe/Istanbul |
+| 12:00 | Europe/Istanbul |
+| 18:00 | Europe/Istanbul |
+
+- Exported the previous task configuration to an XML
+  backup outside the repository.
+- Resolved the Windows permission restriction using
+  an administrator PowerShell session.
+- Updated the existing task rather than recreating it.
+- Verified all four enabled daily triggers.
+- Preserved the existing execution action, checked
+  settings and task principal.
+- Preserved IgnoreNew, StartWhenAvailable, WakeToRun
+  and the one-hour execution time limit.
+- Confirmed that no scheduler or scraper runner process
+  was active before the configuration change.
+- Confirmed task state Ready and zero missed runs.
+
+The first execution under the new configuration was
+scheduled for December 23, 2026 at 00:00 local time.
+
+### Verification results
+
+| Verification | Result |
+|---|---|
+| Controlled APScheduler checks | 9/9 passed |
+| Scraper runner regression tests | 11/11 passed |
+| Runner test duration | 0.35 seconds |
+| Previous six-module real execution | Passed |
+| Current seven-module controlled execution | Passed |
+| Existing root test.db preservation | Passed |
+| Windows trigger configuration | Passed |
+
+The previous real execution started at 13:15:55
+and finished at 14:05:39 on December 22, 2026.
+
+All six modules configured at that time completed
+successfully. The two ERROR text matches were
+zero-valued error counters, not recorded failures.
+
+The event tag backfill module was introduced later
+in commit 02b3fc8 and is therefore absent from
+that execution log.
+
+### Operational limitations
+
+- A complete live execution of the current seven-module
+  runner has not yet been verified.
+- The first automatic execution under the new Windows
+  configuration has not yet been observed.
+- Emaar Akvaryum remained without coordinates after
+  the recorded geocoding operation.
+- Successful runner exit codes do not guarantee
+  complete external event coverage.
+- The observed execution took approximately 50 minutes.
+  External source delays may affect future execution times.
+- Local execution depends on Windows power and
+  user session conditions.
+- Central server scheduling has not been configured.
+- Use only one automatic scheduling mechanism for
+  the same environment and database.
+- Local task backups, execution logs and databases
+  must remain outside version control.

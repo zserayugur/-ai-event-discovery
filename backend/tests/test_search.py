@@ -262,12 +262,27 @@ def test_active_search_combines_keyword_filter(
     assert res.json()["meta"]["total"] == 1
 
 
-def test_search_preserves_default_behavior(
+def test_default_search_excludes_finished_events(
+    client, seed_active_events
+):
+    """/events gibi: date_from/date_to verilmeden arama yapılınca bitmiş etkinlikler
+    (ör. geçmişte kalan bir "Hamlet" seansı) sonuca karışmaz; `active_only` ile aynı
+    "bitmemiş" tanımı kullanılır, bu yüzden hâlâ devam eden çok günlük etkinlik kalır."""
+    res = client.get(
+        "/api/search",
+        params={"q": "parfüm"},
+    )
+
+    assert res.status_code == 200
+    assert titles(res) == ["Devam Eden Parfüm Atölyesi"]
+
+
+def test_search_include_past_restores_old_behavior(
     client, seed_active_events
 ):
     res = client.get(
         "/api/search",
-        params={"q": "parfüm"},
+        params={"q": "parfüm", "include_past": True},
     )
 
     assert res.status_code == 200
@@ -275,3 +290,26 @@ def test_search_preserves_default_behavior(
         "Devam Eden Parfüm Atölyesi",
         "Bitmiş Parfüm Atölyesi",
     }
+
+
+def test_default_search_respects_explicit_date_range(
+    client, seed_active_events
+):
+    """Kullanıcı açıkça bir tarih aralığı istediyse (ör. geçmiş bir haftayı), varsayılan
+    "bitmemiş" filtresi araya girmez."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    res = client.get(
+        "/api/search",
+        params={
+            "q": "parfüm",
+            # Yalnızca "Bitmiş Parfüm Atölyesi"nin başlangıcını (-10g) kapsar;
+            # "Devam Eden"inki (-5g) aralığın dışında kalır.
+            "date_from": (now - timedelta(days=12)).isoformat(),
+            "date_to": (now - timedelta(days=8)).isoformat(),
+        },
+    )
+
+    assert res.status_code == 200
+    assert titles(res) == ["Bitmiş Parfüm Atölyesi"]

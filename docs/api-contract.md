@@ -294,8 +294,328 @@ Use the same JSON request body shown above.
 - Seat availability reflects the latest stored source information.
 - Sufficient seat counts do not guarantee adjacent seats or reservations.
 - Group availability and event matching have been verified on SQLite and PostgreSQL.
-- All 91 dedicated group availability, API, and event matching tests passed on PostgreSQL.
+- All 96 dedicated group availability, API, and event matching tests passed on PostgreSQL.
 - Maximum-size requests were verified on both database engines.
+
+### Persistent groups and registered friend availability
+
+Implemented on December 22, 2026.
+
+The persistent group system extends the existing manual group planner
+with registered users, invitations, stored memberships, and personal
+availability intervals.
+
+All endpoints require a valid Bearer access token.
+
+#### Group management endpoints
+
+| Method | Endpoint | Purpose | Success |
+| --- | --- | --- | --- |
+| POST | `/api/groups` | Create a group | 201 |
+| GET | `/api/groups` | List the current user's groups | 200 |
+| GET | `/api/groups/{group_id}` | Retrieve group details | 200 |
+| PATCH | `/api/groups/{group_id}` | Rename a group | 200 |
+| DELETE | `/api/groups/{group_id}` | Delete a group | 204 |
+
+Create and rename request:
+
+```json
+{
+  "name": "Weekend Group"
+}
+```
+
+- Group names contain 1 to 100 characters after trimming.
+- The creator automatically becomes the owner and first member.
+- A group supports a maximum of 50 members, including the owner.
+- Only members can access group details.
+- Only the owner can rename or delete the group.
+- Group deletion removes associated memberships, invitations,
+  and stored member availability.
+
+Group summaries include:
+
+- `id`
+- `name`
+- `owner_id`
+- `is_owner`
+- `member_count`
+- `max_members`
+- `created_at`
+
+Group details additionally include a `members` list containing
+`user_id`, `name`, `role`, and `joined_at`.
+
+#### Invitation endpoints
+
+| Method | Endpoint | Purpose | Success |
+| --- | --- | --- | --- |
+| POST | `/api/groups/{group_id}/invitations` | Invite a registered user | 201 |
+| GET | `/api/groups/{group_id}/invitations` | List group invitations | 200 |
+| GET | `/api/groups/invitations/me` | List received invitations | 200 |
+| POST | `/api/groups/invitations/{invitation_id}/accept` | Accept an invitation | 200 |
+| POST | `/api/groups/invitations/{invitation_id}/reject` | Reject an invitation | 200 |
+
+Invitation request:
+
+```json
+{
+  "email": "friend@example.com"
+}
+```
+
+- Only group owners can send and list group invitations.
+- Email lookup uses normalized email addresses.
+- Invitations can only target registered users.
+- Self-invitations and duplicate pending invitations are rejected.
+- Existing group members cannot be invited again.
+- Only the intended recipient can accept or reject an invitation.
+- Invitation statuses are `pending`, `accepted`, and `rejected`.
+- Acceptance creates a persistent group membership.
+- Pending and rejected invitations do not create memberships.
+- Rejected invitations can be reissued using the existing invitation record.
+- Group capacity is checked during invitation creation and acceptance.
+- Concurrent invitation operations are protected by transactional locking.
+
+Invitation responses include the invitation ID, group ID and name,
+inviter and invitee IDs and names, status, creation time,
+and response time.
+
+#### Invitation response version validation
+
+Both accept and reject endpoints require a JSON request body.
+
+Example request:
+
+    {"created_at": "2026-12-22T12:00:00.123456+00:00"}
+
+The timestamp is illustrative. Clients must send the actual
+created_at value returned by the invitation API.
+
+- The creation timestamp acts as the invitation version.
+- The timestamp must include timezone information.
+- Equivalent timezone representations are normalized to UTC.
+- Unknown request fields are rejected.
+- Reissued invitations retain their existing identifiers but receive
+  a strictly newer creation timestamp.
+- Version validation occurs after acquiring the group transaction
+  lock and refreshing the invitation record.
+- Stale requests cannot change invitation status or group membership.
+- Missing or invalid request bodies return HTTP 422.
+- Stale invitation versions return HTTP 409 with STALE_INVITATION.
+- Already answered invitations return HTTP 409 when the supplied
+  version matches the current invitation.
+- Unauthorized recipients receive HTTP 404 for valid response requests.
+
+Example stale invitation response:
+
+    {
+      "error": {
+        "code": "STALE_INVITATION",
+        "message": "This invitation has changed. Refresh and try again."
+      }
+    }
+
+**Frontend compatibility requirement**
+
+The endpoint URLs remain unchanged, but the request body is mandatory.
+Clients must forward the original created_at string without converting
+it through JavaScript Date, which may truncate microsecond precision.
+
+After receiving STALE_INVITATION, clients should refresh the invitation
+list and request a new explicit user decision.
+
+No database schema migration is required.
+
+**Actual HTTP verification**
+
+- The updated invitation response contract was independently
+  verified through real HTTP requests on December 22, 2026.
+- Both stale acceptance and rejection requests returned HTTP 409
+  with STALE_INVITATION.
+- All ten invalid payload scenarios returned HTTP 422.
+- All four unauthorized invitation response scenarios returned
+  HTTP 404.
+- The current invitation version was accepted successfully.
+- Both repeated response requests returned HTTP 409.
+- Unauthorized group access returned HTTP 404.
+- Negative HTTP response scenarios: 19/19 passed.
+- Invitation state, version, response timestamp, and membership
+  integrity were preserved after rejected requests.
+- Read-only database verification confirmed exactly three users,
+  one group, two memberships, and one accepted invitation.
+- SQLite integrity and foreign key checks passed.
+- The isolated server and temporary database were safely removed.
+- Frontend compatibility with the mandatory version payload
+  remains unverified.
+
+#### Persistent availability endpoints
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/groups/{group_id}/availability/me` | Retrieve personal availability |
+| PUT | `/api/groups/{group_id}/availability/me` | Replace personal availability |
+| GET | `/api/groups/{group_id}/availability/common` | Calculate common availability |
+| GET | `/api/groups/{group_id}/availability/events` | List matching events |
+
+Availability replacement request:
+
+```json
+{
+  "intervals": [
+    {
+      "start": "2027-01-25T18:00:00+03:00",
+      "end": "2027-01-25T22:00:00+03:00"
+    }
+  ]
+}
+```
+
+- Only group members can use these endpoints.
+- Each member can submit up to 30 input intervals.
+- PUT replaces the complete availability set for the current member.
+- An empty interval list clears existing availability.
+- Invalid intervals are rejected without replacing valid stored data.
+- Overlapping, adjacent, and duplicate intervals are merged.
+- Naive datetimes are interpreted as Turkey local time.
+- Availability is stored in UTC and returned in Turkey time.
+- Availability is isolated by group and member.
+- Members cannot modify another member's availability.
+- Concurrent replacements preserve complete availability sets.
+
+Personal availability responses contain:
+
+- `group_id`
+- `user_id`
+- `interval_count`
+- `has_availability`
+- `intervals`
+- `timezone`
+
+Each returned interval includes `start`, `end`, and
+`duration_minutes`.
+
+#### Common availability response
+
+```json
+{
+  "data": {
+    "group_id": 1,
+    "participant_count": 2,
+    "ready_member_count": 2,
+    "missing_member_count": 0,
+    "all_members_ready": true,
+    "status": "available",
+    "has_common_availability": true,
+    "common_intervals": [
+      {
+        "start": "2027-01-25T19:00:00+03:00",
+        "end": "2027-01-25T21:00:00+03:00",
+        "duration_minutes": 120.0
+      }
+    ],
+    "total_common_minutes": 120.0,
+    "timezone": "Europe/Istanbul"
+  }
+}
+```
+
+| Status | Meaning |
+| --- | --- |
+| `insufficient_members` | Fewer than two group members |
+| `waiting_for_members` | At least one member has no stored availability |
+| `no_common_availability` | All members are ready but no common interval exists |
+| `available` | At least one common availability interval exists |
+
+Common availability is calculated across all group members.
+Pending invitations are excluded from the participant count.
+Individual availability intervals of other members are not exposed
+by the common availability endpoint.
+
+#### Persistent group event matching
+
+Example:
+
+`GET /api/groups/1/availability/events?page=1&limit=10&require_known_seats=true`
+
+The endpoint reuses the existing group event matching implementation.
+
+The manual and persistent group endpoints share the event matching
+implementation but use different duration policies.
+
+- Manual planning permits unknown or invalid event end times
+  when the event start falls inside a common availability window.
+- Persistent group planning requires a valid positive event duration
+  and complete containment within a common availability window.
+- Both policies preserve seat filtering, Ankara visibility rules,
+  stable ordering and pagination.
+- Unknown duration does not establish complete event availability.
+- This distinction preserves the existing endpoint behaviors;
+  final team agreement on a unified policy remains pending.
+
+- Only eligible upcoming Ankara events are considered.
+- Events must fit completely within a common availability interval.
+- Missing or invalid event durations are excluded.
+- Sold-out events and insufficient known capacity are excluded.
+- Unknown seat availability is included by default.
+- `require_known_seats=true` requires sufficient known seats.
+- Results use stable ordering and pagination.
+- Required seat count equals the group member count.
+
+The response includes common availability information, `data.events`,
+and a top-level `pagination` object.
+
+#### Error responses
+
+| HTTP status | Error code |
+| --- | --- |
+| 401 | `UNAUTHORIZED` |
+| 401 | `INVALID_TOKEN` |
+| 403 | `GROUP_OWNER_REQUIRED` |
+| 404 | `GROUP_NOT_FOUND` |
+| 404 | `INVITEE_NOT_FOUND` |
+| 404 | `INVITATION_NOT_FOUND` |
+| 409 | `ALREADY_GROUP_MEMBER` |
+| 409 | `GROUP_FULL` |
+| 409 | `INVITATION_ALREADY_PENDING` |
+| 409 | `INVITATION_ALREADY_RESPONDED` |
+| 409 | `GROUP_WRITE_CONFLICT` |
+| 422 | `SELF_INVITATION` |
+| 422 | `INVALID_AVAILABILITY` |
+| 422 | `VALIDATION_ERROR` |
+
+#### Verification and limitations
+
+- 53 dedicated persistent group tests passed.
+- 38 dedicated persistent availability tests passed.
+- All 187 related tests passed on SQLite.
+- All 187 related tests passed on PostgreSQL.
+- The complete SQLite backend suite passed: 763/763 tests.
+- All 16 additional invitation version security tests passed
+  on both SQLite and PostgreSQL.
+- Real HTTP verification was completed on December 22, 2026,
+  using an isolated FastAPI server and temporary SQLite database.
+- Ten controlled event records produced three default matches
+  and two strict known-seat matches.
+- Stable pagination and member result consistency were verified.
+- All 15 additional security and edge-case checks passed.
+- Invalid availability requests preserved previously stored data.
+- Group ownership, memberships, accepted invitations, availability,
+  and matching event results survived a server restart.
+- The temporary test environment was removed after verification.
+- HTTP verification is separate from automated regression counts.
+- The existing manual group planner remains supported.
+- Invitations are in-application records, not external email messages.
+- Reissued invitations reuse the existing invitation identifier.
+- Stale invitation responses are rejected with HTTP 409.
+- Frontend integration must use the required invitation version payload.
+- Group membership removal and invitation cancellation are not
+  currently supported.
+- Persistent group frontend integration remains a team integration task.
+- Personal calendar synchronization is pending.
+- Event matching does not reserve or purchase tickets.
+- Interest-based group ranking is outside this implementation.
+- Full-project PostgreSQL compatibility is not claimed.
 
 ### Turkish title search
 

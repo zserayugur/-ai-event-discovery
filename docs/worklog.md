@@ -808,3 +808,544 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
   outside version control.
 - Commit, push, pull request, and team integration remain pending
   for the current development branch.
+
+## December 22, 2026 - Elifnaz: Persistent Groups and Registered Friend Availability
+
+**Development branch:** feature/persistent-groups
+
+**Group management and database models**
+
+- Implemented persistent group creation, listing, retrieval,
+  renaming, and deletion.
+- Introduced four SQLAlchemy database models:
+  - Group
+  - GroupMember
+  - GroupInvitation
+  - GroupMemberAvailability
+- Registered the new models with the existing database metadata.
+- Automatically assigned group creators as owners and first members.
+- Enforced a maximum group capacity of 50 members.
+- Implemented foreign key relationships and cascading deletion.
+- Added uniqueness and check constraints for data integrity.
+- Protected private group information through authorization checks.
+
+**Registered user invitations**
+
+- Implemented invitations using registered user email addresses.
+- Normalized email addresses before user lookup.
+- Implemented received and outgoing invitation listing.
+- Implemented invitation acceptance and rejection.
+- Created persistent memberships upon invitation acceptance.
+- Prevented self-invitations and duplicate pending invitations.
+- Prevented invitations to existing group members.
+- Supported reissuing previously rejected invitations.
+- Enforced recipient-only invitation responses.
+- Protected concurrent invitation operations through
+  transactional group-level locking.
+- Verified group capacity during invitation creation and acceptance.
+
+**Persistent member availability**
+
+- Implemented personal availability retrieval and replacement.
+- Supported up to 30 input intervals per group member.
+- Validated availability interval boundaries.
+- Merged overlapping, adjacent, and duplicate intervals.
+- Normalized availability timestamps to UTC for storage.
+- Returned availability information in Turkey local time.
+- Supported clearing availability through empty replacement requests.
+- Preserved valid stored availability when invalid requests were submitted.
+- Isolated availability records by group and membership.
+- Prevented unauthorized access and modification.
+- Verified concurrent availability replacement behavior.
+
+**Common availability calculation**
+
+- Calculated common availability across all group members.
+- Excluded pending and rejected invitations from group membership.
+- Implemented member readiness and missing availability counts.
+- Implemented insufficient member and waiting states.
+- Supported multiple common availability intervals.
+- Calculated total common availability duration.
+- Preserved the privacy of individual member availability.
+- Reused the existing interval intersection service.
+
+**Group event matching**
+
+- Refactored existing event matching into a reusable implementation.
+- Preserved the original manual group planner endpoints.
+- Integrated persistent group availability with event discovery.
+- Matched upcoming Ankara events against complete common intervals.
+- Excluded events with missing or invalid durations.
+- Excluded sold-out events and insufficient known seat capacity.
+- Preserved optional filtering for sufficient known seats.
+- Calculated required seat counts from actual group membership.
+- Preserved stable event ordering and pagination.
+
+**Homepage search result ordering**
+
+- Preserved backend search relevance ordering on the homepage.
+- Prevented random event ordering from overriding search results.
+- Preserved explicit date and price sorting options.
+- Verified the search result presentation in the browser.
+- Integrated the search ordering fix through pull request #27.
+
+**API integration**
+
+- Implemented five group management endpoints.
+- Implemented five invitation management endpoints.
+- Implemented four persistent availability endpoints.
+- Registered the group router with the FastAPI application.
+- Preserved existing manual group availability API compatibility.
+- Total new authenticated endpoints: 14.
+
+**Testing and verification**
+
+| Verification | Result |
+| --- | --- |
+| Dedicated persistent group tests | 37/37 passed |
+| Dedicated persistent availability tests | 38/38 passed |
+| Related SQLite group regression | 166/166 passed |
+| Related PostgreSQL group regression | 166/166 passed |
+| Full SQLite backend regression | 742/742 passed |
+| Python syntax checks | Passed |
+| Dependency compatibility checks | Passed |
+| Tracked Git diff whitespace checks | Passed |
+| Failed tests in final regression runs | 0 |
+
+- Added 75 dedicated automated tests.
+- Verified invitation acceptance and rejection concurrency.
+- Verified duplicate invitation prevention under concurrency.
+- Verified concurrent acceptance near maximum group capacity.
+- Verified concurrent availability replacement.
+- Verified isolation between different group members.
+- Verified authentication and authorization requirements.
+- Verified cascading deletion and database constraints.
+- Full SQLite regression duration: 152.22 seconds.
+- Related PostgreSQL regression duration: 77.02 seconds.
+- PostgreSQL tests used an isolated local test database.
+- Temporary database connection environment information was cleared.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Subset test results overlap with the full regression coverage.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Documentation**
+
+- Documented all 14 persistent group API endpoints.
+- Documented request and response structures.
+- Documented authentication, authorization, and error codes.
+- Updated database schema documentation for four new tables.
+- Documented data integrity and concurrency behavior.
+- Updated the root README with persistent group features.
+- Updated regression test results and implementation limitations.
+
+**Known limitations and remaining integration**
+
+- Persistent group frontend integration remains pending.
+- Personal calendar synchronization remains pending.
+- Group event selection and calendar persistence are not implemented
+  in the current branch.
+- Interest-based group recommendation ranking is a separate
+  team integration task.
+- Invitations are in-application records, not external emails.
+- Group member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers.
+- The initial implementation required additional invitation version
+  validation; this issue was resolved in the subsequent security update.
+- Event matching depends on stored event durations and seat information.
+- Event matching does not guarantee reservations or adjacent seats.
+- The initial persistent group implementation was committed
+  and pushed as commit 42c8377.
+- Final documentation updates, pull request, and team
+  integration remain pending.
+- Temporary databases, credentials, backups, and logs must remain
+  outside version control.
+
+## December 22, 2026 - Elifnaz: End-to-End Persistent Group Verification
+
+**Development branch:** feature/persistent-groups
+
+**Isolated HTTP testing**
+
+- Started a separate FastAPI server on port 8001.
+- Used a temporary SQLite database isolated from development data.
+- Disabled the embedding backend for deterministic testing.
+- Registered three controlled test accounts.
+- Verified group creation, ownership, and membership.
+- Verified invitation creation, retrieval, and acceptance.
+- Verified personal availability submission for both group members.
+- Verified waiting and ready states for common availability.
+- Calculated a common availability window of 180 minutes.
+
+**Controlled event matching**
+
+- Created ten controlled event records.
+- Verified three eligible events with default seat filtering.
+- Verified two eligible events with strict known-seat filtering.
+- Excluded events outside the common availability window.
+- Excluded sold-out events and insufficient seat capacity.
+- Excluded missing and zero-duration events.
+- Excluded events outside Ankara.
+- Verified chronological ordering and stable pagination.
+- Verified consistent results for both group members.
+- Verified that outsiders cannot access group event results.
+
+**Security and edge-case verification**
+
+| Verification | Result |
+| --- | --- |
+| Authentication checks (401) | 3/3 passed |
+| Owner permission checks (403) | 2/2 passed |
+| Private resource access checks (404) | 3/3 passed |
+| Invitation conflict checks (409) | 2/2 passed |
+| Input validation checks (422) | 3/3 passed |
+| Data preservation checks | 2/2 passed |
+| Total additional checks | 15/15 passed |
+
+- Confirmed that invalid availability requests do not overwrite
+  previously stored valid availability.
+- Confirmed that common availability remains unchanged after
+  rejected requests.
+
+**Restart and persistence verification**
+
+- Gracefully stopped and restarted the isolated test server.
+- Reused the same temporary database.
+- Verified preservation of three users, one group, two memberships,
+  one invitation, two availability intervals, and ten events.
+- Revalidated group ownership and membership through HTTP requests.
+- Revalidated the accepted invitation and both personal availability sets.
+- Revalidated the 180-minute common availability window.
+- Revalidated all three matching events and their ordering.
+
+**Environment cleanup**
+
+- Gracefully stopped the isolated test server.
+- Verified that port 8001 was no longer listening.
+- Removed the temporary test database and its dedicated folder.
+- Confirmed that temporary environment variables were cleared.
+- Confirmed that the main backend on port 8000 remained reachable.
+- Preserved the existing untracked test.db file outside version control.
+
+**Final E2E result**
+
+- All 13 planned backend verification stages completed.
+- No failures were observed in the completed E2E checks.
+- Full SQLite automated regression: 742/742 passed.
+- Related PostgreSQL automated regression: 166/166 passed.
+- HTTP verification results are separate from automated pytest counts.
+- Persistent group frontend integration and personal calendar
+  synchronization remain pending.
+- Interest-based group ranking remains a separate integration task.
+- Pull request creation and final team integration remain pending.
+
+## December 22, 2026 - Elifnaz: Invitation Version Security
+
+**Development branch:** feature/persistent-groups
+
+**Risk identification**
+
+- Identified stale invitation responses affecting reissued invitations.
+- Reproduced the issue through acceptance and rejection tests.
+- Confirmed that both tests failed before the implementation change.
+
+**Implementation**
+
+- Introduced a mandatory timezone-aware invitation version payload.
+- Used the existing creation timestamp as the invitation version.
+- Normalized timestamps to UTC for comparison.
+- Guaranteed strictly increasing timestamps for reissued invitations.
+- Validated the version after acquiring the group transaction lock
+  and refreshing the invitation record.
+- Returned HTTP 409 with STALE_INVITATION for outdated requests.
+- Preserved invitation status and membership after stale requests.
+- Preserved existing endpoint URLs and the database schema.
+
+**Additional automated tests**
+
+- Two stale invitation response tests.
+- Ten invalid request payload scenarios.
+- Two current reissued invitation response scenarios.
+- One timezone equivalence test.
+- One monotonic version test with a backwards system clock.
+
+| Verification | Result |
+| --- | --- |
+| Additional invitation security tests | 16/16 passed |
+| Dedicated persistent group tests | 53/53 passed |
+| Dedicated persistent availability tests | 38/38 passed |
+| Related SQLite group regression | 182/182 passed |
+| Related PostgreSQL group regression | 182/182 passed |
+| Full SQLite backend regression | 758/758 passed |
+| Dependency compatibility | Passed |
+| Git diff whitespace validation | Passed |
+| Failed tests in latest regression runs | 0 |
+
+- Total dedicated persistent group and availability tests: 91.
+- Full SQLite regression duration: 318.45 seconds.
+- Related PostgreSQL regression duration: 89.43 seconds.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- PostgreSQL tests used the isolated event_discovery_test database.
+- Temporary database connection environment information was cleared.
+- Subset results overlap with the full SQLite regression.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Remaining integration**
+
+- Frontend clients must send the original creation timestamp
+  in accept and reject request bodies.
+- Frontend compatibility with the updated contract remains unverified.
+- Real HTTP verification of the updated contract was completed
+  successfully in the subsequent verification stage.
+- Personal calendar synchronization and interest-based group ranking
+  remain separate integration tasks.
+- Final commit, push, pull request, and team integration remain pending.
+
+## December 22, 2026 - Elifnaz: Invitation Security HTTP Verification
+
+**Development branch:** feature/persistent-groups
+
+**Isolated test environment**
+
+- Started a separate FastAPI server on port 8001.
+- Used a dedicated temporary SQLite database.
+- Disabled the embedding backend for isolated testing.
+- Registered three controlled accounts: Owner, Friend, and Outsider.
+- Verified the temporary database path and initial empty tables.
+- Corrected a stale local PowerShell database path variable
+  before registering the controlled accounts.
+
+**Invitation lifecycle verification**
+
+- Created a group with the owner as its first member.
+- Created an invitation for the Friend account.
+- Rejected the original invitation.
+- Reissued the invitation with the same identifier.
+- Verified that the new version was strictly newer.
+- Verified restoration of pending status and a null response timestamp.
+- Verified that rejection and reissue did not create membership.
+
+**HTTP security results**
+
+| Verification | Result |
+| --- | --- |
+| Stale acceptance and rejection (409) | 2/2 passed |
+| Invalid request payloads (422) | 10/10 passed |
+| Unauthorized invitation responses (404) | 4/4 passed |
+| Replayed invitation responses (409) | 2/2 passed |
+| Unauthorized group access (404) | 1/1 passed |
+| Total negative HTTP scenarios | 19/19 passed |
+| Current invitation acceptance | Passed |
+| Membership integrity | Passed |
+| Invitation persistence | Passed |
+| SQLite integrity check | Passed |
+| Foreign key verification | Passed |
+
+- Verified STALE_INVITATION for both stale response operations.
+- Verified preservation of pending invitation state after stale,
+  invalid, and unauthorized requests.
+- Accepted the invitation using its current version.
+- Verified correct owner and member roles.
+- Verified that replayed responses did not change the accepted
+  invitation or create duplicate memberships.
+- Verified preservation of the original acceptance timestamp.
+
+**Final database verification**
+
+| Table | Record count |
+| --- | --- |
+| users | 3 |
+| groups | 1 |
+| group_members | 2 |
+| group_invitations | 1 |
+| group_member_availability | 0 |
+
+- Accessed the temporary database in read-only mode.
+- Confirmed the accepted invitation and its current version.
+- Confirmed exactly two unique group members.
+- Confirmed that the outsider had no group membership.
+- Confirmed no SQLite integrity or foreign key violations.
+
+**Safe environment cleanup**
+
+- Gracefully stopped the isolated test server.
+- Verified that port 8001 was no longer listening.
+- Removed only the dedicated temporary database and folder.
+- Verified that the existing root test.db SHA-256 hash was unchanged.
+- Cleared known temporary authentication and verification variables.
+- Confirmed that the main backend on port 8000 remained healthy.
+
+**Final verification status**
+
+- All planned HTTP execution and cleanup stages completed.
+- HTTP verification results documented.
+- All 19 negative HTTP response scenarios passed.
+- Current invitation acceptance and membership verification passed.
+- Full SQLite automated regression: 758/758 passed.
+- Related PostgreSQL automated regression: 182/182 passed.
+- Additional automated invitation security tests: 16/16 passed.
+- HTTP checks are separate from automated pytest counts.
+- Frontend compatibility with the updated invitation response
+  contract remains unverified.
+- Personal calendar synchronization and interest-based group
+  ranking remain separate integration tasks.
+- Final commit, push, pull request, and team integration remain pending.
+
+## December 22, 2026 - Elifnaz: Final Scheduler Verification
+
+**Development branch:** feature/persistent-groups
+
+**Persistent group delivery status**
+
+- Persistent group, invitation and shared availability
+  implementation was committed and pushed in 42c8377.
+- Invitation response version protection and verification
+  documentation were committed and pushed in a7aea91.
+- Pull request creation remains pending.
+- Frontend integration and personal calendar synchronization
+  remain separate integration tasks.
+
+**Scheduler implementation review**
+
+- Verified the shared scraper runner and platform scripts.
+- Verified the APScheduler six-hour interval and
+  Europe/Istanbul timezone.
+- Verified max_instances=1, coalesce=True and
+  misfire_grace_time=3600.
+- Confirmed that the previous Windows task used
+  one daily trigger.
+
+**Real execution log review**
+
+- Log: update_20261222_131555_806568.log
+- Start: December 22, 2026, 13:15:55.
+- Finish: December 22, 2026, 14:05:39.
+- Duration: approximately 50 minutes.
+- Database schema preparation completed successfully.
+- All six modules configured at execution time completed.
+- Both ERROR matches were zero-valued error counters.
+- No module failure marker was found.
+- Emaar Akvaryum remained without coordinates.
+- The event tag backfill module was introduced
+  after this execution in commit 02b3fc8.
+
+**Controlled verification**
+
+| Verification | Result |
+|---|---|
+| APScheduler checks | 9/9 passed |
+| Scraper runner tests | 11/11 passed |
+| Runner test duration | 0.35 seconds |
+| Existing root test.db SHA-256 preservation | Passed |
+
+- Verified the current seven-module execution order.
+- Verified cross-process locking and lock recovery.
+- Verified continued execution after individual failures.
+- Verified successful, failed and lock-conflict exit codes.
+- Verified database preparation before module execution.
+- Verified that database preparation failure prevents
+  scraper execution.
+- Three existing dependency deprecation warnings
+  were reported during pytest execution.
+
+**Windows scheduled task configuration**
+
+- Task name: Ankara Event Discovery Scraper.
+- Exported the existing task configuration to an XML
+  backup outside the repository.
+- The initial update attempt returned Windows access
+  denied error 0x80070005.
+- Verified that the failed attempt preserved the old trigger.
+- Opened an administrator PowerShell session.
+- Updated the existing task to four daily triggers.
+- Verified enabled triggers at 00:00, 06:00, 12:00 and 18:00.
+- Verified preservation of the existing execution action,
+  checked settings and task principal.
+- Confirmed Ready state and zero missed runs.
+- First scheduled execution: December 23, 2026, 00:00.
+- No additional live scraper execution was initiated.
+
+**Remaining verification and limitations**
+
+- Observe the first automatic run under the new configuration.
+- Verify a complete live execution of the seven-module runner.
+- Central server scheduling remains unconfigured.
+- Local execution depends on power and session conditions.
+- Final browser verification, report, presentation and
+  pull request integration remain pending.
+
+## December 22, 2026 - Elifnaz: Team Integration and Regression Verification
+
+**Development branch:** feature/persistent-groups
+
+**Integration preparation**
+
+- Scheduler documentation was committed and pushed in 56036f1.
+- Reviewed incoming main branch changes through eacb9bf.
+- Created a backup branch before integration.
+- Completed a merge simulation without conflicts.
+- Integrated main using a pending non-fast-forward merge.
+- Preserved incoming manual group planner frontend changes.
+
+**Matching behavior integration**
+
+- Identified different event duration requirements between
+  manual planning and persistent group planning.
+- Preserved the incoming manual planner start-only fallback
+  for events with unknown or invalid end times.
+- Preserved strict full-duration matching for persistent groups.
+- Added the keyword-only allow_unknown_end option to the
+  shared event matching implementation.
+- Enabled this option for the manual endpoint and disabled
+  it for the persistent group endpoint.
+- Preserved seat filtering, event visibility, pagination
+  and stable ordering.
+- Final team agreement on a unified duration policy remains pending.
+
+**Test environment verification**
+
+- The initial custom SQLite test path was rejected by the
+  existing test database safety configuration.
+- Retained the original conftest.py safety restrictions.
+- Used the approved backend/test.db SQLite test database.
+- Verified the isolated local PostgreSQL event_discovery_test database.
+- Verified that the existing root test.db SHA-256 hash was unchanged.
+- Development database hash verification was unavailable
+  because the file was locked by another process.
+
+**Integration regression results**
+
+| Verification | Result | Duration |
+|---|---|---|
+| SQLite group integration | 187/187 passed | 119.10 seconds |
+| PostgreSQL group integration | 187/187 passed | 104.24 seconds |
+| Full SQLite backend regression | 763/763 passed | 213.35 seconds |
+| Python dependency validation | Passed | - |
+| Whitespace validation | Passed | - |
+| Root database preservation | Passed | - |
+| Pending merge preservation | Passed | - |
+
+- Dedicated persistent group tests: 53.
+- Dedicated persistent availability tests: 38.
+- Manual availability calculation tests: 26.
+- Manual availability API tests: 20.
+- Manual event matching tests: 50.
+- Five incoming manual event matching cases increased
+  the related regression count from 182 to 187.
+- The full backend regression count increased from 758 to 763.
+- No automated test failures were reported.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Subset regression results overlap with full-suite coverage.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Remaining delivery tasks**
+
+- Review and stage integration documentation.
+- Complete the integration merge commit and push.
+- Perform final browser verification.
+- Complete final report and presentation updates.
+- Create the pending pull request and verify CI.
+- Verify persistent group frontend integration.
+- Coordinate personal calendar synchronization and
+  interest-based group recommendation ranking.
+- Observe the first automatic six-hour scheduled execution.
+- Verify a complete live execution of the seven-module runner.

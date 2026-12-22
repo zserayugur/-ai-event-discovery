@@ -146,32 +146,16 @@ def serialize_group_event(event: Event, participant_count: int):
     return result
 
 
-@router.post("/events")
-def find_group_events(
-    payload: GroupAvailabilityRequest,
-    page: int = Query(1, ge=1),
-    limit: int = Query(10, ge=1, le=100),
-    require_known_seats: bool = False,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+def match_group_events(
+    db: Session,
+    common,
+    participant_count: int,
+    page: int,
+    limit: int,
+    require_known_seats: bool,
+    *,
+    allow_unknown_end: bool = False,
 ):
-    participants = [
-        [
-            (interval.start, interval.end)
-            for interval in participant.intervals
-        ]
-        for participant in payload.participants
-    ]
-
-    try:
-        common = find_common_availability(participants)
-    except (ValueError, OverflowError) as exc:
-        raise ApiError(
-            422,
-            "INVALID_AVAILABILITY",
-            "Invalid availability time interval.",
-        ) from exc
-
     common_intervals = [
         {
             "start": start.isoformat(),
@@ -217,16 +201,27 @@ def find_group_events(
             Event.end_date <= Event.start_date,
         )
 
+        # Manual planning permits unknown event durations.
+        # Persistent groups require a valid complete duration.
+        if allow_unknown_end:
+            end_matches_window = or_(
+                end_unknown,
+                Event.end_date <= availability.c.window_end,
+            )
+        else:
+            end_matches_window = and_(
+                Event.end_date.is_not(None),
+                Event.end_date > Event.start_date,
+                Event.end_date <= availability.c.window_end,
+            )
+
         matching_window = (
             select(1)
             .select_from(availability)
             .where(
                 Event.start_date >= availability.c.window_start,
                 Event.start_date < availability.c.window_end,
-                or_(
-                    end_unknown,
-                    Event.end_date <= availability.c.window_end,
-                ),
+                end_matches_window,
             )
             .correlate(Event)
             .exists()
@@ -237,8 +232,6 @@ def find_group_events(
             Event.sold_out.is_(False),
             matching_window,
         )
-
-        participant_count = len(participants)
 
         valid_seat_count = and_(
             Event.available_seats.is_not(None),
@@ -299,7 +292,7 @@ def find_group_events(
 
     return {
         "data": {
-            "participant_count": len(participants),
+            "participant_count": participant_count,
             "has_common_availability": bool(common),
             "common_intervals": common_intervals,
             "total_common_minutes": sum(
@@ -308,7 +301,7 @@ def find_group_events(
             ),
             "timezone": "Europe/Istanbul",
             "events": [
-                serialize_group_event(event, len(participants))
+                serialize_group_event(event, participant_count)
                 for event in events
             ],
         },
@@ -321,3 +314,40 @@ def find_group_events(
             ) // limit,
         },
     }
+
+
+@router.post("/events")
+def find_group_events(
+    payload: GroupAvailabilityRequest,
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    require_known_seats: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    participants = [
+        [
+            (interval.start, interval.end)
+            for interval in participant.intervals
+        ]
+        for participant in payload.participants
+    ]
+
+    try:
+        common = find_common_availability(participants)
+    except (ValueError, OverflowError) as exc:
+        raise ApiError(
+            422,
+            "INVALID_AVAILABILITY",
+            "Invalid availability time interval.",
+        ) from exc
+
+    return match_group_events(
+        db=db,
+        common=common,
+        participant_count=len(participants),
+        page=page,
+        limit=limit,
+        require_known_seats=require_known_seats,
+        allow_unknown_end=True,
+    )

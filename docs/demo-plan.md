@@ -67,14 +67,80 @@
 - Open a matching event detail page.
 - Explain that participants and intervals are entered manually.
 
-**5. Technical implementation and verification**
+**5. Persistent groups and registered friend availability**
+
+- Explain the difference between manual and persistent group planning.
+- Explain that manual planning permits start-only matching when the
+  event end is unknown or invalid.
+- Explain that persistent groups require complete event containment
+  and a valid positive event duration.
+- Clarify that final team agreement on a unified policy is pending.
+- Explain persistent group creation using registered user accounts.
+- Demonstrate creating a group with the authenticated owner account.
+- Invite another registered user using their email address.
+- Switch to the invited user's account.
+- Retrieve the received invitation and its creation timestamp.
+- Accept the invitation using its original creation timestamp
+  in the required JSON request body.
+- Show that the accepted user becomes a group member.
+- Submit personal availability intervals for both members.
+- Retrieve common availability and member readiness information.
+- Display events matching the complete common availability window.
+- Explain group seat requirements and known-seat filtering.
+- Explain authentication, ownership, and membership restrictions.
+- Explain that group data remains stored in the database.
+- Use the FastAPI Swagger interface if the persistent group
+  frontend integration is not ready.
+- Do not present personal calendar synchronization or interest-based
+  group ranking as completed until team integration is verified.
+
+**6. Technical implementation and verification**
 
 - Explain shared venue coordinate validation.
 - Explain Turkish-aware search on SQLite and PostgreSQL.
 - Explain the VALUES CTE approach for large availability requests.
-- Present the full SQLite regression result: 627/627 passed.
-- Present the selected PostgreSQL regression result: 296/296 passed.
+- Explain the four persistent group database tables.
+- Explain the 14 authenticated persistent group API endpoints.
+- Explain transactional locking and database integrity constraints.
+- Explain invitation version validation and stale response protection.
+- Present the 16 additional invitation security tests.
+- Present the 91 newly added automated tests.
+- Present the full SQLite regression result: 763/763 passed.
+- Present the related SQLite group regression: 187/187 passed.
+- Present the related PostgreSQL group regression: 187/187 passed.
+- Mention the previous selected PostgreSQL regression: 296/296 passed.
 - Mention the PostgreSQL schema upgrade result: 8/8 passed.
+- Clarify that subset test results overlap with regression coverage.
+
+**7. End-to-end backend verification**
+
+- Explain the isolated HTTP testing environment.
+- Present the successful registered-user invitation workflow.
+- Present the independent invitation version HTTP verification.
+- Demonstrate rejection and reissue with the same invitation ID
+  and a strictly newer version.
+- Demonstrate stale acceptance and rejection returning HTTP 409
+  with STALE_INVITATION.
+- Present ten invalid payload checks returning HTTP 422.
+- Present four unauthorized response checks returning HTTP 404.
+- Demonstrate successful acceptance using the current version.
+- Demonstrate two replay checks returning HTTP 409.
+- Present the unauthorized group access check returning HTTP 404.
+- Present the total negative HTTP result: 19/19 passed.
+- Confirm exactly two unique group members after acceptance.
+- Present successful database integrity and foreign key checks.
+- Clarify that HTTP results are separate from pytest counts.
+- Clarify that frontend compatibility remains unverified.
+- Present the 180-minute common availability scenario.
+- Explain the ten controlled event records and filtering results.
+- Present three default matches and two strict known-seat matches.
+- Present the 15 successful security and edge-case checks.
+- Explain how invalid requests preserve existing availability.
+- Explain how restarting the server verified database persistence.
+- Clarify that the temporary test database was safely removed.
+- Distinguish automated regression results from HTTP verification.
+- Do not claim that pending frontend or calendar integration
+  was covered by these backend checks.
 
 **Demo preparation for Person 1**
 
@@ -83,7 +149,14 @@
 - Select a valid event with a usable stored duration.
 - Prepare overlapping participant intervals around that event.
 - Prepare examples of known and unknown seat information.
-- Confirm that the group planner works with the selected account.
+- Confirm that the manual group planner works with the selected account.
+- Prepare two registered accounts for persistent group demonstration.
+- Prepare valid authentication tokens for API demonstrations.
+- Prepare overlapping availability intervals for both accounts.
+- Verify group creation, invitation acceptance, and event matching.
+- Prepare the Swagger interface at http://127.0.0.1:8000/docs
+  as a fallback for incomplete frontend integration.
+- Use demonstration accounts rather than personal credentials.
 - Do not depend on live external scraper requests.
 - Do not assume that seeded demo events appear in public discovery.
 
@@ -92,8 +165,18 @@
 - Passo is not integrated because direct access was restricted.
 - Stored event durations may not represent actual session durations.
 - Seat availability is not a reservation guarantee.
-- Registered friend relationships and calendar synchronization
-  are not implemented by the group planner.
+- The original manual planner does not persist participant data.
+- Persistent groups, invitations, and member availability are
+  implemented in the backend.
+- Persistent group frontend integration remains pending.
+- Personal calendar synchronization remains pending.
+- Interest-based group ranking is a separate team integration task.
+- Invitations are in-application records, not external emails.
+- Member removal and invitation cancellation are not implemented.
+- Reissued invitations reuse their existing identifiers but require
+  the latest creation timestamp for response operations.
+- Frontend compatibility with the updated invitation response
+  contract must be verified before the final demonstration.
 - Full-project PostgreSQL compatibility is not claimed.
 
 ### 3. Kişi 2 (Seray) — Kullanıcı ve kişiselleştirme
@@ -162,13 +245,23 @@ geçmek mümkün.
 
 **"How many automated tests do you have?"**
 
-Latest local verification on December 21, 2026:
+Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 627/627 passed.
-- Selected PostgreSQL regression: 296/296 passed.
+- Full SQLite backend regression: 763/763 passed.
+- Dedicated persistent group tests: 53/53 passed.
+- Dedicated persistent availability tests: 38/38 passed.
+- Related SQLite group regression: 187/187 passed.
+- Related PostgreSQL group regression: 187/187 passed.
+- Previous selected PostgreSQL regression: 296/296 passed.
 - PostgreSQL schema upgrade verification: 8/8 passed.
-- No failures in the final regression runs.
-- One existing Starlette/AnyIO deprecation warning remains.
+- No failures in the latest regression runs.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Full SQLite regression duration: 213.35 seconds.
+- Related SQLite group regression duration: 119.10 seconds.
+- Related PostgreSQL group regression duration: 104.24 seconds.
+
+The 91 new tests are included in the full SQLite regression.
+Subset results must not be added together as unique test counts.
 
 PostgreSQL results cover selected test modules and must not
 be presented as a full PostgreSQL backend regression.
@@ -177,3 +270,35 @@ be presented as a full PostgreSQL backend regression.
 Henüz canlıya almadık; `docs/deploy.md`'de Render.com örneğiyle adımlar
 belgelendi, bir hosting hesabı seçilince uygulanabilir. CI zaten GitHub
 Actions ile her commit'te testleri otomatik çalıştırıyor.
+
+## Scheduler Demonstration Evidence
+
+The Person 1 presentation can demonstrate automated
+event refresh without executing live external requests.
+
+Show the following verified evidence:
+
+- Four enabled Windows daily triggers:
+  00:00, 06:00, 12:00 and 18:00.
+- APScheduler six-hour configuration.
+- Shared runner module order and failure isolation.
+- Previous successful six-module execution log.
+- Controlled scheduler checks: 9/9 passed.
+- Scraper runner regression tests: 11/11 passed.
+- Preserved task action, checked settings and principal.
+
+Explain that the event tag backfill module was added
+after the recorded live execution.
+
+The current seven-module runner passed controlled tests,
+but a complete live seven-module execution has not yet
+been verified.
+
+The updated Windows configuration was verified before
+its first scheduled automatic execution.
+
+Do not claim that central server scheduling is deployed
+or that every external event source is fully covered.
+
+Use existing logs and test results during the presentation
+instead of waiting for a live scraper execution.
