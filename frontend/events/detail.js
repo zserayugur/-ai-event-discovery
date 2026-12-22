@@ -51,6 +51,7 @@
         vl.append(icon("map-pin", "small"), el("span", null, e.venue ? e.venue.name : "Mekân belirtilmemiş"));
         head.append(vl, el("h1", "pv-title", e.title));
         body.appendChild(head);
+        window.EventTags.append(head, e.tags);
 
         const start = new Date(e.start_date);
         const end = e.end_date ? new Date(e.end_date) : null;
