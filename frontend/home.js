@@ -166,6 +166,15 @@
     const copy = list.slice();
     if (state.sort === "date" && !state.forYou) return copy.sort(byDate);
     if (state.sort === "price" && !state.forYou) return copy.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || byDate(a, b));
+    if (!state.forYou && state.searchIds !== null) {
+      const searchRank = new Map(
+        Array.from(state.searchIds, (id, index) => [id, index])
+      );
+      return copy.sort((a, b) =>
+        (searchRank.get(a.id) ?? Infinity) -
+        (searchRank.get(b.id) ?? Infinity)
+      );
+    }
     if (!state.forYou) {
       // "Tüm etkinlikler": tercihe göre değil karışık sırada, "Senin için"den ayrışsın.
       // Sıra sayfa açılışında bir kez belirlenir, filtre değiştirince kartlar yer değiştirmez.
@@ -442,14 +451,16 @@
     $("eventsTitle").textContent = state.forYou ? "Senin için önerilenler" : "Tüm etkinlikler";
     $("eventsSubtitle").textContent = state.forYou
       ? "Öneri motoru ilgi alanlarına, beğenilerine ve tıkladıklarına göre seçti. Her kartta nedenini görebilirsin."
-      : user
+      : state.searchIds !== null
+        ? "Aramana uygun etkinlikler listeleniyor."
+        : user
         ? "Ankara'daki yaklaşan etkinlikler karışık sırada. Sana özel olanlar için Senin için'e geç."
         : "Ankara'daki yaklaşan etkinlikler karışık sırada. Giriş yaparsan sana özel öneriler de görürsün.";
     $("modeAll").setAttribute("aria-pressed", String(!state.forYou));
     $("modeForYou").setAttribute("aria-pressed", String(state.forYou));
     $("editInterests").hidden = !(user && state.forYou);
     $("sortSelect").disabled = state.forYou; // öneriler kendi sırasıyla gelir
-    $("sortSelect").options[0].textContent = state.forYou ? "Önerilen" : "Karışık";
+    $("sortSelect").options[0].textContent = state.forYou ? "Önerilen" : state.searchIds !== null ? "Alaka düzeyi" : "Karışık";
     if (state.forYou) $("sortSelect").value = "recommended";
 
     if (!list.length) {
