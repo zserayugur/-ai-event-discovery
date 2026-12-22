@@ -102,21 +102,6 @@ main [hidden] {
     color: var(--muted);
 }
 
-.panel-card .gp-checkbox {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 18px 0 0;
-    cursor: pointer;
-}
-
-.panel-card .gp-checkbox input {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    accent-color: var(--terracotta);
-}
-
 /* Sonuçlar */
 #gp-placeholder {
     margin-top: 18px;
