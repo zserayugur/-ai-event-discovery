@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import subprocess
 from pathlib import Path
@@ -85,6 +85,15 @@ def scraper_lock():
                 )
 
 
+def prepare_database():
+    from app.database import Base, engine
+    from app.core.schema_upgrade import upgrade_schema
+    import app.models
+
+    Base.metadata.create_all(bind=engine)
+    return upgrade_schema(engine)
+
+
 def run_all_scrapers():
     with scraper_lock():
         timestamp = datetime.now().strftime(
@@ -112,6 +121,17 @@ def run_all_scrapers():
             report(
                 f"===== UPDATE STARTED {datetime.now()} ====="
             )
+
+            try:
+                added_columns = prepare_database()
+                report("Database schema ready.")
+
+                if added_columns:
+                    report("Added columns: " + ", ".join(added_columns))
+
+            except Exception as exc:
+                report(f"Database preparation failed: {exc}")
+                raise
 
             for name, module in MODULES:
                 report(f"===== {name} STARTED =====")

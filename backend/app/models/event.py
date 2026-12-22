@@ -38,6 +38,8 @@ class Event(Base):
     end_date: Mapped[datetime | None] = mapped_column(LocalDateTime, nullable=True)
     price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     sold_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    total_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    available_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Kaynak sitedeki izleyici puanı (ör. biletinial "İzleyici Puanı", 1-5);
     # Biletix'in kendi sayfalarında böyle bir sistem yok, bu yüzden genelde
     # sadece biletinial ile zenginleştirilen Opera/CSO etkinliklerinde dolu olur.

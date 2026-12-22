@@ -57,24 +57,8 @@ def classify(title: str) -> str:
 
 
 def get_or_create_category(db, name: str) -> int:
-    name = " ".join(name.split())
-    normalized_name = normalize_turkish(name)
-
-    category = next(
-        (
-            item
-            for item in db.query(Category).order_by(Category.id).all()
-            if normalize_turkish(" ".join(item.name.split()))
-            == normalized_name
-        ),
-        None,
-    )
-    if category:
-        return category.id
-    category = Category(name=name)
-    db.add(category)
-    db.flush()
-    return category.id
+    from app.services.category_service import get_or_create_category as shared_category
+    return shared_category(db, name)
 
 
 def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> int:

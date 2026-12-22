@@ -408,13 +408,18 @@
       d.appendChild(mark);
       return d;
     };
-    if (e.image_url) {
+    if (typeof e.image_url === "string" && /^https?:\/\//i.test(e.image_url.trim())) {
       const img = el("img");
-      img.src = e.image_url;
       img.alt = "";
       img.loading = "lazy";
-      img.onerror = () => img.replaceWith(ph());
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => {
+        img.onerror = null;
+        img.replaceWith(ph());
+      };
       box.appendChild(img);
+      img.src = e.image_url.trim();
     } else {
       box.appendChild(ph());
     }
@@ -505,6 +510,7 @@
       const h3 = el("h3");
       h3.appendChild(title);
       top.append(meta, h3, venue);
+      window.EventTags.append(top, e.tags);
       const rec = state.recs[e.id];
       if (rec) {
         const why = el("div", "why");
@@ -847,6 +853,7 @@
       el("p", "m-venue", e.venue ? e.venue.name : "Mekân belirtilmemiş")
     );
     body.appendChild(head);
+    window.EventTags.append(head, e.tags);
 
     const rec = state.recs[e.id];
     if (rec) {
@@ -888,7 +895,12 @@
     track(e.id, "click");
 
     loadDetail(e).then((d) => {
-      if (modal.hidden) return;
+      if (modal.hidden || !box.contains(head)) return;
+      if (d && Array.isArray(d.tags)) {
+        const previousTags = head.querySelector(".event-tags");
+        if (previousTags) previousTags.remove();
+        window.EventTags.append(head, d.tags);
+      }
       desc.classList.remove("loading");
       desc.textContent = d && d.description ? d.description : "Bu etkinlik için açıklama yok.";
       if (d && d.venue && d.venue.address) addr.lastChild.textContent = d.venue.address;

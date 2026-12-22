@@ -31,10 +31,11 @@ python -m app.scrapers.biletix_scraper   # Ankara'daki gerçek etkinlikleri çek
 python -m app.scrapers.opera_scraper     # Devlet Opera ve Balesi (Ankara) programı
 python -m app.scrapers.cso_scraper       # CSO Ada Ankara etkinlikleri
 python -m app.scrapers.cankaya_scraper   # Çankaya Belediyesi etkinlikleri (gerçek ücretsizler burada)
+python -m app.scrapers.cankaya_kultur_scraper
 python -m scripts.geocode_venues         # yeni mekanlara OpenStreetMap ile koordinat arar
 ```
 
-Üçünü + koordinat adımını tek seferde çalıştırmak için: `./update_data.sh` (log'u `logs/` altına yazar).
+Tüm scraper modüllerini ve koordinat adımını tek seferde çalıştırmak için: `./update_data.sh` (log'u `logs/` altına yazar).
 
 ### Günlük otomatik güncelleme (macOS)
 
@@ -139,10 +140,11 @@ Güncelleme sırasıyla şu modülleri çalıştırır:
 1. Biletix scraper
 2. Devlet Opera ve Balesi scraper
 3. CSO Ada Ankara scraper
-4. Çankaya Belediyesi scraper
-5. Mekan koordinat güncellemesi
+4. Çankaya Belediyesi API scraper
+5. Çankaya Belediyesi HTML scraper
+6. Mekan koordinat güncellemesi
 
-Her çalışma için `logs/update_YYYYMMDD_HHMMSS.log`
+Her çalışma için `logs/update_YYYYMMDD_HHMMSS_ffffff.log`
 dosyası oluşturulur.
 
 UTF-8 karakter kodlaması ve anlık log yazımı desteklenir.
@@ -150,7 +152,8 @@ Bir modül hata verdiğinde diğer modüller çalışmaya devam eder.
 
 Çıkış kodları:
 - `0`: Tüm modüller başarılı çıkış koduyla tamamlandı.
-- `1`: En az bir modül başarısız oldu.
+- `1`: Veritabanı hazırlığı veya en az bir modül başarısız oldu.
+- `2`: Başka bir scraper güncellemesi çalışıyor.
 
 ### Windows Görev Zamanlayıcısı ile otomatik çalıştırma
 
@@ -282,7 +285,7 @@ Tüm backend testlerini çalıştırmak için:
 20 Aralık 2026 tarihli doğrulama sonuçları:
 
 - Biletix testleri: 24/24 başarılı.
-- Tüm backend testleri: 136/136 başarılı.
+- Tüm backend testleri: `python -m pytest tests/ -q` ile doğrulanır.
 - Başarısız test sayısı: 0.
 - Python hata çıkış kodu: doğrulandı.
 - Windows batch başarı ve hata senaryoları: doğrulandı.
@@ -296,12 +299,74 @@ Yeni geliştirmelerin canlı veri toplama ortamındaki bütünleşik
 
 ### Bilinen sınırlamalar
 
-- Farklı kaynaklar arasındaki mükerrer etkinlikler henüz
-  otomatik olarak birleştirilmemektedir.
+- Çankaya API ve HTML kayıtları arasında mükerrer kontrolü uygulanır.
+  Diğer kaynak çiftleri için kapsamlı eşleştirme henüz tamamlanmamıştır.
 - Mevcut mükerrer mekan ve etkinlik kayıtları otomatik silinmez.
 - Eş zamanlı kayıt işlemlerinde mükerrer kayıt oluşmaması
   henüz garanti edilmemektedir.
-- Otomatik etiketlerin veritabanına kalıcı olarak kaydedilmesi
-  geliştirme aşamasındadır.
+- Otomatik etiketler veritabanına kaydedilir.
+  Etiketleme kuralları tüm anlamsal belirsizlikleri çözmeyebilir.
 - Diğer scraper modüllerinin dahili hata yönetimi ayrıca
   değerlendirilmelidir.
+
+
+## Ortak scraper runner ve APScheduler
+
+Windows batch, macOS/Linux shell ve APScheduler ortak
+`app.scraper_runner` modülünü kullanır.
+
+Backend klasöründen manuel güncelleme:
+
+    python -m app.scraper_runner
+
+Altı saatlik otomatik güncelleme:
+
+    python -m app.scheduler
+
+- Saat dilimi: Europe/Istanbul.
+- Güncelleme aralığı: 6 saat.
+- max_instances=1 ve coalesce=True.
+- Ortak dosya kilidi eş zamanlı runner çalışmasını engeller.
+- Scraper modüllerinden önce veritabanı şeması hazırlanır.
+- Şema hazırlığı başarısızsa scraper modülleri başlatılmaz.
+- Bir scraper başarısız olduğunda kalan modüller çalışmaya devam eder.
+- Her çalışmanın ayrıntıları logs/ klasöründe saklanır.
+
+Aynı ortam için tek otomatik zamanlama yöntemi tercih edilmelidir.
+
+## Çankaya API ve HTML entegrasyonu
+
+- API kayıtları önceliklidir.
+- Eksik açıklama ve görseller HTML kaynağından tamamlanabilir.
+- Etkinlik tarihleri Türkiye saatine dönüştürülür.
+- Başlık, tarih ve mekan üzerinden kaynaklar arası eşleştirme yapılır.
+
+### Koltuk bilgileri
+
+Etkinlik listeleme ve detay API yanıtlarında:
+
+| Alan | Açıklama |
+|---|---|
+| total_seats | Toplam koltuk kapasitesi |
+| available_seats | Son geçerli sorgudaki kalan koltuk sayısı |
+| sold_out | Biletlerin tükenme durumu |
+
+Koltuk bilgisi bilinmiyorsa sayısal alanlar null döner.
+Sıfır kalan koltuk, doğrulanmış kapasite bilgisiyle birlikte
+biletlerin tükendiğini gösterir.
+
+Geçersiz veya eksik kaynak verileri daha önce kaydedilmiş
+geçerli koltuk bilgilerini silmez.
+
+Koltuk bilgileri anlık rezervasyon garantisi değildir.
+
+## Kategori ve otomatik etiket normalizasyonu
+
+- Scraper modülleri ortak kategori servisini kullanır.
+- Türkçe karakterler ve gereksiz boşluklar normalize edilir.
+- Di?er ve Diger gibi kategori varyantları Diğer olarak ele alınır.
+- Etkinlik başlığı, açıklaması ve kategori bilgisi üzerinden
+  otomatik etiketler oluşturulur.
+- Etiketler veritabanında kalıcı olarak saklanır.
+- Tekrarlanan etiket ekleme işlemleri mükerrer ilişki oluşturmaz.
+- Mevcut etiketler otomatik olarak silinmez.

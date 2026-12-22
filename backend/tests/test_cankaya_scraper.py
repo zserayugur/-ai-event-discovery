@@ -482,3 +482,93 @@ def test_html_cross_source_tag_enrichment(
     assert saved.source_url.startswith(
         "https://bilet.cankaya.bel.tr/events/"
     )
+
+# Numeric seat availability regression tests
+
+def test_numeric_seats_created(db, api_item):
+    assert api.save_event(db, api_item) == "eklendi"
+    event = db.query(Event).one()
+
+    assert event.total_seats == 297
+    assert event.available_seats == 297
+    assert event.sold_out is False
+
+
+def test_numeric_seats_updated(db, api_item):
+    api.save_event(db, api_item)
+
+    api_item["totalSeats"] = 300
+    api_item["availableSeats"] = 125
+
+    assert api.save_event(db, api_item) == "guncellendi"
+
+    event = db.query(Event).one()
+    assert event.total_seats == 300
+    assert event.available_seats == 125
+    assert event.sold_out is False
+
+    assert api.save_event(db, api_item) == "zaten_kayitli"
+
+
+def test_numeric_seats_sold_out_and_reopened(db, api_item):
+    api_item["availableSeats"] = 0
+    api.save_event(db, api_item)
+
+    event = db.query(Event).one()
+
+    assert event.total_seats == 297
+    assert event.available_seats == 0
+    assert event.sold_out is True
+    assert event.price is None
+
+    api_item["availableSeats"] = 20
+    api.save_event(db, api_item)
+
+    db.refresh(event)
+
+    assert event.available_seats == 20
+    assert event.sold_out is False
+    assert event.price == Decimal("0.00")
+
+
+@pytest.mark.parametrize("total,available", [
+    (None, None),
+    (297, -1),
+    (297, 298),
+    (0, 0),
+    (-1, 0),
+    (True, 0),
+    (297, False),
+    ("297", 20),
+    (297, "20"),
+    (297.0, 20),
+])
+def test_invalid_numeric_seats_preserve_existing(
+    db, api_item, total, available
+):
+    api_item["availableSeats"] = 125
+    api.save_event(db, api_item)
+
+    api_item["totalSeats"] = total
+    api_item["availableSeats"] = available
+
+    api.save_event(db, api_item)
+
+    event = db.query(Event).one()
+
+    assert event.total_seats == 297
+    assert event.available_seats == 125
+    assert event.sold_out is False
+
+
+def test_unknown_numeric_seats_on_new_event(db, api_item):
+    api_item.pop("totalSeats")
+    api_item.pop("availableSeats")
+
+    api.save_event(db, api_item)
+
+    event = db.query(Event).one()
+
+    assert event.total_seats is None
+    assert event.available_seats is None
+    assert event.sold_out is False
