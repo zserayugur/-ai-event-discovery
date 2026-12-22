@@ -1,9 +1,9 @@
 """Persistent group management and invitation endpoints."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from app.models.user import _now
@@ -265,6 +265,19 @@ class InvitationRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
 
 
+class InvitationResponseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    created_at: AwareDatetime
+
+
+def invitation_version(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc)
+
+
 def serialize_invitation(
     db: Session,
     invitation: GroupInvitation,
@@ -396,7 +409,14 @@ def send_invitation(
 
             invitation.status = "pending"
             invitation.inviter_id = user.id
-            invitation.created_at = _now()
+            previous_version = invitation_version(
+                invitation.created_at
+            )
+
+            invitation.created_at = max(
+                _now(),
+                previous_version + timedelta(microseconds=1),
+            )
             invitation.responded_at = None
 
         else:
@@ -471,6 +491,7 @@ def respond_to_invitation(
     invitation_id: int,
     user_id: int,
     decision: str,
+    expected_created_at: datetime,
 ):
     invitation = db.scalar(
         select(GroupInvitation).where(
@@ -491,6 +512,15 @@ def respond_to_invitation(
     try:
         lock_group(db, group_id)
         db.refresh(invitation)
+
+        if invitation_version(invitation.created_at) != invitation_version(
+            expected_created_at
+        ):
+            raise ApiError(
+                409,
+                "STALE_INVITATION",
+                "This invitation has changed. Refresh and try again.",
+            )
 
         if invitation.status != "pending":
             raise ApiError(
@@ -538,6 +568,7 @@ def respond_to_invitation(
 @router.post("/invitations/{invitation_id}/accept")
 def accept_invitation(
     invitation_id: int,
+    payload: InvitationResponseRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -546,12 +577,14 @@ def accept_invitation(
         invitation_id,
         user.id,
         "accepted",
+        payload.created_at,
     )
 
 
 @router.post("/invitations/{invitation_id}/reject")
 def reject_invitation(
     invitation_id: int,
+    payload: InvitationResponseRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -560,6 +593,7 @@ def reject_invitation(
         invitation_id,
         user.id,
         "rejected",
+        payload.created_at,
     )
 
 

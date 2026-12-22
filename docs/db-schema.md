@@ -183,6 +183,13 @@ Constraints and relationships:
 - Foreign keys use cascading deletion.
 - A composite index supports invitee and status lookups.
 - Rejected invitations may be reissued using the existing record.
+- The creation timestamp also acts as the invitation version.
+- Reissuing an invitation assigns a strictly newer timestamp,
+  even when the system clock has moved backwards.
+- Invitation response operations validate the expected version
+  after acquiring the group transaction lock.
+- Stale responses cannot modify the current invitation
+  or create a group membership.
 - Membership creation and invitation acceptance are transactional.
 
 ### `group_member_availability` (Elifnaz)
@@ -264,7 +271,8 @@ Verification completed on December 22, 2026.
   by this implementation.
 - Member removal and invitation cancellation are not implemented.
 - Reissued invitations reuse their existing identifiers.
-- Invitation version validation remains a possible improvement.
+- Invitation version validation uses the existing creation timestamp.
+- No additional database column or migration is required.
 - Event matching does not reserve seats or purchase tickets.
 
 ### `favorites` (Seray)

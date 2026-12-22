@@ -98,6 +98,8 @@ with registered users.
 - Automatically register the group creator as owner and first member.
 - Invite registered users through their email addresses.
 - Accept or reject received group invitations.
+- Require the current invitation version for response operations.
+- Prevent stale responses from modifying reissued invitations.
 - Support up to 50 members per group.
 - Store individual availability intervals for each group member.
 - Support up to 30 input intervals per member.
@@ -130,18 +132,19 @@ Latest verification: December 22, 2026.
 
 | Test scope | Result |
 | --- | --- |
-| Full SQLite backend regression | 742/742 passed |
-| Dedicated persistent group tests | 37/37 passed |
+| Full SQLite backend regression | 758/758 passed |
+| Dedicated persistent group tests | 53/53 passed |
 | Dedicated persistent availability tests | 38/38 passed |
-| Related SQLite group regression | 166/166 passed |
-| Related PostgreSQL group regression | 166/166 passed |
+| Invitation version security tests | 16/16 passed |
+| Related SQLite group regression | 182/182 passed |
+| Related PostgreSQL group regression | 182/182 passed |
 | Previous selected PostgreSQL regression | 296/296 passed |
 | PostgreSQL schema upgrade checks | 8/8 passed |
 | Test database configuration safety checks | 20/20 passed |
 | Turkish normalization diagnostic checks | 22/22 passed |
 
-- Full SQLite regression duration: 152.22 seconds.
-- Related PostgreSQL group regression duration: 77.02 seconds.
+- Full SQLite regression duration: 318.45 seconds.
+- Related PostgreSQL group regression duration: 89.43 seconds.
 - Failed tests in the latest regression runs: 0.
 - Python syntax and dependency checks passed.
 - Three existing FastAPI and Starlette deprecation warnings remain.
@@ -155,6 +158,75 @@ Full-project PostgreSQL compatibility is not claimed.
 
 Subset and diagnostic results overlap with regression coverage
 and must not be added together as unique test counts.
+
+### Invitation version security: HTTP verification
+
+On December 22, 2026, the updated invitation response contract
+was verified through real HTTP requests against a separate
+FastAPI server and an isolated temporary SQLite database.
+
+| Verification | Result |
+| --- | --- |
+| Invitation rejection and reissue | Passed |
+| Stale accept and reject requests (409 STALE_INVITATION) | 2/2 passed |
+| Invalid request payloads (422) | 10/10 passed |
+| Unauthorized invitation responses (404) | 4/4 passed |
+| Replayed invitation responses (409) | 2/2 passed |
+| Unauthorized group access (404) | 1/1 passed |
+| Total negative HTTP scenarios | 19/19 passed |
+| Current invitation acceptance | Passed |
+| Membership and invitation persistence | Passed |
+| SQLite integrity and foreign key checks | Passed |
+| Isolated environment cleanup | Passed |
+
+The reissued invitation retained its identifier and received
+a strictly newer creation timestamp. Stale and invalid requests
+did not modify invitation state or group membership.
+
+The current invitation version was accepted successfully.
+The final group contained exactly two unique members.
+
+The temporary database was removed after verification.
+The existing root test.db file remained unchanged, as verified
+by its SHA-256 hash, and the main backend remained healthy.
+
+These HTTP checks are separate from automated pytest counts.
+Frontend compatibility with the updated request contract
+and personal calendar synchronization remain pending.
+
+### End-to-end backend verification
+
+On December 22, 2026, persistent group workflows were verified
+through real HTTP requests against an isolated FastAPI server
+and a temporary SQLite database.
+
+| Verification | Result |
+| --- | --- |
+| Registered user and group workflow | Passed |
+| Invitation acceptance and membership | Passed |
+| Personal and common availability | Passed |
+| Controlled event filtering | 10/10 correct |
+| Default event matching | 3 expected events |
+| Strict known-seat matching | 2 expected events |
+| Member result consistency | Passed |
+| Pagination and stable ordering | Passed |
+| Additional security and edge-case checks | 15/15 passed |
+| Persistence after server restart | Passed |
+| Temporary test environment cleanup | Passed |
+
+The test scenario verified a shared availability window of
+180 minutes for two registered group members.
+
+After restarting the server, group ownership, memberships,
+accepted invitations, personal availability, common availability,
+and matching event results remained intact.
+
+The temporary database was removed after verification.
+The main development backend remained reachable.
+
+These checks verify backend behavior and do not establish
+completion of persistent group frontend integration,
+personal calendar synchronization, or interest-based ranking.
 
 ### Current limitations
 
@@ -170,7 +242,9 @@ and must not be added together as unique test counts.
 - Invitations are in-application records, not external emails.
 - Member removal and invitation cancellation are not implemented.
 - Reissued invitations reuse their existing identifiers.
-- Additional invitation version validation may be needed.
+- Reissued invitations require the latest creation timestamp
+  when accepting or rejecting them.
+- Frontend clients must preserve the original timestamp precision.
 - Event matching does not reserve seats or purchase tickets.
 - Event matching depends on stored event start and end times.
 - Stored event durations may not reflect actual session durations.

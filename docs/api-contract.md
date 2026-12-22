@@ -380,6 +380,74 @@ Invitation responses include the invitation ID, group ID and name,
 inviter and invitee IDs and names, status, creation time,
 and response time.
 
+#### Invitation response version validation
+
+Both accept and reject endpoints require a JSON request body.
+
+Example request:
+
+    {"created_at": "2026-12-22T12:00:00.123456+00:00"}
+
+The timestamp is illustrative. Clients must send the actual
+created_at value returned by the invitation API.
+
+- The creation timestamp acts as the invitation version.
+- The timestamp must include timezone information.
+- Equivalent timezone representations are normalized to UTC.
+- Unknown request fields are rejected.
+- Reissued invitations retain their existing identifiers but receive
+  a strictly newer creation timestamp.
+- Version validation occurs after acquiring the group transaction
+  lock and refreshing the invitation record.
+- Stale requests cannot change invitation status or group membership.
+- Missing or invalid request bodies return HTTP 422.
+- Stale invitation versions return HTTP 409 with STALE_INVITATION.
+- Already answered invitations return HTTP 409 when the supplied
+  version matches the current invitation.
+- Unauthorized recipients receive HTTP 404 for valid response requests.
+
+Example stale invitation response:
+
+    {
+      "error": {
+        "code": "STALE_INVITATION",
+        "message": "This invitation has changed. Refresh and try again."
+      }
+    }
+
+**Frontend compatibility requirement**
+
+The endpoint URLs remain unchanged, but the request body is mandatory.
+Clients must forward the original created_at string without converting
+it through JavaScript Date, which may truncate microsecond precision.
+
+After receiving STALE_INVITATION, clients should refresh the invitation
+list and request a new explicit user decision.
+
+No database schema migration is required.
+
+**Actual HTTP verification**
+
+- The updated invitation response contract was independently
+  verified through real HTTP requests on December 22, 2026.
+- Both stale acceptance and rejection requests returned HTTP 409
+  with STALE_INVITATION.
+- All ten invalid payload scenarios returned HTTP 422.
+- All four unauthorized invitation response scenarios returned
+  HTTP 404.
+- The current invitation version was accepted successfully.
+- Both repeated response requests returned HTTP 409.
+- Unauthorized group access returned HTTP 404.
+- Negative HTTP response scenarios: 19/19 passed.
+- Invitation state, version, response timestamp, and membership
+  integrity were preserved after rejected requests.
+- Read-only database verification confirmed exactly three users,
+  one group, two memberships, and one accepted invitation.
+- SQLite integrity and foreign key checks passed.
+- The isolated server and temporary database were safely removed.
+- Frontend compatibility with the mandatory version payload
+  remains unverified.
+
 #### Persistent availability endpoints
 
 | Method | Endpoint | Purpose |
@@ -504,15 +572,29 @@ and a top-level `pagination` object.
 
 #### Verification and limitations
 
-- 37 dedicated persistent group tests passed.
+- 53 dedicated persistent group tests passed.
 - 38 dedicated persistent availability tests passed.
-- All 166 related tests passed on SQLite.
-- All 166 related tests passed on PostgreSQL.
-- The complete SQLite backend suite passed: 742/742 tests.
+- All 182 related tests passed on SQLite.
+- All 182 related tests passed on PostgreSQL.
+- The complete SQLite backend suite passed: 758/758 tests.
+- All 16 additional invitation version security tests passed
+  on both SQLite and PostgreSQL.
+- Real HTTP verification was completed on December 22, 2026,
+  using an isolated FastAPI server and temporary SQLite database.
+- Ten controlled event records produced three default matches
+  and two strict known-seat matches.
+- Stable pagination and member result consistency were verified.
+- All 15 additional security and edge-case checks passed.
+- Invalid availability requests preserved previously stored data.
+- Group ownership, memberships, accepted invitations, availability,
+  and matching event results survived a server restart.
+- The temporary test environment was removed after verification.
+- HTTP verification is separate from automated regression counts.
 - The existing manual group planner remains supported.
 - Invitations are in-application records, not external email messages.
 - Reissued invitations reuse the existing invitation identifier.
-- Stale invitation actions may require additional version validation.
+- Stale invitation responses are rejected with HTTP 409.
+- Frontend integration must use the required invitation version payload.
 - Group membership removal and invitation cancellation are not
   currently supported.
 - Persistent group frontend integration remains a team integration task.

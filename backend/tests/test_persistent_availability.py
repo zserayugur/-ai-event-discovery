@@ -66,10 +66,11 @@ def invite(client, group, owner, friend):
     )
 
 
-def respond(client, invitation_id, account, decision):
+def respond(client, invitation, account, decision):
     return client.post(
-        f"{BASE}/invitations/{invitation_id}/{decision}",
+        f"{BASE}/invitations/{invitation['id']}/{decision}",
         headers=account["headers"],
+        json={"created_at": invitation["created_at"]},
     )
 
 
@@ -126,11 +127,11 @@ def joined_group(client, accounts, group):
 
     assert response.status_code == 201
 
-    invitation_id = response.json()["data"]["id"]
+    invitation = response.json()["data"]
 
     response = respond(
         client,
-        invitation_id,
+        invitation,
         accounts["Friend"],
         "accept",
     )

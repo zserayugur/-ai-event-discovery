@@ -61,10 +61,11 @@ def invite(client, group, owner, friend):
     )
 
 
-def respond(client, invitation_id, account, decision):
+def respond(client, invitation, account, decision):
     return client.post(
-        f"{BASE}/invitations/{invitation_id}/{decision}",
+        f"{BASE}/invitations/{invitation['id']}/{decision}",
         headers=account["headers"],
+        json={"created_at": invitation["created_at"]},
     )
 
 
@@ -176,6 +177,13 @@ def test_authentication_required(client, method, path):
     elif method == "POST" and path == "/1/invitations":
         kwargs["json"] = {"email": "friend@example.com"}
 
+    elif method == "POST" and path.endswith(
+        ("/accept", "/reject")
+    ):
+        kwargs["json"] = {
+            "created_at": "2026-12-22T12:00:00+00:00"
+        }
+
     response = client.request(
         method, BASE + path, **kwargs
     )
@@ -252,7 +260,7 @@ def test_accept_invitation(client, accounts):
     ).json()["data"]
 
     response = respond(
-        client, invitation["id"], friend, "accept"
+        client, invitation, friend, "accept"
     )
 
     assert response.status_code == 200, response.text
@@ -289,7 +297,7 @@ def test_reject_and_reinvite(client, accounts):
     ).json()["data"]
 
     response = respond(
-        client, invitation["id"], friend, "reject"
+        client, invitation, friend, "reject"
     )
 
     assert response.status_code == 200
@@ -358,7 +366,7 @@ def test_other_users_cannot_respond(client, accounts, decision):
 
     for account in [owner, outsider]:
         response = respond(
-            client, invitation["id"], account, decision
+            client, invitation, account, decision
         )
 
         assert response.status_code == 404
@@ -375,11 +383,11 @@ def test_repeated_response(client, accounts, decision):
     ).json()["data"]
 
     assert respond(
-        client, invitation["id"], friend, decision
+        client, invitation, friend, decision
     ).status_code == 200
 
     assert respond(
-        client, invitation["id"], friend, decision
+        client, invitation, friend, decision
     ).status_code == 409
 
 
@@ -394,7 +402,7 @@ def test_member_permissions(client, accounts):
     ).json()["data"]
 
     assert respond(
-        client, invitation["id"], friend, "accept"
+        client, invitation, friend, "accept"
     ).status_code == 200
 
     url = f"{BASE}/{group['id']}"
@@ -468,7 +476,7 @@ def test_group_capacity(client, accounts):
         db.commit()
 
     response = respond(
-        client, invitation["id"], friend, "accept"
+        client, invitation, friend, "accept"
     )
 
     assert response.status_code == 409
@@ -498,7 +506,7 @@ def test_delete_group_cascades(client, accounts):
     ).json()["data"]
 
     assert respond(
-        client, invitation["id"], friend, "accept"
+        client, invitation, friend, "accept"
     ).status_code == 200
 
     assert client.delete(
@@ -549,7 +557,7 @@ def test_concurrent_invitation_response(
         barrier.wait(timeout=10)
         return respond(
             client,
-            invitation["id"],
+            invitation,
             friend,
             decision,
         )
@@ -664,9 +672,14 @@ def test_concurrent_last_group_seat(client, accounts):
     def worker(invitation_id, account):
         barrier.wait(timeout=10)
 
+        invitation = next(
+            item for item in (first, second)
+            if item["id"] == invitation_id
+        )
+
         return respond(
             client,
-            invitation_id,
+            invitation,
             account,
             "accept",
         )
@@ -698,3 +711,252 @@ def test_concurrent_last_group_seat(client, accounts):
         assert sorted(
             item.status for item in invitations
         ) == ["accepted", "pending"]
+
+@pytest.mark.parametrize("decision", ["accept", "reject"])
+def test_stale_invitation_response(client, accounts, decision):
+    owner = accounts["Owner"]
+    friend = accounts["Friend"]
+
+    group = create_group(client, owner)
+
+    first = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    assert respond(
+        client, first, friend, "reject"
+    ).status_code == 200
+
+    repeated = invite(
+        client, group, owner, friend
+    )
+
+    assert repeated.status_code == 201
+
+    current = repeated.json()["data"]
+
+    assert current["id"] == first["id"]
+    assert current["status"] == "pending"
+    assert current["created_at"] != first["created_at"]
+
+    stale = respond(
+        client, first, friend, decision
+    )
+
+    assert stale.status_code == 409, (
+        "A stale invitation response modified a reissued invitation."
+    )
+
+    assert stale.json()["error"]["code"] == "STALE_INVITATION"
+
+    received = client.get(
+        f"{BASE}/invitations/me",
+        headers=friend["headers"],
+    )
+
+    assert received.status_code == 200
+
+    invitations = received.json()["data"]
+
+    saved = next(
+        item for item in invitations
+        if item["id"] == current["id"]
+    )
+
+    assert saved["status"] == "pending"
+    assert saved["responded_at"] is None
+
+    groups = client.get(
+        BASE, headers=friend["headers"]
+    )
+
+    assert groups.status_code == 200
+    assert groups.json()["data"] == []
+
+
+@pytest.mark.parametrize("decision", ["accept", "reject"])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        {},
+        {"created_at": "invalid"},
+        {"created_at": "2026-12-22T12:00:00"},
+        {
+            "created_at": "2026-12-22T12:00:00+00:00",
+            "unexpected": True,
+        },
+    ],
+)
+def test_invalid_invitation_version_payload(
+    client, accounts, decision, payload
+):
+    owner = accounts["Owner"]
+    friend = accounts["Friend"]
+    group = create_group(client, owner)
+
+    invitation = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    kwargs = {"headers": friend["headers"]}
+
+    if payload is not None:
+        kwargs["json"] = payload
+
+    response = client.post(
+        f"{BASE}/invitations/{invitation['id']}/{decision}",
+        **kwargs,
+    )
+
+    assert response.status_code == 422, response.text
+
+    received = client.get(
+        f"{BASE}/invitations/me",
+        headers=friend["headers"],
+    )
+
+    assert received.status_code == 200
+
+    saved = received.json()["data"][0]
+
+    assert saved["status"] == "pending"
+    assert saved["responded_at"] is None
+    assert saved["created_at"] == invitation["created_at"]
+
+    groups = client.get(
+        BASE, headers=friend["headers"]
+    )
+
+    assert groups.status_code == 200
+    assert groups.json()["data"] == []
+
+
+@pytest.mark.parametrize("decision", ["accept", "reject"])
+def test_current_reissued_invitation_response(
+    client, accounts, decision
+):
+    owner = accounts["Owner"]
+    friend = accounts["Friend"]
+    group = create_group(client, owner)
+
+    first = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    assert respond(
+        client, first, friend, "reject"
+    ).status_code == 200
+
+    current = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    assert current["id"] == first["id"]
+    assert current["created_at"] != first["created_at"]
+
+    response = respond(
+        client, current, friend, decision
+    )
+
+    assert response.status_code == 200, response.text
+
+    expected = (
+        "accepted" if decision == "accept" else "rejected"
+    )
+
+    assert response.json()["data"]["status"] == expected
+    assert response.json()["data"]["responded_at"] is not None
+
+    groups = client.get(
+        BASE, headers=friend["headers"]
+    )
+
+    assert groups.status_code == 200
+
+    expected_ids = (
+        [group["id"]] if decision == "accept" else []
+    )
+
+    assert [
+        item["id"] for item in groups.json()["data"]
+    ] == expected_ids
+
+
+def test_invitation_version_timezone_equivalence(
+    client, accounts
+):
+    from datetime import datetime, timedelta, timezone
+
+    owner = accounts["Owner"]
+    friend = accounts["Friend"]
+    group = create_group(client, owner)
+
+    invitation = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    original = datetime.fromisoformat(
+        invitation["created_at"]
+    )
+
+    equivalent = original.astimezone(
+        timezone(timedelta(hours=3))
+    )
+
+    assert equivalent == original
+
+    response = client.post(
+        f"{BASE}/invitations/{invitation['id']}/accept",
+        headers=friend["headers"],
+        json={"created_at": equivalent.isoformat()},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["status"] == "accepted"
+
+
+def test_reissued_invitation_version_is_monotonic(
+    client, accounts, monkeypatch
+):
+    from datetime import datetime, timedelta
+    from app.api.routes import groups as groups_router
+
+    owner = accounts["Owner"]
+    friend = accounts["Friend"]
+    group = create_group(client, owner)
+
+    first = invite(
+        client, group, owner, friend
+    ).json()["data"]
+
+    assert respond(
+        client, first, friend, "reject"
+    ).status_code == 200
+
+    previous = datetime.fromisoformat(
+        first["created_at"]
+    )
+
+    monkeypatch.setattr(
+        groups_router,
+        "_now",
+        lambda: previous - timedelta(days=1),
+    )
+
+    response = invite(
+        client, group, owner, friend
+    )
+
+    assert response.status_code == 201, response.text
+
+    current = response.json()["data"]
+
+    version = datetime.fromisoformat(
+        current["created_at"]
+    )
+
+    assert current["id"] == first["id"]
+    assert version > previous
+    assert current["status"] == "pending"
+    assert current["responded_at"] is None

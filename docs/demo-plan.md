@@ -74,7 +74,9 @@
 - Demonstrate creating a group with the authenticated owner account.
 - Invite another registered user using their email address.
 - Switch to the invited user's account.
-- Retrieve and accept the received invitation.
+- Retrieve the received invitation and its creation timestamp.
+- Accept the invitation using its original creation timestamp
+  in the required JSON request body.
 - Show that the accepted user becomes a group member.
 - Submit personal availability intervals for both members.
 - Retrieve common availability and member readiness information.
@@ -95,12 +97,44 @@
 - Explain the four persistent group database tables.
 - Explain the 14 authenticated persistent group API endpoints.
 - Explain transactional locking and database integrity constraints.
-- Present the 75 newly added automated tests.
-- Present the full SQLite regression result: 742/742 passed.
-- Present the related PostgreSQL group regression: 166/166 passed.
+- Explain invitation version validation and stale response protection.
+- Present the 16 additional invitation security tests.
+- Present the 91 newly added automated tests.
+- Present the full SQLite regression result: 758/758 passed.
+- Present the related PostgreSQL group regression: 182/182 passed.
 - Mention the previous selected PostgreSQL regression: 296/296 passed.
 - Mention the PostgreSQL schema upgrade result: 8/8 passed.
 - Clarify that subset test results overlap with regression coverage.
+
+**7. End-to-end backend verification**
+
+- Explain the isolated HTTP testing environment.
+- Present the successful registered-user invitation workflow.
+- Present the independent invitation version HTTP verification.
+- Demonstrate rejection and reissue with the same invitation ID
+  and a strictly newer version.
+- Demonstrate stale acceptance and rejection returning HTTP 409
+  with STALE_INVITATION.
+- Present ten invalid payload checks returning HTTP 422.
+- Present four unauthorized response checks returning HTTP 404.
+- Demonstrate successful acceptance using the current version.
+- Demonstrate two replay checks returning HTTP 409.
+- Present the unauthorized group access check returning HTTP 404.
+- Present the total negative HTTP result: 19/19 passed.
+- Confirm exactly two unique group members after acceptance.
+- Present successful database integrity and foreign key checks.
+- Clarify that HTTP results are separate from pytest counts.
+- Clarify that frontend compatibility remains unverified.
+- Present the 180-minute common availability scenario.
+- Explain the ten controlled event records and filtering results.
+- Present three default matches and two strict known-seat matches.
+- Present the 15 successful security and edge-case checks.
+- Explain how invalid requests preserve existing availability.
+- Explain how restarting the server verified database persistence.
+- Clarify that the temporary test database was safely removed.
+- Distinguish automated regression results from HTTP verification.
+- Do not claim that pending frontend or calendar integration
+  was covered by these backend checks.
 
 **Demo preparation for Person 1**
 
@@ -133,7 +167,10 @@
 - Interest-based group ranking is a separate team integration task.
 - Invitations are in-application records, not external emails.
 - Member removal and invitation cancellation are not implemented.
-- Reissued invitations reuse their existing identifiers.
+- Reissued invitations reuse their existing identifiers but require
+  the latest creation timestamp for response operations.
+- Frontend compatibility with the updated invitation response
+  contract must be verified before the final demonstration.
 - Full-project PostgreSQL compatibility is not claimed.
 
 ### 3. Kişi 2 (Seray) — Kullanıcı ve kişiselleştirme
@@ -204,19 +241,19 @@ geçmek mümkün.
 
 Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 742/742 passed.
-- Dedicated persistent group tests: 37/37 passed.
+- Full SQLite backend regression: 758/758 passed.
+- Dedicated persistent group tests: 53/53 passed.
 - Dedicated persistent availability tests: 38/38 passed.
-- Related SQLite group regression: 166/166 passed.
-- Related PostgreSQL group regression: 166/166 passed.
+- Related SQLite group regression: 182/182 passed.
+- Related PostgreSQL group regression: 182/182 passed.
 - Previous selected PostgreSQL regression: 296/296 passed.
 - PostgreSQL schema upgrade verification: 8/8 passed.
 - No failures in the latest regression runs.
 - Three existing FastAPI and Starlette deprecation warnings remain.
-- Full SQLite regression duration: 152.22 seconds.
-- Related PostgreSQL group regression duration: 77.02 seconds.
+- Full SQLite regression duration: 318.45 seconds.
+- Related PostgreSQL group regression duration: 89.43 seconds.
 
-The 75 new tests are included in the full SQLite regression.
+The 91 new tests are included in the full SQLite regression.
 Subset results must not be added together as unique test counts.
 
 PostgreSQL results cover selected test modules and must not
