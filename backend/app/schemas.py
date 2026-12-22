@@ -226,6 +226,9 @@ class ParsedFiltersOut(BaseModel):
 
 class SearchMeta(PageMeta):
     parsed_filters: ParsedFiltersOut | None = None
+    # Serbest metin nasıl eşlendi: "semantic" (anlam vektörleri, alakaya göre sıralı)
+    # veya "keyword" (başlık/açıklamada geçen kelime, tarihe göre). Metin yoksa None.
+    ranking: str | None = None
 
 
 class SearchEnvelope(BaseModel):

@@ -8,6 +8,7 @@ from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
 from app.api.deps import require_admin
+from app.core.timeutil import now_local
 from app.services.tag_service import enrich_event_tags
 from app.services.venue_coordinates import validate_coordinates
 router = APIRouter(prefix="/events", tags=["Events"])
@@ -113,7 +114,9 @@ def get_events(
 ):
 
 
-    now = datetime.now()
+    now = _availability_datetime(
+        now_local(), db.get_bind().dialect.name
+    )
 
     query = build_discovery_query(db)
 

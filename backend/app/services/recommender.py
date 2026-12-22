@@ -7,6 +7,13 @@ Yaklaşan etkinlikler bu tercih + yakınlık + popülerlik ile puanlanır.
 Bunlara ek olarak iş birlikçi filtreleme (app/services/collaborative.py) ile
 "senin gibi zevkleri olan kullanıcıların beğendikleri" sinyali eklenir.
 
+Yapay zeka katmanı (app/services/embeddings.py): etkinlik metinleri çok dilli bir
+dil modeliyle anlam vektörlerine çevrilir. Kullanıcının beğendiği / puanladığı /
+tıkladığı etkinliklerin vektörlerinden ağırlıklı bir "zevk profili" çıkarılır;
+her aday etkinlik bu profile anlamca benzerliğiyle puanlanır. Böylece kategori
+etiketinin göremediği tarz (caz mı rock mı, komedi mi dram mı) yakalanır ve
+öneri gerekçesi somutlaşır: "Beğendiğin “X” etkinliğine benziyor".
+
 Cold start:
   - Hiç sinyali olmayan / giriş yapmamış kullanıcı: popüler ve yakın tarihli etkinlikler.
   - Sadece ilgi alanı seçmiş yeni kullanıcı: iş birlikçi sinyal henüz olmadığı için
@@ -14,13 +21,15 @@ Cold start:
 """
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.timeutil import now_local
 from app.models import Event, Favorite, Interaction, Interest, Rating, User
 from app.services.collaborative import collaborative_scores
+from app.services.embeddings import EventIndex, get_index, tr_lower
 
 # Sinyal ağırlıkları: bir kategoriye olan ilgiye ne kadar katkı yaptıkları
 INTEREST_WEIGHT = 3.0
@@ -36,7 +45,14 @@ POPULARITY_SHARE = 0.1
 # İş birlikçi sinyal varken paylar (toplam 1)
 HYBRID_SHARES = {"preference": 0.45, "collaborative": 0.3, "recency": 0.15, "popularity": 0.1}
 
+# Anlam sinyali (zevk profili) varken paylar (toplam 1)
+SEMANTIC_SHARES = {"preference": 0.3, "semantic": 0.45, "recency": 0.15, "popularity": 0.1}
+SEMANTIC_HYBRID_SHARES = {
+    "preference": 0.25, "semantic": 0.35, "collaborative": 0.25, "recency": 0.1, "popularity": 0.05,
+}
+
 CF_REASON = "Benzer zevkteki kullanıcılar beğendi"
+SEMANTIC_REASON = "Zevkine uygun içerik"
 RECENCY_HORIZON_DAYS = 30
 
 
@@ -45,10 +61,6 @@ class Recommendation:
     event: Event
     score: float
     reason: str
-
-
-def _aware(dt: datetime) -> datetime:
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def category_preferences(db: Session, user: User) -> dict[int, float]:
@@ -80,6 +92,53 @@ def category_preferences(db: Session, user: User) -> dict[int, float]:
     return {cid: v for cid, v in prefs.items() if v > 0}
 
 
+def _event_signal_weights(db: Session, user: User) -> dict[int, float]:
+    """Etkinlik -> kullanıcının ona olan ilgisi (favori, puan, tıklama; negatif olabilir)."""
+    weights: dict[int, float] = defaultdict(float)
+    for (eid,) in db.execute(select(Favorite.event_id).where(Favorite.user_id == user.id)):
+        weights[eid] += FAVORITE_WEIGHT
+    for eid, r in db.execute(select(Rating.event_id, Rating.rating).where(Rating.user_id == user.id)):
+        weights[eid] += RATING_WEIGHT * (r - 3)
+    for eid, t in db.execute(select(Interaction.event_id, Interaction.type).where(Interaction.user_id == user.id)):
+        weights[eid] += INTERACTION_WEIGHTS.get(t, 0)
+    return {eid: w for eid, w in weights.items() if w != 0}
+
+
+def _show(title: str | None) -> str:
+    return " ".join(tr_lower(title or "").split())
+
+
+@dataclass
+class TasteProfile:
+    """Kullanıcının anlam uzayındaki zevk profili."""
+
+    vector: object                         # normalize vektör
+    liked: dict[int, float]                # olumlu sinyal verilen etkinlikler (gerekçe için)
+
+
+def taste_profile(db: Session, user: User, index: EventIndex) -> TasteProfile | None:
+    """Beğenilen etkinliklerin anlam vektörlerinin sinyal ağırlıklı toplamı.
+
+    'İlgilenmiyorum' ve düşük puan negatif ağırlıkla girer: o tarzdan uzaklaştırır.
+    Yalnızca ilgi alanı seçmiş (hiç etkileşimi olmayan) kullanıcıda profil yoktur;
+    o durumda kategori tercihi ve cold start mantığı yeterlidir.
+    """
+    weights = _event_signal_weights(db, user)
+    vec = index.profile(weights)
+    if vec is None:
+        return None
+    return TasteProfile(vector=vec, liked={e: w for e, w in weights.items() if w > 0 and e in index})
+
+
+def _closest_liked(index: EventIndex, profile: TasteProfile, event_id: int, titles: dict[int, str]) -> str | None:
+    """Adaya en çok benzeyen, kullanıcının beğendiği etkinliğin adı (öneri gerekçesi)."""
+    v = index.vector(event_id)
+    if v is None or not profile.liked:
+        return None
+    best = max(profile.liked, key=lambda eid: float(index.vector(eid) @ v))
+    return titles.get(best)
+
+
 def _popularity(db: Session, event_ids: list[int]) -> dict[int, int]:
     if not event_ids:
         return {}
@@ -100,20 +159,45 @@ def _excluded_event_ids(db: Session, user: User | None) -> set[int]:
     return favs | dismissed
 
 
+def _reason(
+    e: Event,
+    parts: dict[str, float],
+    pref: float,
+    pop: float,
+    index: EventIndex,
+    profile: TasteProfile,
+    liked_titles: dict[int, str],
+) -> str:
+    """En büyük katkıyı yapan sinyale göre öneri gerekçesi."""
+    top = max(parts, key=parts.get)
+    if parts[top] > 0:
+        if top == "semantic":
+            title = _closest_liked(index, profile, e.id, liked_titles)
+            return f"Beğendiğin “{title}” etkinliğine benziyor" if title else SEMANTIC_REASON
+        if top == "collaborative":
+            return CF_REASON
+        return f"{e.category.name.capitalize()} ilgin nedeniyle"
+    return "Şu sıralar popüler" if pop > 0 else "Yakında gerçekleşecek"
+
+
 def recommend(
-    db: Session, user: User | None, limit: int = 20, use_collaborative: bool = True
+    db: Session,
+    user: User | None,
+    limit: int = 20,
+    use_collaborative: bool = True,
+    use_semantic: bool = True,
 ) -> list[Recommendation]:
     """Kullanıcıya önerilecek yaklaşan etkinlikler.
 
-    use_collaborative=False sadece değerlendirme (scripts/evaluate_recommender.py) içindir:
-    hibrit motoru iş birlikçi sinyal olmadan, yalnızca içerik tabanlı çalıştırıp karşılaştırmayı sağlar.
+    use_collaborative / use_semantic = False sadece değerlendirme (scripts/evaluate_recommender.py)
+    içindir: motoru bazı sinyaller kapalı çalıştırıp eski ve yeni sürümleri karşılaştırmayı sağlar.
     """
-    now = datetime.now(timezone.utc)
+    now = now_local()
     excluded = _excluded_event_ids(db, user)
     candidates = [
         e
         for e in db.scalars(select(Event).where(Event.start_date >= now).order_by(Event.start_date))
-        if e.id not in excluded and _aware(e.start_date) >= now
+        if e.id not in excluded and e.start_date >= now
     ]
     if not candidates:
         return []
@@ -125,15 +209,47 @@ def recommend(
     cf = collaborative_scores(db, user) if use_collaborative else {}
     cf_active = any(e.id in cf for e in candidates)
 
+    # Yapay zeka sinyali: zevk profiline anlamca benzerlik (0..1'e ölçeklenir)
+    index = get_index(db) if (user and use_semantic) else None
+    profile = taste_profile(db, user, index) if index else None
+    semantic: dict[int, float] = {}
+    if profile is not None:
+        sims = index.similarities(profile.vector)
+        liked_titles = (
+            dict(db.execute(select(Event.id, Event.title).where(Event.id.in_(profile.liked))).all())
+            if profile.liked else {}
+        )
+        # Beğendiği gösterinin başka bir seansı "benzer içerik" diye öne çıkmasın
+        liked_shows = {_show(t) for t in liked_titles.values()}
+        raw = {
+            e.id: 0.0 if _show(e.title) in liked_shows else max(0.0, sims.get(e.id, 0.0))
+            for e in candidates
+        }
+        top = max(raw.values(), default=0.0)
+        semantic = {eid: v / top for eid, v in raw.items()} if top else {}
+    else:
+        liked_titles = {}
+    sem_active = bool(semantic)
+
     results = []
     for e in candidates:
-        days_left = (_aware(e.start_date) - now).total_seconds() / 86400
+        days_left = (e.start_date - now).total_seconds() / 86400
         recency = max(0.0, 1 - days_left / RECENCY_HORIZON_DAYS)
         pop = popularity.get(e.id, 0) / max_pop if max_pop else 0.0
         pref = prefs.get(e.category_id, 0) / max_pref if max_pref else 0.0
         collab = cf.get(e.id, 0.0)
+        sem = semantic.get(e.id, 0.0)
 
-        if cf_active:  # hibrit: içerik + iş birlikçi
+        if sem_active:  # yapay zeka: anlam profili (+ varsa iş birlikçi)
+            w = SEMANTIC_HYBRID_SHARES if cf_active else SEMANTIC_SHARES
+            parts = {
+                "preference": w["preference"] * pref,
+                "semantic": w["semantic"] * sem,
+                "collaborative": w.get("collaborative", 0.0) * collab,
+            }
+            score = sum(parts.values()) + w["recency"] * recency + w["popularity"] * pop
+            reason = _reason(e, parts, pref, pop, index, profile, liked_titles)
+        elif cf_active:  # hibrit: içerik + iş birlikçi
             w = HYBRID_SHARES
             pref_part = w["preference"] * pref
             cf_part = w["collaborative"] * collab
@@ -160,5 +276,8 @@ def recommend(
 
         results.append(Recommendation(event=e, score=round(score, 4), reason=reason))
 
-    results.sort(key=lambda r: (-r.score, _aware(r.event.start_date)))
+    results.sort(key=lambda r: (-r.score, r.event.start_date))
+    if sem_active:  # aynı gösterinin seanslarından yalnızca en iyisi listelenir
+        seen: set[str] = set()
+        results = [r for r in results if not (_show(r.event.title) in seen or seen.add(_show(r.event.title)))]
     return results[:limit]

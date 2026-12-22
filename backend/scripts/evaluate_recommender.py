@@ -11,15 +11,23 @@ Neden sentetik veri? Gerçek kullanıcımız henüz yok; demo verisinde (seed_de
 veritabanına dokunmaz. Sentetik kullanıcılar şöyle davranır:
   - Her kullanıcının 1-2 sevdiği kategori var; kayıtta bunların bir kısmını ilgi alanı seçer.
   - Her etkinliğin kategorinin görmediği gizli bir "tarzı" var (ör. konserde caz / rock / klasik).
-    Kullanıcılar da bir tarzı daha çok sever. İçerik tabanlı motor bu tarzı göremez, ancak aynı
+    Kullanıcılar da bir tarzı daha çok sever. Kategori tabanlı motor bu tarzı göremez; aynı
     tarzı seven kullanıcıların favorileri üzerinden iş birlikçi filtreleme yakalayabilir.
+  - Tarz, gerçek veride olduğu gibi yalnızca etkinliğin açıklamasında görünür (ör. "saksafon ve
+    doğaçlama dolu bir gece"). Açıklamalar tarz başına birkaç cümleden rastgele kurulur, aynı
+    kelimeler her etkinlikte geçmez; yapay zeka (anlam vektörleri) tarzı metinden çıkarabilir.
   - Favorilerin bir kısmı rastgeledir (gürültü).
 
 Karşılaştırılan stratejiler:
   - Rastgele      : yaklaşan etkinliklerden rastgele (alt sınır)
   - Popüler       : giriş yapmamış kullanıcıya verilen liste (cold start)
   - İçerik tabanlı: ilgi alanı + favori/puan/tıklama kategorileri
-  - Hibrit        : içerik tabanlı + kullanıcı tabanlı iş birlikçi filtreleme (canlıdaki motor)
+  - Hibrit        : içerik tabanlı + kullanıcı tabanlı iş birlikçi filtreleme (önceki canlı motor)
+  - Yapay zeka    : içerik tabanlı + anlam profili (cümle gömmeleri), iş birlikçi yok
+  - Hibrit + YZ   : içerik + iş birlikçi + anlam profili (yeni canlı motor)
+
+Anlam katmanı için --backend model (varsayılan, çok dilli dil modeli) veya --backend tfidf
+(yedek) seçilebilir; ikisini karşılaştırmak için betiği iki kez çalıştırın.
 
 Çıktı, rapora doğrudan konabilecek bir Markdown tablosudur.
 """
@@ -34,6 +42,8 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (tabloların Base'e kaydolması için)
 from app.database import Base
 from app.models import Category, Event, Favorite, Interest, User
+from app.core.config import settings
+from app.services import embeddings
 from app.services.evaluation import evaluate
 from app.services.recommender import recommend
 
@@ -41,6 +51,67 @@ CATEGORIES = ["konser", "tiyatro", "sinema", "bale", "sergi"]
 STYLES = 3                 # her kategoride gizli tarz sayısı
 EVENTS_PER_CATEGORY = 15
 KS = (5, 10)
+
+# Tarz başına açıklama cümleleri (kategori sırası CATEGORIES ile aynı, her biri STYLES tarz)
+STYLE_TEXT = {
+    "konser": [
+        ["Saksafon ve kontrbasın başrolde olduğu bir gece.", "Doğaçlama solo'larla dolu swing akşamı.",
+         "New Orleans esintili bir kulüp performansı.", "Piyano triosu standartları yorumluyor.",
+         "Bebop ve blues karışımı samimi bir set."],
+        ["Elektro gitar ve sert davul ritimleri.", "Distorsiyonlu riff'lerle dolu enerjik bir sahne.",
+         "Alternatif ve grunge şarkılarıyla yüksek sesli bir gece.", "Metal ve hard rock klasikleri çalınacak.",
+         "Kalabalığın pogo yaptığı canlı bir grup konseri."],
+        ["Senfoni orkestrası eşliğinde Beethoven ve Mozart.", "Keman ve viyolonsel için oda müziği resitali.",
+         "Şef yönetiminde romantik dönem eserleri.", "Barok dönemden konçertolar seslendirilecek.",
+         "Opera aryalarından seçmeler ve koro."],
+    ],
+    "tiyatro": [
+        ["Kahkaha dolu bir yanlış anlaşılmalar komedisi.", "Seyirciyi gülmekten kırıp geçiren bir güldürü.",
+         "Absürt espriler ve hızlı diyaloglarla eğlenceli bir oyun.", "Aile kavgalarını mizahla anlatan bir vodvil.",
+         "Doğaçlama skeçlerle neşeli bir akşam."],
+        ["Kayıp ve yas üzerine sarsıcı bir dram.", "Bir ailenin trajedisini anlatan ağır bir oyun.",
+         "Savaşın gölgesinde geçen etkileyici bir hikaye.", "Vicdan ve suçluluk üzerine düşündüren bir metin.",
+         "Shakespeare'den uyarlanan bir tragedya."],
+        ["Çocuklar için masalsı ve renkli bir oyun.", "Kuklalar ve şarkılarla minikler için bir macera.",
+         "Ailece izlenecek eğitici bir çocuk oyunu.", "Hayvan kahramanların dostluk hikayesi, 4-10 yaş.",
+         "Sihirli bir ormanda geçen interaktif çocuk gösterisi."],
+    ],
+    "sinema": [
+        ["Gerilim ve korku dolu bir gece gösterimi.", "Perili bir evde geçen ürkütücü bir film.",
+         "Kan donduran sahnelerle bir korku klasiği.", "Doğaüstü olaylarla dolu bir gerilim filmi.",
+         "Zombi kıyameti üzerine bir korku filmi."],
+        ["Bütün aile için animasyon filmi.", "Sevimli karakterlerle çizgi film gösterimi.",
+         "Pixar tarzı renkli bir animasyon macerası.", "Çocukların seveceği bir animasyon müzikali.",
+         "Konuşan hayvanların komik animasyon serüveni."],
+        ["Doğa ve iklim üzerine bir belgesel.", "Gerçek bir hikayeyi anlatan ödüllü belgesel.",
+         "Tarihi olayları arşiv görüntüleriyle anlatan belgesel.", "Okyanus yaşamını keşfeden bir belgesel.",
+         "Bir sanatçının hayatını konu alan biyografik belgesel."],
+    ],
+    "bale": [
+        ["Çaykovski'nin klasik balesi, puantlar ve tütülerle.", "Kuğu Gölü'nden sahneler, klasik koreografi.",
+         "Romantik dönem balesi, orkestra eşliğinde.", "Klasik bale repertuvarından bir gala.",
+         "Prima balerinin solo performansı."],
+        ["Çağdaş dans topluluğundan deneysel bir performans.", "Modern dans ve video sanatı bir arada.",
+         "Sokak dansı ve hip hop öğeleriyle bir gösteri.", "Doğaçlama hareketlerle çağdaş bir koreografi.",
+         "Elektronik müzik eşliğinde modern dans."],
+        ["Anadolu halk danslarından bir derleme.", "Zeybek, horon ve halay figürleriyle bir gece.",
+         "Yöresel kostümlerle halk oyunları gösterisi.", "Kafkas ve Ege danslarından seçmeler.",
+         "Davul zurna eşliğinde folklor gösterisi."],
+    ],
+    "sergi": [
+        ["Yağlıboya tablolardan oluşan bir resim sergisi.", "Empresyonist ressamlardan eserler.",
+         "Tuval üzerine akrilik soyut resimler.", "Genç ressamların suluboya çalışmaları.",
+         "Portre ve natürmort resimleri."],
+        ["Sokak fotoğrafçılığı üzerine bir seçki.", "Siyah beyaz fotoğraflarla şehir hayatı.",
+         "Doğa fotoğrafçılarının ödüllü kareleri.", "Belgesel fotoğrafçılığından portreler.",
+         "Analog kamerayla çekilmiş fotoğraflar."],
+        ["Mermer ve bronz heykellerden bir sergi.", "Seramik ve çömlek eserleri.",
+         "Üç boyutlu yerleştirmeler ve heykeller.", "Ahşap oyma ve heykel çalışmaları.",
+         "Metal heykellerle açık hava sergisi."],
+    ],
+}
+GENERIC_TEXT = ["Biletler sınırlı sayıdadır.", "Kapı açılışı etkinlikten bir saat öncedir.",
+                "Ankara'nın sevilen sahnelerinden birinde.", "Ayrıntılı bilgi gişede."]
 
 
 # --- Sentetik veri ---
@@ -57,8 +128,11 @@ def build_synthetic(db: Session, n_users: int, seed: int) -> None:
     for c in cats:
         for i in range(EVENTS_PER_CATEGORY):
             style = i % STYLES
+            sentences = rng.sample(STYLE_TEXT[c.name][style], 2) + [rng.choice(GENERIC_TEXT)]
+            rng.shuffle(sentences)
             e = Event(
                 title=f"{c.name} #{i + 1}",
+                description=" ".join(sentences),
                 category_id=c.id,
                 start_date=now + timedelta(days=rng.randint(1, 45), hours=rng.randint(0, 23)),
                 price=rng.choice([0, 100, 200, 350]),
@@ -121,10 +195,18 @@ def popular_strategy(db: Session, user: User, k: int) -> list[int]:
 
 
 def content_strategy(db: Session, user: User, k: int) -> list[int]:
-    return [r.event.id for r in recommend(db, user, k, use_collaborative=False)]
+    return [r.event.id for r in recommend(db, user, k, use_collaborative=False, use_semantic=False)]
 
 
 def hybrid_strategy(db: Session, user: User, k: int) -> list[int]:
+    return [r.event.id for r in recommend(db, user, k, use_semantic=False)]
+
+
+def semantic_strategy(db: Session, user: User, k: int) -> list[int]:
+    return [r.event.id for r in recommend(db, user, k, use_collaborative=False)]
+
+
+def full_strategy(db: Session, user: User, k: int) -> list[int]:
     return [r.event.id for r in recommend(db, user, k)]
 
 
@@ -134,6 +216,8 @@ def run_all(db: Session, seed: int) -> list[tuple[str, object]]:
         ("Popüler (cold start)", popular_strategy),
         ("İçerik tabanlı", content_strategy),
         ("Hibrit (içerik + iş birlikçi)", hybrid_strategy),
+        ("Yapay zeka (içerik + anlam profili)", semantic_strategy),
+        ("Hibrit + yapay zeka (canlı motor)", full_strategy),
     ]
     return [(name, evaluate(db, fn, ks=KS, seed=seed)) for name, fn in strategies]
 
@@ -166,7 +250,11 @@ def main() -> None:
     parser.add_argument("--users", type=int, default=80, help="sentetik kullanıcı sayısı")
     parser.add_argument("--seed", type=int, default=42, help="rastgelelik tohumu (aynı tohum = aynı sonuç)")
     parser.add_argument("--db", action="store_true", help="sentetik yerine .env'deki veritabanını kullan")
+    parser.add_argument("--backend", choices=["model", "tfidf"], default="model",
+                        help="anlam katmanı: çok dilli dil modeli (varsayılan) veya TF-IDF yedeği")
     args = parser.parse_args()
+    settings.embedding_backend = args.backend
+    embeddings.reset_cache()
 
     if args.db:
         from app.database import SessionLocal
@@ -179,7 +267,12 @@ def main() -> None:
         source = f"sentetik veri: {args.users} kullanıcı, {len(CATEGORIES) * EVENTS_PER_CATEGORY} etkinlik"
 
     results = run_all(db, args.seed)
+    index = embeddings.get_index(db)
     db.close()
+    if index is not None and index.backend != args.backend:
+        source += f"; DİKKAT: model yüklenemedi, anlam katmanı {index.backend} ile ölçüldü"
+    elif index is not None:
+        source += f"; anlam katmanı: {embeddings.MODEL_NAME if index.backend == 'model' else 'TF-IDF'}"
 
     users = results[0][1].users
     print(f"Değerlendirme ({source}; ölçülen kullanıcı: {users}; favorilerin %30'u gizlendi; seed={args.seed})\n")

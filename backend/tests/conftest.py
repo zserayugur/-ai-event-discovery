@@ -43,6 +43,9 @@ def configure_test_database():
 
 
 configure_test_database()
+# Testler varsayılan olarak anlam katmanı kapalı çalışır.
+# Anlam katmanını deneyen testler bunu kendi içinde açar.
+os.environ["EMBEDDING_BACKEND"] = "off"
 
 import pytest
 from fastapi.testclient import TestClient

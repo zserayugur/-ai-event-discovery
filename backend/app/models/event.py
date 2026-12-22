@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.core.timeutil import LocalDateTime
 from app.database import Base
 from app.models.user import _now
 from app.models.tag import Tag, event_tags
@@ -32,8 +33,9 @@ class Event(Base):
     title: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), index=True)
-    start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Ankara yerel saati, dilimsiz (bkz. app/core/timeutil.py)
+    start_date: Mapped[datetime] = mapped_column(LocalDateTime, index=True)
+    end_date: Mapped[datetime | None] = mapped_column(LocalDateTime, nullable=True)
     price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     sold_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     total_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
