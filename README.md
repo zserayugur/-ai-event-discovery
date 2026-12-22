@@ -292,3 +292,35 @@ Her push ve `main`'e açılan pull request'te backend testleri GitHub Actions il
 - Elifnaz: Etkinlik Verisi ve Keşif
 - Seray: Kullanıcı ve Kişiselleştirme
 - İrem: Akıllı Arama ve Etkileşim
+
+### Automated scheduler verification
+
+The local Windows scheduled task and the APScheduler
+implementation support six-hour event refresh scheduling.
+
+The verified Windows configuration uses four daily
+triggers at 00:00, 06:00, 12:00 and 18:00
+in the Europe/Istanbul timezone.
+
+| Verification | Result |
+|---|---|
+| Controlled scheduler checks | 9/9 passed |
+| Scraper runner regression tests | 11/11 passed |
+| Previous six-module real execution | Passed |
+| Current seven-module controlled execution | Passed |
+| Windows scheduled task configuration | Passed |
+
+The shared runner provides cross-platform locking,
+database preparation, UTF-8 execution logs and
+continued execution after individual module failures.
+
+The previous real execution completed in approximately
+50 minutes. The event tag backfill module was added
+after that execution.
+
+The first automatic run under the updated Windows
+configuration and a complete live seven-module run
+remain unverified.
+
+Central server scheduling is not configured.
+See backend/README.md for operational details.

@@ -263,3 +263,35 @@ be presented as a full PostgreSQL backend regression.
 Henüz canlıya almadık; `docs/deploy.md`'de Render.com örneğiyle adımlar
 belgelendi, bir hosting hesabı seçilince uygulanabilir. CI zaten GitHub
 Actions ile her commit'te testleri otomatik çalıştırıyor.
+
+## Scheduler Demonstration Evidence
+
+The Person 1 presentation can demonstrate automated
+event refresh without executing live external requests.
+
+Show the following verified evidence:
+
+- Four enabled Windows daily triggers:
+  00:00, 06:00, 12:00 and 18:00.
+- APScheduler six-hour configuration.
+- Shared runner module order and failure isolation.
+- Previous successful six-module execution log.
+- Controlled scheduler checks: 9/9 passed.
+- Scraper runner regression tests: 11/11 passed.
+- Preserved task action, checked settings and principal.
+
+Explain that the event tag backfill module was added
+after the recorded live execution.
+
+The current seven-module runner passed controlled tests,
+but a complete live seven-module execution has not yet
+been verified.
+
+The updated Windows configuration was verified before
+its first scheduled automatic execution.
+
+Do not claim that central server scheduling is deployed
+or that every external event source is fully covered.
+
+Use existing logs and test results during the presentation
+instead of waiting for a live scraper execution.

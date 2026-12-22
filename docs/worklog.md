@@ -1189,3 +1189,86 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Personal calendar synchronization and interest-based group
   ranking remain separate integration tasks.
 - Final commit, push, pull request, and team integration remain pending.
+
+## December 22, 2026 - Elifnaz: Final Scheduler Verification
+
+**Development branch:** feature/persistent-groups
+
+**Persistent group delivery status**
+
+- Persistent group, invitation and shared availability
+  implementation was committed and pushed in 42c8377.
+- Invitation response version protection and verification
+  documentation were committed and pushed in a7aea91.
+- Pull request creation remains pending.
+- Frontend integration and personal calendar synchronization
+  remain separate integration tasks.
+
+**Scheduler implementation review**
+
+- Verified the shared scraper runner and platform scripts.
+- Verified the APScheduler six-hour interval and
+  Europe/Istanbul timezone.
+- Verified max_instances=1, coalesce=True and
+  misfire_grace_time=3600.
+- Confirmed that the previous Windows task used
+  one daily trigger.
+
+**Real execution log review**
+
+- Log: update_20261222_131555_806568.log
+- Start: December 22, 2026, 13:15:55.
+- Finish: December 22, 2026, 14:05:39.
+- Duration: approximately 50 minutes.
+- Database schema preparation completed successfully.
+- All six modules configured at execution time completed.
+- Both ERROR matches were zero-valued error counters.
+- No module failure marker was found.
+- Emaar Akvaryum remained without coordinates.
+- The event tag backfill module was introduced
+  after this execution in commit 02b3fc8.
+
+**Controlled verification**
+
+| Verification | Result |
+|---|---|
+| APScheduler checks | 9/9 passed |
+| Scraper runner tests | 11/11 passed |
+| Runner test duration | 0.35 seconds |
+| Existing root test.db SHA-256 preservation | Passed |
+
+- Verified the current seven-module execution order.
+- Verified cross-process locking and lock recovery.
+- Verified continued execution after individual failures.
+- Verified successful, failed and lock-conflict exit codes.
+- Verified database preparation before module execution.
+- Verified that database preparation failure prevents
+  scraper execution.
+- Three existing dependency deprecation warnings
+  were reported during pytest execution.
+
+**Windows scheduled task configuration**
+
+- Task name: Ankara Event Discovery Scraper.
+- Exported the existing task configuration to an XML
+  backup outside the repository.
+- The initial update attempt returned Windows access
+  denied error 0x80070005.
+- Verified that the failed attempt preserved the old trigger.
+- Opened an administrator PowerShell session.
+- Updated the existing task to four daily triggers.
+- Verified enabled triggers at 00:00, 06:00, 12:00 and 18:00.
+- Verified preservation of the existing execution action,
+  checked settings and task principal.
+- Confirmed Ready state and zero missed runs.
+- First scheduled execution: December 23, 2026, 00:00.
+- No additional live scraper execution was initiated.
+
+**Remaining verification and limitations**
+
+- Observe the first automatic run under the new configuration.
+- Verify a complete live execution of the seven-module runner.
+- Central server scheduling remains unconfigured.
+- Local execution depends on power and session conditions.
+- Final browser verification, report, presentation and
+  pull request integration remain pending.
