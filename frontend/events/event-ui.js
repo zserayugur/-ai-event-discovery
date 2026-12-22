@@ -84,18 +84,18 @@
       if (!box.classList.contains("rel-thumb")) p.appendChild(el("span", "thumb-ph-label", titleCase(catName(e)) || "Etkinlik"));
       box.prepend(p);
     };
-    if (e.image_url && /^https?:\/\//i.test(e.image_url)) {
-      const img = el("img");
-      img.src = e.image_url;
-      img.alt = "";
-      img.loading = "lazy";
-      img.referrerPolicy = "no-referrer";
-      img.onerror = () => {
-        img.remove();
+    const img = window.EventImages.create(e.image_url, {
+      onError: (failedImage) => {
+        failedImage.remove();
         ph();
-      };
+      }
+    });
+
+    if (img) {
       box.appendChild(img);
-    } else ph();
+    } else {
+      ph();
+    }
     return box;
   }
 

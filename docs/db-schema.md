@@ -64,12 +64,60 @@ Kullanıcının ilgi alanı seçtiği kategoriler.
 | venue_id | FK → venues.id | |
 | start_date | datetime | |
 | end_date | datetime, nullable | |
-| price | decimal, nullable | null = ücretsiz |
+| price | decimal, nullable | null = unknown price; 0 = free |
 | source | string | biletix, passo, belediye vb. |
 | source_url | string | |
 | image_url | string, nullable | |
+| sold_out | boolean, default false | Latest stored sold-out status |
+| total_seats | integer, nullable | Known total event capacity |
+| available_seats | integer, nullable | Known available seat count |
 | created_at | datetime | |
 | updated_at | datetime | |
+
+#### Event price and seat data rules
+
+- A null price represents an unknown price.
+- A numeric price of zero represents a free event.
+- Unknown numeric seat information is stored as null.
+- Valid total capacity must be greater than zero.
+- Available seats must be non-negative.
+- Available seats must not exceed known total capacity.
+- Invalid incoming seat information is not accepted as valid capacity data.
+- Seat counts represent the latest stored source information.
+- Stored seat counts do not guarantee live availability or reservations.
+
+#### Venue coordinate validation
+
+- Latitude and longitude are validated together.
+- Latitude must be between -90 and 90 degrees.
+- Longitude must be between -180 and 180 degrees.
+- Missing, non-finite, invalid, incomplete, and zero-zero pairs
+  are rejected by the shared validation service.
+- Existing valid coordinate pairs are preserved during scraper updates.
+- Missing or invalid coordinates may be repaired using valid incoming data.
+- Invalid coordinate pairs are exposed as null coordinates in event responses.
+- Numeric validation does not establish physical location accuracy.
+- No coordinate column type migration was introduced by this improvement.
+
+#### Schema upgrade compatibility
+
+- Existing databases are upgraded by the shared schema upgrade mechanism.
+- Missing supported columns are added without deleting existing records.
+- Boolean defaults use SQL-compatible FALSE values.
+- Repeated schema upgrades are idempotent.
+- Existing event and user records are preserved.
+- PostgreSQL schema upgrade verification: 8/8 checks passed.
+- Full SQLite backend regression: 627/627 tests passed.
+- Selected PostgreSQL regression: 296/296 tests passed.
+
+#### Group availability persistence
+
+- Group availability is calculated per request.
+- Participant names and availability intervals are not persisted.
+- No additional friend, invitation, or shared calendar tables
+  were introduced by the group planner.
+- Event matching uses existing event durations, venue relationships,
+  sold-out status, and numeric seat information.
 
 ### `favorites` (Seray)
 | Alan | Tip | Açıklama |

@@ -21,6 +21,10 @@ import requests
 from app.database import SessionLocal, normalize_turkish
 from app.models import Category, Event, Venue
 from app.services.tag_service import enrich_event_tags
+from app.services.venue_coordinates import (
+    normalize_coordinates,
+    repair_venue_coordinates,
+)
 from app.scrapers import biletinial
 
 API_URL = "https://apimain.operabale.gov.tr/v1/web/temsil/program/listele"
@@ -68,6 +72,11 @@ def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> 
     normalized_name = normalize_turkish(name)
     normalized_city = normalize_turkish(city)
 
+    offer = offer or {}
+    latitude, longitude = normalize_coordinates(
+        offer.get("latitude"), offer.get("longitude")
+    )
+
     venue = next(
         (
             item
@@ -80,9 +89,7 @@ def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> 
         None,
     )
     if venue:
-        if venue.latitude is None and offer and offer.get("latitude") is not None:
-            venue.latitude, venue.longitude = str(offer["latitude"]), str(offer["longitude"])
-            venue.address = venue.address or offer.get("address")
+        if repair_venue_coordinates(venue, offer):
             db.commit()
         return venue.id
 
@@ -90,8 +97,8 @@ def get_or_create_venue(db, name: str, city: str, offer: dict | None = None) -> 
         name=name,
         city=city,
         address=offer.get("address") if offer else None,
-        latitude=str(offer["latitude"]) if offer and offer.get("latitude") is not None else None,
-        longitude=str(offer["longitude"]) if offer and offer.get("longitude") is not None else None,
+        latitude=latitude,
+        longitude=longitude,
     )
     db.add(venue)
     db.flush()
@@ -118,6 +125,12 @@ def save_event(db, item: dict) -> str:
     existing = db.query(Event).filter(Event.source_url == source_url).first()
     if existing:
         changed = False
+        coordinates_changed = repair_venue_coordinates(
+            db.get(Venue, existing.venue_id)
+            if existing.venue_id is not None
+            else None,
+            offer,
+        )
         if offer and offer.get("sold_out"):
             # Her çalıştırmada yeniden uygulanır (tek seferlik bayrak değil):
             # tükenmiş bir etkinlikte fiyat hiçbir zaman 0/gerçek bir değer olarak kalmamalı.
@@ -135,6 +148,11 @@ def save_event(db, item: dict) -> str:
             enrich_event_tags(db, existing)
             db.commit()
             return "fiyat_tamamlandi"
+        if coordinates_changed:
+            enrich_event_tags(db, existing)
+            db.commit()
+            return "koordinat_guncellendi"
+
         if enrich_event_tags(db, existing):
             db.commit()
             return "etiket_guncellendi"
