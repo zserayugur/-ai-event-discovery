@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yüklenme animasyonu önizleme · Angora</title>
+<!-- Önizleme: gerçek sayfalarda veri çok hızlı geldiği için animasyon burada sürekli döner. -->
+<link rel="stylesheet" href="../css/rota-theme.css?v=20261220-g1">
+<link rel="stylesheet" href="../js/ankara-loader.css?v=20261222-y1">
+<style>
+  main { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 14px; }
+  .r-panel { display: flex; }
+  .still .al-building { animation: none; display: none; }
+  .still .al-building.on { display: inline; }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="r-title">Yüklenme animasyonu</h1>
+  <p class="r-sub">Üstte sayfalarda görünen hâli, altta dört yapının sabit kareleri.</p>
+  <div class="row"><div class="r-panel" id="live"></div></div>
+  <div class="row" id="stills"></div>
+</main>
+<script src="../js/ankara-loader.js?v=20261222-y1"></script>
+<script>
+  document.getElementById("live").appendChild(AnkaraLoader.create("Etkinlikler yükleniyor…"));
+  ["Atakule", "Anıtkabir", "Kocatepe Camii", "Ankara Kalesi"].forEach((ad, i) => {
+    const kutu = document.createElement("div");
+    kutu.className = "r-panel still";
+    kutu.appendChild(AnkaraLoader.create(ad));
+    kutu.querySelectorAll(".al-building")[i].classList.add("on");
+    document.getElementById("stills").appendChild(kutu);
+  });
+</script>
+</body>
+</html>

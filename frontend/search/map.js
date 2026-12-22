@@ -937,10 +937,11 @@
 
   function renderList() {
     const box = $("eventList");
+    // yüklenirken liste yeniden çizilirse animasyon baştan başlamasın
+    if (!state.loaded && !state.loadFailed && box.querySelector(".ankara-loader")) return;
     box.textContent = "";
     if (!state.loaded) {
-      if (state.loadFailed) box.appendChild(errorBox());
-      else for (let i = 0; i < 4; i++) box.appendChild(el("div", "sk-card"));
+      box.appendChild(state.loadFailed ? errorBox() : AnkaraLoader.create("Etkinlikler yükleniyor…"));
       renderListHead([]);
       return;
     }

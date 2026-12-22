@@ -27,6 +27,8 @@ def test_seat_schema_upgrade_preserves_existing_events():
         assert upgrade_schema(engine) == [
             "events.total_seats",
             "events.available_seats",
+            "events.min_age",
+            "events.max_age",
         ]
 
         columns = {

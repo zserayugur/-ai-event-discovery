@@ -15,6 +15,8 @@ ADDED_COLUMNS = [
     ("events", "rating_count", "INTEGER"),
     ("events", "total_seats", "INTEGER"),
     ("events", "available_seats", "INTEGER"),
+    ("events", "min_age", "INTEGER"),
+    ("events", "max_age", "INTEGER"),
 ]
 
 

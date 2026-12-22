@@ -27,7 +27,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.timeutil import now_local
-from app.models import Event, Favorite, Interaction, Interest, Rating, User
+from app.models import Category, Event, Favorite, Interaction, Interest, Rating, User
 from app.services.collaborative import collaborative_scores
 from app.services.embeddings import EventIndex, get_index, tr_lower
 
@@ -53,6 +53,17 @@ SEMANTIC_HYBRID_SHARES = {
 
 CF_REASON = "Benzer zevkteki kullanıcılar beğendi"
 SEMANTIC_REASON = "Zevkine uygun içerik"
+
+# Çeşitlilik: kalibre edilmiş liste (Steck, "Calibrated Recommendations", RecSys 2018).
+# Saf puan sıralamasında en güçlü ilgi (ör. konser) listenin tamamını kaplıyordu. Liste artık
+# kullanıcının kategori ilgilerinin oranlarını yansıtır: konser %55, tiyatro %35 ilgisi olan
+# birine 20 önerinin ~10'u konser, ~6'sı tiyatro olur. EXPLORATION payı, hiç ilgi göstermediği
+# kategorilerden de birkaç keşif önerisine yer açar (her kategoriden en iyisi). Kota içinde sıralama puana göredir; aynı
+# kategoriden art arda gelmesin diye her seçilen için puan CATEGORY_DECAY ile çarpılır ve
+# seçilenlere anlamca çok benzeyen adaydan MMR_PENALTY * benzerlik düşülür (MMR).
+EXPLORATION = 0.1            # 20 önerinin 2'si keşif
+CATEGORY_DECAY = 0.85
+MMR_PENALTY = 0.1
 RECENCY_HORIZON_DAYS = 30
 
 
@@ -186,6 +197,7 @@ def recommend(
     limit: int = 20,
     use_collaborative: bool = True,
     use_semantic: bool = True,
+    diversify: bool = True,
 ) -> list[Recommendation]:
     """Kullanıcıya önerilecek yaklaşan etkinlikler.
 
@@ -280,4 +292,90 @@ def recommend(
     if sem_active:  # aynı gösterinin seanslarından yalnızca en iyisi listelenir
         seen: set[str] = set()
         results = [r for r in results if not (_show(r.event.title) in seen or seen.add(_show(r.event.title)))]
+    if diversify and (sem_active or cf_active or max_pref):
+        names = dict(db.execute(select(Category.id, Category.name)).all())
+        return _diversify(results, limit, prefs, names, index if sem_active else None)
     return results[:limit]
+
+
+def _category_targets(
+    prefs: dict[int, float], categories: dict[int, str], all_names: dict[int, str]
+) -> dict[int, float]:
+    """Kategori -> listede olması gereken pay (toplam 1). categories: adaylarda bulunan kategoriler.
+
+    Yaklaşan etkinliği olmayan bir kategoriye olan ilgi, adı onu içeren kategoriye aktarılır
+    (ör. "sergi" ilgi alanı → "Müze / Sergi" etkinlikleri); hiçbirine uymuyorsa yok sayılır.
+    """
+    weights: dict[int, float] = defaultdict(float)
+    lowered = {cid: tr_lower(name) for cid, name in categories.items()}
+    for cid, w in prefs.items():
+        if cid in categories:
+            weights[cid] += w
+            continue
+        name = tr_lower(all_names.get(cid, ""))
+        match = next((c for c, n in lowered.items() if name and (name in n or n in name)), None)
+        if match is not None:
+            weights[match] += w
+    total = sum(weights.values())
+    if not total:
+        return {cid: 1 / len(categories) for cid in categories}
+    return {cid: w / total for cid, w in weights.items()}
+
+
+def _diversify(
+    results: list[Recommendation],
+    limit: int,
+    prefs: dict[int, float],
+    all_names: dict[int, str],
+    index: EventIndex | None,
+) -> list[Recommendation]:
+    """Kategori oranları kalibre edilmiş, kendi içinde tekrar etmeyen bir liste seçer."""
+    if not results:
+        return []
+    categories = {r.event.category_id: r.event.category.name for r in results}
+    targets = _category_targets(prefs, categories, all_names)
+    explore_slots = round(EXPLORATION * limit) if len(targets) < len(categories) else 0
+    main_slots = limit - explore_slots
+    quota = {cid: round(t * main_slots) for cid, t in targets.items()}
+
+    # 1) Bileşim: keşif yerleri ilgi gösterilmemiş kategorilerin en iyilerine (her kategoriden bir),
+    #    kalan yerler ilgi oranlarına göre; kota dolmazsa boşluklar en yüksek puanlılarla doldurulur
+    picked: list[Recommendation] = []
+    count: dict[int, int] = defaultdict(int)
+    for r in results:
+        if len(picked) >= explore_slots:
+            break
+        if r.event.category_id not in targets and not count[r.event.category_id]:
+            picked.append(r)
+            count[r.event.category_id] += 1
+    for r in results:
+        if len(picked) >= limit:
+            break
+        if r.event.category_id in quota and count[r.event.category_id] < quota[r.event.category_id]:
+            picked.append(r)
+            count[r.event.category_id] += 1
+    if len(picked) < limit:
+        taken = {r.event.id for r in picked}
+        picked += [r for r in results if r.event.id not in taken][: limit - len(picked)]
+
+    # 2) Sıra: puan, aynı kategoriden ve anlamca benzer art arda gelişlerle cezalandırılır
+    vecs = {r.event.id: index.vector(r.event.id) for r in picked} if index else {}
+    max_sim = {r.event.id: 0.0 for r in picked}
+    shown: dict[int, int] = defaultdict(int)
+    ordered: list[Recommendation] = []
+    pool = list(picked)
+    while pool:
+        best = max(
+            pool,
+            key=lambda r: r.score * CATEGORY_DECAY ** shown[r.event.category_id] - MMR_PENALTY * max_sim[r.event.id],
+        )
+        pool.remove(best)
+        ordered.append(best)
+        shown[best.event.category_id] += 1
+        v = vecs.get(best.event.id)
+        if v is not None:
+            for r in pool:
+                w = vecs.get(r.event.id)
+                if w is not None:
+                    max_sim[r.event.id] = max(max_sim[r.event.id], float(w @ v))
+    return ordered

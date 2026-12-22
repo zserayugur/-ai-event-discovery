@@ -21,9 +21,10 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="search/map-shared.css?v=20261222-r1">
 <link rel="stylesheet" href="js/site-nav.css?v=20261220-l1">
-<link rel="stylesheet" href="home.css?v=20261220-pin1">
-    <link rel="stylesheet" href="css/event-tags.css?v=20261220-tags1">
-    <link rel="stylesheet" href="css/event-seats.css?v=20261221-seats2">
+<link rel="stylesheet" href="js/ankara-loader.css?v=20261222-y1">
+<link rel="stylesheet" href="home.css?v=20261222-g7">
+<link rel="stylesheet" href="css/event-tags.css?v=20261220-tags1">
+<link rel="stylesheet" href="css/event-seats.css?v=20261221-seats2">
 </head>
 <body>
 
@@ -185,12 +186,11 @@
     <a id="editInterests" class="see-all" href="user/interests.html" hidden>İlgi alanlarını düzenle →</a>
   </div>
   <div id="categoryBar" class="chip-row" role="group" aria-label="Kategori"></div>
-  <div class="events-carousel">
-    <button id="eventsPrevBtn" class="carousel-arrow carousel-arrow--prev" type="button" aria-label="Önceki etkinlikler" hidden><span class="ic" data-icon="chevron-left"></span></button>
-    <div id="eventsGrid" class="events-grid"></div>
-    <button id="eventsNextBtn" class="carousel-arrow carousel-arrow--next" type="button" aria-label="Sonraki etkinlikler" hidden><span class="ic" data-icon="chevron-right"></span></button>
+  <div id="eventsGrid" class="events-grid"></div>
+  <div class="events-more">
+    <button id="eventsMoreBtn" class="btn btn-light more-btn" type="button" hidden>Daha fazla göster</button>
+    <div id="eventsPageInfo" class="events-page-info" hidden></div>
   </div>
-  <div id="eventsPageInfo" class="events-page-info" hidden></div>
 </section>
 
 <!-- 5. Harita -->
@@ -260,6 +260,7 @@
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js"></script>
 <script src="js/api.js?v=20261211-9"></script>
 <script src="js/site-nav.js?v=20261220-z1"></script>
+<script src="js/ankara-loader.js?v=20261222-y1"></script>
 <script src="js/ankara-districts.js?v=20261211-9"></script>
 <script src="search/map-icons.js?v=20261211-9"></script>
 <script src="search/map-geo.js?v=20261211-9"></script>
@@ -267,6 +268,6 @@
 <script src="js/event-tags.js?v=20261220-tags1"></script>
 <script src="js/event-seats.js?v=20261221-seats1"></script>
 <script src="js/event-images.js?v=20261221-images1"></script>
-<script src="home.js?v=20261222-availability-merge1"></script>
+<script src="home.js?v=20261222-availability-merge2"></script>
 </body>
 </html>

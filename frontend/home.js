@@ -26,7 +26,7 @@
     { id: "month", name: "Bu ay" },
   ];
   const CHEAP_LIMIT = 150; // "Bütçe dostu" fırsatının üst fiyatı (₺)
-  const EVENTS_PAGE_SIZE = 10; // "Senin için" şeridi tek seferde en fazla bu kadar kart gösterir
+  const EVENTS_PAGE_SIZE = 12; // ızgarada ilk açılışta ve her "Daha fazla göster"de eklenen kart sayısı
   const DEALS = [
     {
       id: "free", theme: "t-sage", tag: "Ücretsiz", title: "Masrafsız Ankara",
@@ -333,6 +333,9 @@
       parts.push(f && t ? (fmt(f) === fmt(t) ? fmt(f) : `${fmt(f)}–${fmt(t)}`) : f ? `${fmt(f)} sonrası` : `${fmt(t)} öncesi`);
     }
     if (p.price_max != null) parts.push(Number(p.price_max) === 0 ? "ücretsiz" : `en çok ₺${Math.round(p.price_max)}`);
+    if (p.district) parts.push(p.district);
+    if (p.weekdays_only) parts.push("hafta içi");
+    if (p.time_of_day) parts.push(p.time_of_day);
     if (p.keywords) parts.push(`"${p.keywords}"`);
     box.append("Aramandan anlaşılan: ", el("b", null, parts.length ? parts.join(" · ") : "serbest metin"), ` → ${state.searchIds.size} sonuç `);
     const clear = el("button", "chip", "Aramayı temizle");
@@ -395,9 +398,14 @@
   function media(e, cls) {
     const box = el("div", cls);
     const ph = () => {
-      const d = el("div", "media-ph", titleCase(e.category.name).charAt(0));
+      // Görsel yoksa baş harf yerine Angora simgesi (etkinlik detay sayfasıyla aynı)
+      const d = el("div", "media-ph");
       const c = colorFor(e.category.name);
       d.style.background = `linear-gradient(135deg, ${c}, ${c}cc 60%, #18181b)`;
+      const mark = el("img", "media-ph-mark");
+      mark.src = "img/logo/angora-simge.svg";
+      mark.alt = "";
+      d.appendChild(mark);
       return d;
     };
     const img = window.EventImages.create(e.image_url, {
@@ -426,8 +434,7 @@
 
   function renderEvents() {
     const grid = $("eventsGrid");
-    const prevBtn = $("eventsPrevBtn");
-    const nextBtn = $("eventsNextBtn");
+    const moreBtn = $("eventsMoreBtn");
     const pageInfo = $("eventsPageInfo");
     grid.textContent = "";
     const list = sorted(filtered());
@@ -446,8 +453,7 @@
     if (state.forYou) $("sortSelect").value = "recommended";
 
     if (!list.length) {
-      prevBtn.hidden = true;
-      nextBtn.hidden = true;
+      moreBtn.hidden = true;
       pageInfo.hidden = true;
       const empty = el("div", "empty");
       empty.append(
@@ -464,18 +470,15 @@
       return;
     }
 
-    const pageCount = Math.max(1, Math.ceil(list.length / EVENTS_PAGE_SIZE));
-    state.eventsPage = Math.min(state.eventsPage, pageCount - 1);
-    const start = state.eventsPage * EVENTS_PAGE_SIZE;
-    const page = list.slice(start, start + EVENTS_PAGE_SIZE);
-
-    const showArrows = list.length > EVENTS_PAGE_SIZE;
-    prevBtn.hidden = !showArrows;
-    nextBtn.hidden = !showArrows;
-    prevBtn.disabled = state.eventsPage === 0;
-    nextBtn.disabled = state.eventsPage >= pageCount - 1;
-    pageInfo.hidden = !showArrows;
-    pageInfo.textContent = showArrows ? `Sayfa ${state.eventsPage + 1} / ${pageCount}` : "";
+    // Izgara: önce EVENTS_PAGE_SIZE kart, "Daha fazla göster" her basışta bir o kadar daha ekler.
+    // state.eventsPage kaç kez "daha fazla"ya basıldığını tutar (filtre/sıralama değişince 0'a döner).
+    const shown = Math.min(list.length, (state.eventsPage + 1) * EVENTS_PAGE_SIZE);
+    const page = list.slice(0, shown);
+    const left = list.length - shown;
+    moreBtn.hidden = left <= 0;
+    moreBtn.textContent = `Daha fazla göster (${left} etkinlik daha)`;
+    pageInfo.hidden = list.length <= EVENTS_PAGE_SIZE;
+    pageInfo.textContent = `${list.length} etkinliğin ${shown} tanesi gösteriliyor`;
 
     page.forEach((e) => {
       const card = el("article", "card");
@@ -542,8 +545,12 @@
   $("modeAll").onclick = () => setForYou(false);
   $("modeForYou").onclick = () => setForYou(true);
   state.forYou = !!user && new URLSearchParams(location.search).get("gorunum") === "senin-icin";
-  $("eventsPrevBtn").onclick = () => { state.eventsPage = Math.max(0, state.eventsPage - 1); renderEvents(); };
-  $("eventsNextBtn").onclick = () => { state.eventsPage += 1; renderEvents(); };
+  $("eventsMoreBtn").onclick = () => {
+    const y = scrollY;
+    state.eventsPage += 1;
+    renderEvents();
+    scrollTo(0, y); // yeni kartlar altta eklenir, sayfa yerinde kalır
+  };
 
   function resetAll() {
     state.categoryId = null;
@@ -1074,6 +1081,8 @@
     if (location.protocol === "file:") {
       toast("Sayfayı http://localhost üzerinden aç; file:// ile backend'e bağlanılamaz.", true);
     }
+    $("eventsGrid").appendChild(AnkaraLoader.create("Etkinlikler yükleniyor…")); // renderAll temizler
+    $("mapSidebarList").appendChild(AnkaraLoader.create("Mekânlar yükleniyor…", { small: true }));
     try {
       const [cats, events] = await Promise.all([Api.get("/categories"), loadAllEvents(), loadRecommendations(), loadSaved()]);
       state.categories = cats.data;

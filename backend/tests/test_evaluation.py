@@ -40,8 +40,12 @@ def test_evaluate_restores_favorites():
 def test_personalized_beats_random_on_synthetic_data():
     db = memory_session()
     build_synthetic(db, n_users=40, seed=42)
-    results = dict(run_all(db, seed=42))
+    rows = run_all(db, seed=42)
+    results = {name: r for name, r, _ in rows}
+    spread = {name: s for name, _, s in rows}
 
     assert results["İçerik tabanlı"].recall[10] > results["Rastgele"].recall[10]
     assert results["Hibrit (içerik + iş birlikçi)"].recall[10] > results["Rastgele"].recall[10]
-    assert "| Hibrit (içerik + iş birlikçi) |" in to_markdown(results.items())
+    # Canlı motor listeyi çeşitlendirir: saf puan sıralamasından daha çok kategori gösterir
+    assert spread["Hibrit + yapay zeka + çeşitlilik (canlı motor)"] > spread["Hibrit + yapay zeka, çeşitlilik yok"]
+    assert "| Hibrit (içerik + iş birlikçi) |" in to_markdown(rows)

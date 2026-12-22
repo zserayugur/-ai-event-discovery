@@ -13,6 +13,7 @@ EXPECTED_MODULES = [
     "app.scrapers.cankaya_scraper",
     "app.scrapers.cankaya_kultur_scraper",
     "scripts.geocode_venues",
+    "scripts.backfill_event_tags",
 ]
 
 
@@ -125,7 +126,7 @@ def test_successful_update(monkeypatch):
 
     content = log_path.read_text(encoding="utf-8")
 
-    assert content.count(" COMPLETED =====") == 6
+    assert content.count(" COMPLETED =====") == len(EXPECTED_MODULES)
     assert "Simulated output" in content
     assert "All modules completed successfully." in content
 
@@ -163,7 +164,7 @@ def test_partial_failure_continues(monkeypatch):
     assert "===== Opera FAILED =====" in content
     assert "===== Geocode COMPLETED =====" in content
     assert "Failed modules: Opera" in content
-    assert content.count(" COMPLETED =====") == 5
+    assert content.count(" COMPLETED =====") == len(EXPECTED_MODULES) - 1
 
 
 def test_success_exit_code(monkeypatch):

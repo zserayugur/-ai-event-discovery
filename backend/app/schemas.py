@@ -119,6 +119,8 @@ class EventSummaryOut(EventTagsOut):
     sold_out: bool = False
     rating: float | None = None
     rating_count: int | None = None
+    min_age: int | None = None
+    max_age: int | None = None
     image_url: str | None
     venue: VenueOut | None = None
     # Verinin kaynağı ("Biletix", "demo"...). Harita demo etkinlikleri gerçek gibi göstermesin diye eklendi.
@@ -222,6 +224,10 @@ class ParsedFiltersOut(BaseModel):
     price_min: float | None
     price_max: float | None
     keywords: str | None
+    # app/services/query_context.py: "bu akşam", "hafta içi", "Çankaya'da"
+    time_of_day: str | None = None
+    weekdays_only: bool = False
+    district: str | None = None
 
 
 class SearchMeta(PageMeta):
