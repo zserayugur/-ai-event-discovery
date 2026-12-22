@@ -194,11 +194,8 @@
   }
   densityColors();
   // Yakınlaştıkça renkler soluklaşır, altlıktaki sokak/mahalle adları okunur kalır.
-  const zoomFade = () => {
-    const z = map.getZoom();
-    return z <= 9.5 ? 1 : z >= 13 ? 0.3 : 1 - ((z - 9.5) / 3.5) * 0.7;
-  };
-  const fillAlpha = () => (currentBase === "sat" ? 0.5 : currentBase === "dark" ? 0.42 : 0.55) * zoomFade();
+  const zoomFade = () => Kit.zoomFade(map); // map-shared.js
+  const fillAlpha = () => Kit.baseAlpha(currentBase) * zoomFade();
   const edgeColor = () => (currentBase === "light" ? "#FFFFFF" : "rgba(255,255,255,.85)");
 
   // ---------- ilçe katmanı ----------

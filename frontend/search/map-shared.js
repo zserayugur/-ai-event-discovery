@@ -70,17 +70,28 @@
     return cls ? cssVar("--d" + cls) : "#FFFFFF";
   }
 
+  // Yakınlaştıkça renkler soluklaşır, altlıktaki sokak/mahalle adları okunur kalır (iki haritada ortak).
+  function zoomFade(map) {
+    const z = map.getZoom();
+    return z <= 9.5 ? 1 : z >= 13 ? 0.4 : 1 - ((z - 9.5) / 3.5) * 0.6;
+  }
+
+  // Dolgu saydamlığı (soluklaşma hariç). base: "light" | "sat" | "dark"
+  function baseAlpha(base) {
+    return base === "sat" ? 0.38 : base === "dark" ? 0.32 : 0.36;
+  }
+
   // İlçe poligonu stili. cls: 0..5 (MapGeo.densityClass). base: "light" | "sat" | "dark"
   function districtStyle(cls, opts) {
     const o = opts || {};
     const base = o.base || "light";
-    const alpha = base === "sat" ? 0.5 : base === "dark" ? 0.42 : 0.55;
+    const alpha = baseAlpha(base);
     const edge = base === "light" ? "#FFFFFF" : "rgba(255,255,255,.85)";
     let fillOpacity = cls ? alpha : base === "light" ? 0 : 0.05;
     if (o.fade != null) fillOpacity *= o.fade; // yakınlaştıkça sokak adları okunabilsin
     if (o.dim) fillOpacity *= 0.35;
     if (o.hideFill) fillOpacity = 0;
-    if (o.hover && !o.hideFill) fillOpacity = Math.min(0.85, fillOpacity + 0.18);
+    if (o.hover && !o.hideFill) fillOpacity = Math.min(0.85, fillOpacity + 0.18 * (o.fade != null ? o.fade : 1));
     return {
       fillColor: densityColor(cls),
       fillOpacity: fillOpacity,
@@ -165,6 +176,8 @@
     lightBasemap,
     addBasemap,
     densityColor,
+    zoomFade,
+    baseAlpha,
     districtStyle,
     venueMarkerHtml,
     venueMarker,
