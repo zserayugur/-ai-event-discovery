@@ -442,23 +442,8 @@ def get_or_create_venue(venue_data):
 
 
 def get_or_create_category(db, category_name):
-    category_name = (category_name or "Diğer").strip()
-
-    existing_category = (
-        db.query(Category)
-        .filter(Category.name == category_name)
-        .first()
-    )
-
-    if existing_category:
-        return existing_category.id
-
-    new_category = Category(name=category_name)
-
-    db.add(new_category)
-    db.flush()
-
-    return new_category.id
+    from app.services.category_service import get_or_create_category as shared_category
+    return shared_category(db, category_name)
 
 def _find_matching_event(db, event_data):
     from urllib.parse import urlsplit

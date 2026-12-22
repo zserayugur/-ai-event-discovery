@@ -255,3 +255,44 @@ def test_event_source_visibility(
     }
 
     assert (event_id in ids) == expected_visible
+
+# Numeric seat availability API regression tests
+
+def test_numeric_seats_api(client, seed_events):
+    event_id = seed_events["cizmeli"]
+
+    with SessionLocal() as db:
+        event = db.get(Event, event_id)
+        event.total_seats = 297
+        event.available_seats = 125
+        db.commit()
+
+    response = client.get(f"/api/events/{event_id}")
+    assert response.status_code == 200
+
+    data = response.json()["data"]
+    assert data["total_seats"] == 297
+    assert data["available_seats"] == 125
+
+    response = client.get("/api/events")
+    assert response.status_code == 200
+
+    data = next(
+        e for e in response.json()["data"]
+        if e["id"] == event_id
+    )
+
+    assert data["total_seats"] == 297
+    assert data["available_seats"] == 125
+
+
+def test_unknown_numeric_seats_api(client, seed_events):
+    event_id = seed_events["resim"]
+
+    response = client.get(f"/api/events/{event_id}")
+    assert response.status_code == 200
+
+    data = response.json()["data"]
+
+    assert data["total_seats"] is None
+    assert data["available_seats"] is None

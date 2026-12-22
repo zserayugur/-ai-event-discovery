@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import subprocess
 
 import pytest
@@ -18,6 +18,7 @@ EXPECTED_MODULES = [
 
 @pytest.fixture(autouse=True)
 def isolated_runner(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "prepare_database", lambda: [])
     monkeypatch.setattr(runner, "LOG_DIR", tmp_path)
     monkeypatch.setattr(
         runner,
@@ -201,3 +202,57 @@ def test_lock_conflict_exit_code(monkeypatch):
     )
 
     assert runner.main() == 2
+
+
+
+def test_database_prepared_before_scrapers(monkeypatch):
+    executed = []
+
+    def fake_prepare():
+        executed.append("migration")
+        return ["events.total_seats", "events.available_seats"]
+
+    def fake_run(command, **kwargs):
+        executed.append(command[-1])
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(runner, "prepare_database", fake_prepare)
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+
+    log_path = runner.run_all_scrapers()
+
+    assert executed == ["migration"] + EXPECTED_MODULES
+
+    content = log_path.read_text(encoding="utf-8")
+
+    assert "Database schema ready." in content
+    assert "events.total_seats" in content
+    assert "events.available_seats" in content
+
+
+def test_database_failure_prevents_scrapers(monkeypatch):
+    executed = []
+
+    def fake_prepare():
+        raise RuntimeError("Simulated migration failure")
+
+    def fake_run(command, **kwargs):
+        executed.append(command[-1])
+
+    monkeypatch.setattr(runner, "prepare_database", fake_prepare)
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="Simulated migration failure"):
+        runner.run_all_scrapers()
+
+    assert executed == []
+
+    logs = list(runner.LOG_DIR.glob("update_*.log"))
+
+    assert len(logs) == 1
+    assert "Database preparation failed" in logs[0].read_text(
+        encoding="utf-8"
+    )
+
+    with runner.scraper_lock():
+        pass

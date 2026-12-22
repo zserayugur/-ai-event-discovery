@@ -55,19 +55,8 @@ def strip_html(html: str | None) -> str | None:
 
 
 def get_or_create_category(db, name: str) -> int:
-    name = name.strip()
-    normalized_name = normalize_turkish(name)
-
-    categories = db.query(Category).order_by(Category.id).all()
-
-    for category in categories:
-        if normalize_turkish(category.name.strip()) == normalized_name:
-            return category.id
-
-    category = Category(name=name)
-    db.add(category)
-    db.flush()
-    return category.id
+    from app.services.category_service import get_or_create_category as shared_category
+    return shared_category(db, name)
 
 
 
@@ -130,8 +119,8 @@ def save_event(db, item: dict) -> str:
     available_seats = item.get("availableSeats")
 
     seat_status_known = (
-        isinstance(total_seats, int)
-        and isinstance(available_seats, int)
+        type(total_seats) is int
+        and type(available_seats) is int
         and total_seats > 0
         and 0 <= available_seats <= total_seats
     )
@@ -196,9 +185,18 @@ def save_event(db, item: dict) -> str:
             existing.end_date = end_date
             changed = True
 
-        if seat_status_known and existing.sold_out != sold_out:
-            existing.sold_out = sold_out
-            changed = True
+        if seat_status_known:
+            if existing.total_seats != total_seats:
+                existing.total_seats = total_seats
+                changed = True
+
+            if existing.available_seats != available_seats:
+                existing.available_seats = available_seats
+                changed = True
+
+            if existing.sold_out != sold_out:
+                existing.sold_out = sold_out
+                changed = True
 
         sold_out = existing.sold_out
 
@@ -238,6 +236,8 @@ def save_event(db, item: dict) -> str:
         end_date=end_date,
         price=None if sold_out else price,
         sold_out=sold_out,
+        total_seats=total_seats if seat_status_known else None,
+        available_seats=available_seats if seat_status_known else None,
         source="Çankaya Belediyesi",
         source_url=source_url,
         image_url=image_url,
