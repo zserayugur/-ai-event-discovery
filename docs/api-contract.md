@@ -541,21 +541,25 @@ Example:
 The endpoint reuses the existing group event matching implementation.
 
 The manual and persistent group endpoints share the event matching
-implementation but use different duration policies.
+implementation and permit unknown event durations by default.
 
-- Manual planning permits unknown or invalid event end times
-  when the event start falls inside a common availability window.
-- Persistent group planning requires a valid positive event duration
-  and complete containment within a common availability window.
-- Both policies preserve seat filtering, Ankara visibility rules,
-  stable ordering and pagination.
-- Unknown duration does not establish complete event availability.
-- This distinction preserves the existing endpoint behaviors;
-  final team agreement on a unified policy remains pending.
+- Events with known positive durations must fit completely within
+  a common availability window.
+- Events with unknown durations may match when their start time
+  falls inside a common availability window.
+- The persistent endpoint supports require_known_end=true
+  for strict full-duration matching.
+- group_time_status=confirmed indicates stored time compatibility.
+- group_time_status=unknown_end indicates a possible match.
+- Seat filtering, Ankara visibility, ordering and pagination
+  remain unchanged.
+- Unknown duration does not guarantee full event availability.
+- No estimated end times are written to the database.
 
 - Only eligible upcoming Ankara events are considered.
-- Events must fit completely within a common availability interval.
-- Missing or invalid event durations are excluded.
+- Events with known durations must fit completely within a common interval.
+- Unknown durations are included by default when the start matches.
+- require_known_end=true excludes unknown durations.
 - Sold-out events and insufficient known capacity are excluded.
 - Unknown seat availability is included by default.
 - `require_known_seats=true` requires sufficient known seats.
@@ -564,6 +568,79 @@ implementation but use different duration policies.
 
 The response includes common availability information, `data.events`,
 and a top-level `pagination` object.
+
+
+
+#### Group event selection and personal calendar
+
+All endpoints require authentication.
+
+| Method | Endpoint | Access | Success |
+| --- | --- | --- | --- |
+| POST | /api/groups/{group_id}/events | Group owner | 201 |
+| GET | /api/groups/{group_id}/events | Group member | 200 |
+| DELETE | /api/groups/{group_id}/events/{event_id} | Group owner | 204 |
+| GET | /api/users/me/calendar | Current user | 200 |
+
+Selection request example: {"event_id": 29}
+
+- The event must exist.
+- Duplicate selections return HTTP 409.
+- Unknown events return HTTP 404.
+- Non-owner members cannot add or remove selections.
+- Non-members cannot access group selections.
+- A group may select multiple events.
+- Selection is not restricted to current matching results.
+- Selection does not reserve seats or purchase tickets.
+
+Group selection responses contain selection identifiers,
+group identifiers, event identifiers, creation timestamps,
+and nested event information.
+
+Group selection listing supports page and limit.
+The default limit is 20 and the maximum is 100.
+The response contains data and pagination.
+
+The personal calendar endpoint returns:
+
+- Personal favorite events.
+- Events selected by groups the current user belongs to.
+- Unique event identifiers across all sources.
+- Stable ordering by event start time and identifier.
+- data containing EventSummaryOut objects.
+- meta containing total, page, and limit.
+
+The calendar uses the same event summary format as favorites.
+
+Example: GET /api/users/me/calendar?page=1&limit=100
+
+No separate personal calendar table is required.
+
+| HTTP status | Error code |
+| --- | --- |
+| 404 | EVENT_NOT_FOUND |
+| 404 | GROUP_EVENT_NOT_FOUND |
+| 409 | GROUP_EVENT_ALREADY_SELECTED |
+| 403 | GROUP_OWNER_REQUIRED |
+| 404 | GROUP_NOT_FOUND |
+
+#### Matching certainty fields
+
+Both group matching endpoints return group_time_status.
+
+| Value | Meaning |
+| --- | --- |
+| confirmed | Stored start and end times fit the common interval |
+| unknown_end | Start time fits but the end time is unknown |
+
+The existing group_seat_status field remains independent
+of time certainty.
+
+Unknown-end results must not be displayed as guaranteed
+full-duration matches.
+
+The latest matching policy has passed SQLite regression tests.
+PostgreSQL and final frontend integration remain pending.
 
 #### Error responses
 
@@ -587,15 +664,17 @@ and a top-level `pagination` object.
 #### Verification and limitations
 
 - 53 dedicated persistent group tests passed.
-- 38 dedicated persistent availability tests passed.
-- All 187 related tests passed on SQLite.
-- All 187 related tests passed on PostgreSQL.
-- The complete SQLite backend suite passed: 763/763 tests.
+- 40 dedicated persistent availability tests passed.
+- All 232 related group tests passed on SQLite.
+- Previous PostgreSQL group regression: 187/187 passed.
+- Previous PostgreSQL calendar integration: 238/238 passed.
+- The complete SQLite backend suite passed: 808/808 tests.
 - All 16 additional invitation version security tests passed
   on both SQLite and PostgreSQL.
 - Real HTTP verification was completed on December 22, 2026,
   using an isolated FastAPI server and temporary SQLite database.
-- Ten controlled event records produced three default matches
+- In the historical strict-duration HTTP scenario, ten controlled
+  event records produced three matches
   and two strict known-seat matches.
 - Stable pagination and member result consistency were verified.
 - All 15 additional security and edge-case checks passed.

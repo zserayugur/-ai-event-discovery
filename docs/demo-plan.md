@@ -70,11 +70,13 @@
 **5. Persistent groups and registered friend availability**
 
 - Explain the difference between manual and persistent group planning.
-- Explain that manual planning permits start-only matching when the
-  event end is unknown or invalid.
-- Explain that persistent groups require complete event containment
-  and a valid positive event duration.
-- Clarify that final team agreement on a unified policy is pending.
+- Explain that both planners permit possible matches when
+  event end times are unknown.
+- Explain strict filtering with require_known_end=true.
+- Distinguish confirmed time matches from unknown-end matches.
+- Explain that unknown duration and seats are not guarantees.
+- Present the local December 23 comparison: 0 strict matches
+  versus 8 possible matches under the updated policy.
 - Explain persistent group creation using registered user accounts.
 - Demonstrate creating a group with the authenticated owner account.
 - Invite another registered user using their email address.
@@ -89,6 +91,11 @@
 - Explain group seat requirements and known-seat filtering.
 - Explain authentication, ownership, and membership restrictions.
 - Explain that group data remains stored in the database.
+- Demonstrate owner-controlled group event selection.
+- Demonstrate the combined personal calendar API.
+- Explain duplicate elimination across favorites and group selections.
+- Present 43 group calendar tests and 36 frontend unit tests.
+- Mention the previous 238-test PostgreSQL calendar integration.
 - Use the FastAPI Swagger interface if the persistent group
   frontend integration is not ready.
 - Do not present personal calendar synchronization or interest-based
@@ -99,15 +106,15 @@
 - Explain shared venue coordinate validation.
 - Explain Turkish-aware search on SQLite and PostgreSQL.
 - Explain the VALUES CTE approach for large availability requests.
-- Explain the four persistent group database tables.
-- Explain the 14 authenticated persistent group API endpoints.
+- Explain the five persistent group database tables.
+- Explain the 17 authenticated persistent group API endpoints.
 - Explain transactional locking and database integrity constraints.
 - Explain invitation version validation and stale response protection.
 - Present the 16 additional invitation security tests.
 - Present the 91 newly added automated tests.
-- Present the full SQLite regression result: 763/763 passed.
-- Present the related SQLite group regression: 187/187 passed.
-- Present the related PostgreSQL group regression: 187/187 passed.
+- Present the full SQLite regression result: 808/808 passed.
+- Present the related SQLite group regression: 232/232 passed.
+- Present the previous PostgreSQL group regression: 187/187 passed.
 - Mention the previous selected PostgreSQL regression: 296/296 passed.
 - Mention the PostgreSQL schema upgrade result: 8/8 passed.
 - Clarify that subset test results overlap with regression coverage.
@@ -133,7 +140,8 @@
 - Clarify that frontend compatibility remains unverified.
 - Present the 180-minute common availability scenario.
 - Explain the ten controlled event records and filtering results.
-- Present three default matches and two strict known-seat matches.
+- Present historical strict-duration HTTP results: three matches
+  and two matches with known-seat filtering.
 - Present the 15 successful security and edge-case checks.
 - Explain how invalid requests preserve existing availability.
 - Explain how restarting the server verified database persistence.
@@ -169,7 +177,7 @@
 - Persistent groups, invitations, and member availability are
   implemented in the backend.
 - Persistent group frontend integration remains pending.
-- Personal calendar synchronization remains pending.
+- Personal calendar backend is implemented; frontend verification remains pending.
 - Interest-based group ranking is a separate team integration task.
 - Invitations are in-application records, not external emails.
 - Member removal and invitation cancellation are not implemented.
@@ -247,17 +255,17 @@ geçmek mümkün.
 
 Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 763/763 passed.
+- Full SQLite backend regression: 808/808 passed.
 - Dedicated persistent group tests: 53/53 passed.
-- Dedicated persistent availability tests: 38/38 passed.
-- Related SQLite group regression: 187/187 passed.
-- Related PostgreSQL group regression: 187/187 passed.
+- Dedicated persistent availability tests: 40/40 passed.
+- Related SQLite group regression: 232/232 passed.
+- Previous PostgreSQL group regression: 187/187 passed.
 - Previous selected PostgreSQL regression: 296/296 passed.
 - PostgreSQL schema upgrade verification: 8/8 passed.
 - No failures in the latest regression runs.
 - Three existing FastAPI and Starlette deprecation warnings remain.
-- Full SQLite regression duration: 213.35 seconds.
-- Related SQLite group regression duration: 119.10 seconds.
+- Full SQLite regression duration: 318.38 seconds.
+- Related SQLite group regression duration: 147.24 seconds.
 - Related PostgreSQL group regression duration: 104.24 seconds.
 
 The 91 new tests are included in the full SQLite regression.

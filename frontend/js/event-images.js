@@ -1,4 +1,4 @@
-/* Shared event image validation and loading. */
+﻿/* Shared event image validation, loading and bounded retry. */
 (function () {
     "use strict";
 
@@ -30,6 +30,13 @@
                 return null;
             }
 
+            if (
+                ["biletix.com", "www.biletix.com"].includes(hostname) &&
+                /\/noimage\.gif$/i.test(url.pathname)
+            ) {
+                return null;
+            }
+
             return url.href;
         } catch (_) {
             return null;
@@ -50,8 +57,32 @@
         image.decoding = "async";
         image.referrerPolicy = "no-referrer";
 
-        image.onerror = () => {
+        let retried = false;
+        let retryTimer = null;
+
+        image.onload = () => {
+            clearTimeout(retryTimer);
+            image.onload = null;
             image.onerror = null;
+        };
+
+        image.onerror = () => {
+            if (!retried) {
+                retried = true;
+
+                retryTimer = setTimeout(() => {
+                    if (image.isConnected) {
+                        image.removeAttribute("src");
+                        image.src = url;
+                    }
+                }, 1200);
+
+                return;
+            }
+
+            clearTimeout(retryTimer);
+            image.onerror = null;
+            image.onload = null;
 
             if (typeof options.onError === "function") {
                 options.onError(image);

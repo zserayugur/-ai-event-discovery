@@ -116,26 +116,29 @@ with registered users.
 - Preserve data integrity during concurrent invitation and
   availability operations.
 
-The persistent group backend introduces four database tables
-and 14 authenticated API endpoints.
+The persistent group backend introduces five database tables
+and 17 authenticated group API endpoints.
 
 The existing manual group planner remains supported.
 
 The manual and persistent group endpoints share the event matching
-implementation but use different duration policies.
+implementation and permit unknown event durations by default.
 
-- Manual planning permits unknown or invalid event end times
-  when the event start falls inside a common availability window.
-- Persistent group planning requires a valid positive event duration
-  and complete containment within a common availability window.
-- Both policies preserve seat filtering, Ankara visibility rules,
-  stable ordering and pagination.
-- Unknown duration does not establish complete event availability.
-- This distinction preserves the existing endpoint behaviors;
-  final team agreement on a unified policy remains pending.
+- Events with known positive durations must fit completely within
+  a common availability window.
+- Events with unknown durations may match when their start time
+  falls inside a common availability window.
+- The persistent endpoint supports require_known_end=true
+  for strict full-duration matching.
+- group_time_status=confirmed indicates stored time compatibility.
+- group_time_status=unknown_end indicates a possible match.
+- Seat filtering, Ankara visibility, ordering and pagination
+  remain unchanged.
+- Unknown duration does not guarantee full event availability.
+- No estimated end times are written to the database.
 
-Persistent group frontend integration and personal calendar
-synchronization remain pending team integration tasks.
+Group event selection and the combined personal calendar API
+are implemented. Final frontend integration remains pending.
 
 ### Database compatibility and testing
 
@@ -146,20 +149,25 @@ Latest verification: December 22, 2026.
 
 | Test scope | Result |
 | --- | --- |
-| Full SQLite backend regression | 763/763 passed |
+| Full SQLite backend regression | 808/808 passed |
 | Dedicated persistent group tests | 53/53 passed |
-| Dedicated persistent availability tests | 38/38 passed |
+| Dedicated persistent availability tests | 40/40 passed |
 | Invitation version security tests | 16/16 passed |
-| Related SQLite group regression | 187/187 passed |
-| Related PostgreSQL group regression | 187/187 passed |
+| Related SQLite group regression | 232/232 passed |
+| Group calendar tests | 43/43 passed |
+| Frontend unit tests | 36/36 passed |
+| JavaScript syntax checks | 25/25 passed |
+| Controlled browser image checks | 8/8 passed |
+| Previous PostgreSQL group regression | 187/187 passed |
+| Previous PostgreSQL calendar integration | 238/238 passed |
 | Previous selected PostgreSQL regression | 296/296 passed |
 | PostgreSQL schema upgrade checks | 8/8 passed |
 | Test database configuration safety checks | 20/20 passed |
 | Turkish normalization diagnostic checks | 22/22 passed |
 
-- Full SQLite regression duration: 213.35 seconds.
-- Related SQLite group regression duration: 119.10 seconds.
-- Related PostgreSQL group regression duration: 104.24 seconds.
+- Full SQLite regression duration: 318.38 seconds.
+- Related SQLite group regression duration: 147.24 seconds.
+- Previous PostgreSQL group regression duration: 104.24 seconds.
 - Failed tests in the latest regression runs: 0.
 - Python syntax and dependency checks passed.
 - Three existing FastAPI and Starlette deprecation warnings remain.
@@ -207,7 +215,7 @@ by its SHA-256 hash, and the main backend remained healthy.
 
 These HTTP checks are separate from automated pytest counts.
 Frontend compatibility with the updated request contract
-and personal calendar synchronization remain pending.
+and final calendar frontend verification remain pending.
 
 ### End-to-end backend verification
 
@@ -221,8 +229,8 @@ and a temporary SQLite database.
 | Invitation acceptance and membership | Passed |
 | Personal and common availability | Passed |
 | Controlled event filtering | 10/10 correct |
-| Default event matching | 3 expected events |
-| Strict known-seat matching | 2 expected events |
+| Historical strict-duration matching | 3 expected events |
+| Historical strict-duration and known-seat matching | 2 expected events |
 | Member result consistency | Passed |
 | Pagination and stable ordering | Passed |
 | Additional security and edge-case checks | 15/15 passed |
@@ -243,6 +251,35 @@ These checks verify backend behavior and do not establish
 completion of persistent group frontend integration,
 personal calendar synchronization, or interest-based ranking.
 
+### Group calendar and image reliability
+
+- Group event selections are stored in group_events.
+- Group owners can add and remove selected events.
+- Group members can retrieve selected events.
+- Personal calendars combine favorites and group selections.
+- Duplicate calendar entries are eliminated by event identifier.
+- Removing group selections does not remove personal favorites.
+- Shared image handling validates image URLs.
+- Failed image requests receive one retry before fallback.
+- Map thumbnails use the shared image component.
+- Category-based image fallbacks remain supported.
+
+A read-only matching comparison was performed using the local
+development database for December 23, 2026, 18:00-22:00,
+with two participants.
+
+| Matching policy | Result |
+| --- | --- |
+| Previous strict policy | 0 events |
+| Updated flexible policy | 8 possible events |
+
+All eight results had unknown end times and seat availability.
+They are possible matches, not guaranteed full-duration matches.
+
+The latest SQLite and frontend results were obtained before
+integration with the updated main branch. PostgreSQL verification
+of the latest matching policy remains pending.
+
 ### Current limitations
 
 - Seat counts reflect the latest stored source information.
@@ -251,7 +288,7 @@ personal calendar synchronization, or interest-based ranking.
 - The persistent group backend stores memberships, invitations,
   and individual availability intervals.
 - Persistent group frontend integration remains pending.
-- Personal calendar synchronization remains pending.
+- Personal calendar backend is implemented; frontend verification remains pending.
 - Interest-based group recommendation ranking is a separate
   team integration task.
 - Invitations are in-application records, not external emails.

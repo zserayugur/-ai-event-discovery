@@ -1349,3 +1349,66 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
   interest-based group recommendation ranking.
 - Observe the first automatic six-hour scheduled execution.
 - Verify a complete live execution of the seven-module runner.
+
+
+## December 22, 2026 - Elifnaz: Group Calendar, Matching and Image Reliability
+
+### Implemented features
+
+- Added the GroupEvent model and group_events table.
+- Implemented authenticated group event selection endpoints.
+- Implemented the combined personal calendar endpoint.
+- Preserved owner and membership authorization.
+- Added duplicate selection protection and calendar deduplication.
+- Extended persistent matching to include unknown end times.
+- Preserved strict matching through require_known_end.
+- Added group_time_status to matching responses.
+- Added one image retry before fallback.
+- Integrated shared image handling into map thumbnails.
+- Updated frontend cache versions.
+- Reviewed the existing rating implementation without changing
+  recommendation-engine behavior.
+
+### Real-data matching investigation
+
+The local database contained 501 upcoming Ankara events.
+Only 46 had positive stored durations, while 455 had identical
+start and end times.
+
+A two-person availability window on December 23, 2026,
+from 18:00 to 22:00 was evaluated.
+
+- Previous strict policy: 0 events.
+- Updated flexible policy: 8 possible events.
+- All eight matches had unknown end times and seat availability.
+- No source event records were modified.
+
+### Verification before main integration
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 808/808 passed |
+| Group SQLite regression | 232/232 passed |
+| Dedicated group calendar tests | 43/43 passed |
+| Previous PostgreSQL calendar integration | 238/238 passed |
+| Frontend unit tests | 36/36 passed |
+| JavaScript syntax checks | 25/25 passed |
+| Controlled browser image checks | 8/8 passed |
+| Python dependency check | Passed |
+| Root database safety check | Passed |
+
+Full SQLite regression duration: 318.38 seconds.
+Group regression duration: 147.24 seconds.
+
+Three existing FastAPI and Starlette deprecation warnings remain.
+Subset test counts overlap with the full regression suite.
+
+### Remaining integration verification
+
+- Integrate the latest main branch while preserving team changes.
+- Repeat regression tests after integration.
+- Verify the updated matching policy on PostgreSQL.
+- Verify group selection and personal calendar frontend flows.
+- Display unknown time and seat information clearly.
+- Confirm updated behavior on team members' environments.
+- Verify the first scheduled execution under the updated schedule.

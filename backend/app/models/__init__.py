@@ -10,6 +10,7 @@ from app.models.group import (
     GroupMember,
     GroupInvitation,
     GroupMemberAvailability,
+    GroupEvent,
 )
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "GroupMember",
     "GroupInvitation",
     "GroupMemberAvailability",
+    "GroupEvent",
     "Category",
     "Event",
     "Favorite",

@@ -175,3 +175,36 @@ class GroupMemberAvailability(Base):
         DateTime(timezone=True),
         default=_now,
     )
+
+
+class GroupEvent(Base):
+    """An event selected for a persistent group."""
+
+    __tablename__ = "group_events"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "group_id",
+            "event_id",
+            name="uq_group_event",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_now,
+    )

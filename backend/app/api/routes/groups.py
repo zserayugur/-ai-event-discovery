@@ -13,6 +13,8 @@ from app.api.deps import get_current_user
 from app.core.errors import ApiError
 from app.database import get_db
 from app.models import (
+    Event,
+    GroupEvent,
     Group,
     GroupMember,
     GroupInvitation,
@@ -940,6 +942,7 @@ def get_available_group_events(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     require_known_seats: bool = False,
+    require_known_end: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -964,9 +967,195 @@ def get_available_group_events(
         page=page,
         limit=limit,
         require_known_seats=require_known_seats,
-        allow_unknown_end=False,
+        allow_unknown_end=not require_known_end,
     )
 
     result["data"].update(availability)
 
     return result
+
+
+# --- Persistent group event selection ---
+
+
+class GroupEventRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: int = Field(gt=0, strict=True)
+
+
+def serialize_selected_group_event(
+    selection: GroupEvent,
+    event: Event,
+):
+    return {
+        "id": selection.id,
+        "group_id": selection.group_id,
+        "event_id": event.id,
+        "created_at": iso_datetime(selection.created_at),
+        "event": {
+            "id": event.id,
+            "title": event.title,
+            "description": event.description,
+            "category_id": event.category_id,
+            "category": (
+                event.category.name
+                if event.category else None
+            ),
+            "start_date": event.start_date.isoformat(),
+            "end_date": (
+                event.end_date.isoformat()
+                if event.end_date else None
+            ),
+            "price": (
+                float(event.price)
+                if event.price is not None else None
+            ),
+            "sold_out": event.sold_out,
+            "total_seats": event.total_seats,
+            "available_seats": event.available_seats,
+            "venue_id": event.venue_id,
+            "venue_name": (
+                event.venue.name
+                if event.venue else None
+            ),
+            "image_url": event.image_url,
+            "source": event.source,
+            "source_url": event.source_url,
+            "tags": [tag.name for tag in event.tags],
+        },
+    }
+
+
+@router.post("/{group_id}/events", status_code=201)
+def select_group_event(
+    group_id: int,
+    payload: GroupEventRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_owned_group(db, group_id, user.id)
+
+    try:
+        lock_group(db, group_id)
+        get_owned_group(db, group_id, user.id)
+
+        event = db.get(Event, payload.event_id)
+
+        if event is None:
+            raise ApiError(
+                404,
+                "EVENT_NOT_FOUND",
+                "Event not found.",
+            )
+
+        existing = db.scalar(
+            select(GroupEvent).where(
+                GroupEvent.group_id == group_id,
+                GroupEvent.event_id == payload.event_id,
+            )
+        )
+
+        if existing is not None:
+            raise ApiError(
+                409,
+                "GROUP_EVENT_ALREADY_SELECTED",
+                "This event is already selected for the group.",
+            )
+
+        selection = GroupEvent(
+            group_id=group_id,
+            event_id=payload.event_id,
+        )
+
+        db.add(selection)
+        db.flush()
+
+        result = serialize_selected_group_event(
+            selection,
+            event,
+        )
+
+        db.commit()
+
+    except (IntegrityError, OperationalError) as exc:
+        handle_write_conflict(db, exc)
+
+    return {"data": result}
+
+
+@router.get("/{group_id}/events")
+def list_selected_group_events(
+    group_id: int,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_member_group(db, group_id, user.id)
+
+    total = db.scalar(
+        select(func.count())
+        .select_from(GroupEvent)
+        .where(GroupEvent.group_id == group_id)
+    ) or 0
+
+    rows = db.execute(
+        select(GroupEvent, Event)
+        .join(Event, Event.id == GroupEvent.event_id)
+        .where(GroupEvent.group_id == group_id)
+        .order_by(Event.start_date, Event.id)
+        .offset((page - 1) * limit)
+        .limit(limit)
+    ).all()
+
+    return {
+        "data": [
+            serialize_selected_group_event(selection, event)
+            for selection, event in rows
+        ],
+        "pagination": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "total_pages": (total + limit - 1) // limit,
+        },
+    }
+
+
+@router.delete(
+    "/{group_id}/events/{event_id}",
+    status_code=204,
+)
+def remove_selected_group_event(
+    group_id: int,
+    event_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_owned_group(db, group_id, user.id)
+
+    try:
+        lock_group(db, group_id)
+        get_owned_group(db, group_id, user.id)
+
+        result = db.execute(
+            delete(GroupEvent).where(
+                GroupEvent.group_id == group_id,
+                GroupEvent.event_id == event_id,
+            )
+        )
+
+        if result.rowcount != 1:
+            raise ApiError(
+                404,
+                "GROUP_EVENT_NOT_FOUND",
+                "Selected group event not found.",
+            )
+
+        db.commit()
+
+    except (IntegrityError, OperationalError) as exc:
+        handle_write_conflict(db, exc)
+
+    return Response(status_code=204)
