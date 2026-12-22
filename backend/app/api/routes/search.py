@@ -51,6 +51,7 @@ def search_events(
     price_min: Decimal | None = Query(None, ge=0),
     price_max: Decimal | None = Query(None, ge=0),
     active_only: bool = False,
+    include_past: bool = False,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -97,12 +98,14 @@ def search_events(
             parsed_out.date_from, parsed_out.date_to = date_from, date_to
 
     stmt = select(Event)
-    if active_only:
+    if active_only or (not include_past and date_from is None and date_to is None):
+        # Tarih filtresi verilmediyse (ne active_only ne açık date_from/date_to)
+        # bitmiş etkinlikler listeye sızmasın (ör. "hamlet" araması geçmiş bir
+        # Hamlet seansını da getiriyordu). Çok günlük, hâlâ devam eden etkinlikler
+        # (end_date gelecekte) başlangıcı geçmiş olsa da listede kalır — active_only
+        # ile aynı tanım.
         now = now_local()
-        stmt = stmt.where(
-            (Event.end_date >= now)
-            | (Event.end_date.is_(None) & (Event.start_date >= now))
-        )
+        stmt = stmt.where((Event.end_date >= now) | (Event.end_date.is_(None) & (Event.start_date >= now)))
     if keyword_text:
         keyword_text = keyword_text.strip() or None
     if category_ids:
