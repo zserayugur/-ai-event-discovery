@@ -1,29 +1,45 @@
-# API Sözleşmesi (Taslak)
+# API Sözleşmesi
 
-> Bu doküman 1. hafta ortak görevi kapsamında hazırlanan bir **taslaktır**. Ekip
-> toplantısında gözden geçirilip onaylandıktan sonra nihai hale gelecektir. İlgili
-> veri modelleri için bkz. [db-schema.md](./db-schema.md).
+> 1. hafta ortak görevi olarak taslak halinde yazıldı, proje boyunca güncellendi.
+> **Son güncelleme (2026-12-22):** belge koddaki (`backend/app/api/routes/`) uçlarla
+> karşılaştırılıp koda uyduruldu; yapılmayan uçlar en alttaki "Yapılmayanlar"
+> bölümüne taşındı. Etkileşimli belge: backend çalışırken `http://127.0.0.1:8000/docs`.
+> İlgili veri modelleri için bkz. [db-schema.md](./db-schema.md).
 
 ## Genel Kurallar
 
 - Base URL: `/api`
 - Kimlik doğrulama gereken endpoint'ler `Authorization: Bearer <token>` header'ı bekler.
-- Başarılı yanıt formatı: `{ "data": ..., "meta": { ... } }`
-- Hata formatı: `{ "error": { "code": "...", "message": "..." } }`
-- Liste endpoint'leri sayfalama kullanır: `?page=1&limit=20`, yanıtta `meta.total`, `meta.page`, `meta.limit` döner.
+- Başarılı yanıt formatı: `{ "data": ... }`; sayfalı listelerde ek olarak `"meta": { ... }`.
+- Hata formatı: `{ "error": { "code": "...", "message": "..." } }`. Geçersiz istek
+  gövdesi/parametresi her uçta `422 VALIDATION_ERROR` döner.
+  - İstisna: `/events` uçlarının kendi hataları (404 bulunamadı, tarih kontrolü 422)
+    FastAPI'nin varsayılan biçimindedir: `{ "detail": "..." }`. Ortak istemci
+    (`frontend/js/api.js`) iki biçimi de okur.
+- Sayfalama: `?page=1&limit=20`. Yanıtta `meta.total`, `meta.page`, `meta.limit` döner.
+  - İstisna: `GET /events` sayfalamayı `pagination` alanında verir:
+    `{ "page", "limit", "total", "total_pages" }`.
+- Tarihler: etkinlik saatleri (`start_date`, `end_date`) Ankara yerel saatiyle ve saat
+  dilimi eki olmadan döner (`"2026-12-26T20:00:00"`). İstekte saat dilimli tarih
+  (örn. tarayıcının `toISOString()` çıktısı, `...Z`) gönderilebilir; sunucu Ankara
+  saatine çevirir (`app/core/timeutil.py`).
+- **Etkinlik özeti** (favori, öneri, arama, benzer etkinlik listelerindeki `event`):
+  `id`, `title`, `category: { id, name }`, `tags: []`, `start_date`, `price`, `sold_out`,
+  `rating`, `rating_count`, `image_url`, `source`,
+  `venue: { id, name, address, city, latitude, longitude } | null`.
 
 ## Elifnaz — Etkinlik Verisi ve Keşif
 
 | Method | Endpoint | Açıklama |
 |--------|----------|----------|
-| GET | `/events` | Etkinlikleri listeler. Query: `category`, `city`, `date_from`, `date_to`, `price_min`, `price_max`, `venue_id`, `page`, `limit` |
-| GET | `/events/:id` | Etkinlik detayı |
+| GET | `/events` | Ankara'daki yaklaşan etkinlikleri listeler (demo kayıtları ve kaynağı belirsiz kayıtlar hariç), `start_date`'e göre sıralı. Query: `search` (başlıkta arar), `category` (kategori **adı**), `city`, `include_past` (varsayılan `false`), `page`, `limit` (varsayılan 10, en çok 100). Her öğe etkinlik özetinden farklı olarak `category`'yi düz ad olarak verir ve `description`, `end_date`, `venue_id` içerir. Tarih, fiyat ve mekân filtreleri için `/search` kullanılır |
+| GET | `/events/:id` | Etkinlik detayı: liste alanlarına ek olarak `source_url` (bilet linki). Yoksa `404` |
 | POST | `/events` | Etkinlik ekle → `201`. **Sadece yönetici** (`is_admin`). Girişsiz `401 UNAUTHORIZED`, yönetici değilse `403 FORBIDDEN` |
 | PATCH | `/events/:id` | Etkinliği güncelle (gönderilen alanlar). **Sadece yönetici**, hatalar `POST` ile aynı |
 | DELETE | `/events/:id` | Etkinliği sil → `204`. **Sadece yönetici**, hatalar `POST` ile aynı |
-| GET | `/categories` | Kategori listesi |
-| GET | `/venues` | Mekân listesi |
-| GET | `/venues/:id` | Mekân detayı |
+| GET | `/categories` | Kategori listesi: `[{ id, name }]`, ada göre sıralı |
+
+Mekân bilgisi ayrı uçtan değil, her etkinliğin `venue` alanından gelir.
 
 ## Seray — Kullanıcı ve Kişiselleştirme
 
@@ -44,25 +60,36 @@ Yeni uçlarda kullanmak için: `dependencies=[Depends(require_admin)]` (`app/api
 | POST | `/auth/logout` | Çıkış → `204` |
 | GET | `/users/me` | Profil bilgisi (`onboarding_done` ve `is_admin` dahil) |
 | PUT | `/users/me` | Profil güncelleme. Body: `name`, `district` |
-| GET | `/users/me/interests` | İlgi alanlarını getirir: `{ categories: [{ id, name, weight }] }` |
-| PUT | `/users/me/interests` | İlgi alanlarını günceller (cold start ekranı). Body: `category_ids: []` → `onboarding_done = true` olur |
-| GET | `/users/me/favorites` | Favori etkinlikler (Elifnaz'ın event özet formatıyla, sayfalı) |
-| POST | `/users/me/favorites/:eventId` | Favoriye ekle → `201` |
+| GET | `/users/me/interests` | İlgi alanlarını getirir: `data` doğrudan liste, `[{ id, name, weight }]`, ağırlığa göre sıralı |
+| PUT | `/users/me/interests` | İlgi alanlarını günceller (cold start ekranı). Body: `category_ids: []` (en az bir) → `onboarding_done = true` olur, güncel liste döner. Hata: `422 UNKNOWN_CATEGORY` |
+| GET | `/users/me/favorites` | Favori etkinlikler (etkinlik özeti listesi, sayfalı: `meta`), en son eklenen üstte. Query: `page`, `limit` (varsayılan 20) |
+| POST | `/users/me/favorites/:eventId` | Favoriye ekle → `201`, `{ event_id, favorite: true }`. Zaten favoriyse hata vermez. Hata: `404 EVENT_NOT_FOUND` |
 | DELETE | `/users/me/favorites/:eventId` | Favoriden çıkar → `204` |
-| POST | `/events/:id/rating` | Etkinliği puanla. Body: `rating: 1-5` |
+| POST | `/events/:id/rating` | Etkinliği puanla (tekrar puanlamak öncekini değiştirir). Body: `rating: 1-5` → `{ event_id, rating }`. Hata: `404 EVENT_NOT_FOUND` |
 | GET | `/users/me/ratings` | Puanlanan etkinlikler (profil sayfası), en son puanlanan üstte. Her öğe: `{ event, rating, rated_at }` |
-| POST | `/interactions` | Örtük geri bildirim. Body: `event_id`, `type` (`view`, `click`, `dismiss`, `ticket_click`) → `202` |
-| GET | `/recommendations` | "Senin için önerilenler". Query: `limit`. Her öğe: `{ event, score, reason }`. Hibrit öneri: içerik tabanlı (ilgi alanı + favori/puan/tıklama kategorileri) + kullanıcı tabanlı iş birlikçi filtreleme (`app/services/collaborative.py`, `reason: "Benzer zevkteki kullanıcılar beğendi"`). Yapay zeka katmanı (`app/services/embeddings.py`): kullanıcının beğendiği etkinliklerin çok dilli dil modeliyle çıkarılan anlam vektörlerinden bir zevk profili kurulur, adaylar bu profile benzerlikle de puanlanır (`reason: "Beğendiğin “X” etkinliğine benziyor"`). Giriş yapılmamışsa veya hiç sinyal yoksa popüler ve yakın tarihli etkinlikler döner (cold start) |
+| POST | `/interactions` | Örtük geri bildirim. Body: `event_id`, `type` (`view`, `click`, `dismiss`, `ticket_click`) → `202`, gövdesiz. `dismiss` verilen etkinlik bir daha önerilmez |
+| GET | `/recommendations` | "Senin için önerilenler". Giriş isteğe bağlı. Query: `limit` (varsayılan 20, en çok 50). Her öğe: `{ event, score, reason }`. Hibrit öneri: içerik tabanlı (ilgi alanı + favori/puan/tıklama kategorileri) + kullanıcı tabanlı iş birlikçi filtreleme (`app/services/collaborative.py`, `reason: "Benzer zevkteki kullanıcılar beğendi"`). Yapay zeka katmanı (`app/services/embeddings.py`): kullanıcının beğendiği etkinliklerin çok dilli dil modeliyle çıkarılan anlam vektörlerinden bir zevk profili kurulur, adaylar bu profile benzerlikle de puanlanır (`reason: "Beğendiğin “X” etkinliğine benziyor"`). Giriş yapılmamışsa veya hiç sinyal yoksa popüler ve yakın tarihli etkinlikler döner (cold start) |
 
 ## İrem — Akıllı Arama ve Etkileşim
 
 | Method | Endpoint | Açıklama |
 |--------|----------|----------|
-| GET | `/search` | Anahtar kelime + filtre (`category_id`, `date_from`, `date_to`, `price_min`, `price_max`, `page`, `limit`) bazlı arama. `q` ayrıca doğal dil olarak okunur (örn. "bu hafta sonu ucuz bir konser"); kural tabanlı ayrıştırıcı (`app/services/query_parser.py`) buradan filtre çıkarır. Açık query parametreleri her zaman önceliklidir. Filtrelerden sonra kalan serbest metin anlam vektörleriyle de eşlenir: kelimesi geçmeyen ama anlamca yakın etkinlikler de döner, sonuçlar alakaya göre sıralanır. Yanıt: sayfalı `events` listesi + `meta.parsed_filters` (doğal dilden anlaşılan filtreler, şeffaflık için) + `meta.ranking` (`"semantic"` alaka sırası, `"keyword"` anlam katmanı kapalıyken kelime eşleşmesi ve tarih sırası, serbest metin yoksa `null`) |
+| GET | `/search` | Anahtar kelime + filtre (`category_id`, `date_from`, `date_to`, `price_min`, `price_max`, `active_only`, `page`, `limit`) bazlı arama. `/events`'ten farklı olarak geçmiş etkinlikleri de kapsar; yalnızca bitmemiş etkinlikler için `active_only=true` veya `date_from` verilir. `q` ayrıca doğal dil olarak okunur (örn. "bu hafta sonu ucuz bir konser"); kural tabanlı ayrıştırıcı (`app/services/query_parser.py`) buradan filtre çıkarır. Açık query parametreleri her zaman önceliklidir. Filtrelerden sonra kalan serbest metin anlam vektörleriyle de eşlenir: kelimesi geçmeyen ama anlamca yakın etkinlikler de döner, sonuçlar alakaya göre sıralanır. Yanıt: sayfalı `events` listesi + `meta.parsed_filters` (doğal dilden anlaşılan filtreler, şeffaflık için) + `meta.ranking` (`"semantic"` alaka sırası, `"keyword"` anlam katmanı kapalıyken kelime eşleşmesi ve tarih sırası, serbest metin yoksa `null`) |
 | GET | `/events/:id/similar` | Benzer etkinlikler ("bunu sevenler şunu da sevdi"). İş birlikçi filtreleme (`app/services/similarity.py`): etkinliği favorileyen/yüksek puanlayan/bilet linkine tıklayan kullanıcıların beğendiği diğer etkinlikler sıralanır. Anlam katmanı açıkken içerik benzerliği de puana katılır (`reason: "Konusu ve tarzı benziyor"`); aynı gösterinin başka seansları listelenmez. Anlam katmanı kapalıyken sinyal yoksa (cold start) aynı kategorideki en yakın tarihli etkinliklere düşülür. Query: `limit` |
-| GET | `/notifications` | Kullanıcının bildirimleri |
-| POST | `/notifications/subscribe` | Belirli bir etkinlik/kategori için hatırlatma talebi. Body: `event_id` veya `category_id`, `remind_before` |
-| PUT | `/notifications/:id/read` | Bildirimi okundu işaretle |
+
+## Diğer
+
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| GET | `/health` | Sağlık kontrolü → `{ "data": { "status": "ok" } }` |
+
+## Yapılmayanlar
+
+İlk taslakta planlanan ama proje süresince yapılmayan uçlar (kodda yoktur):
+
+- `GET /venues`, `GET /venues/:id`: mekân bilgisi etkinliklerin `venue` alanında geldiği için gerek kalmadı.
+- `GET /events` için `date_from`, `date_to`, `price_min`, `price_max`, `venue_id` filtreleri: bu filtreler `/search`'te var.
+- Bildirimler: `GET /notifications`, `POST /notifications/subscribe`, `PUT /notifications/:id/read`.
 
 ## Açık Sorular
 
