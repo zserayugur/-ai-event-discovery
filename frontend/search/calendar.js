@@ -1,4 +1,6 @@
-/* Takvim görünümü (İrem): /api/search üzerinden ay bazlı etkinlikleri çeker. */
+/* Takvim görünümü (İrem): /api/search üzerinden ay bazlı etkinlikleri çeker.
+   "Benim takvimim" modu /users/me/favorites'i çekip ay/kategori/arama'ya göre
+   istemci tarafında süzer (uç nokta tarih filtresi desteklemiyor). */
 (function () {
   // Kategori renkleri harita sayfasıyla aynı (css/rota-theme.css)
   const CATEGORY_COLORS = {
@@ -25,6 +27,7 @@
     categoryId: null,
     categories: [],
     q: "",
+    mode: "all",             // "all" (tüm etkinlikler) | "mine" (benim takvimim: favoriler)
     eventsByDay: {},         // "YYYY-MM-DD" -> [event, ...]
   };
 
@@ -34,8 +37,12 @@
     return [start, end];
   }
 
-  async function loadMonth() {
-    const [start, end] = monthBounds(state.view);
+  function addToDay(e) {
+    const key = dateKey(new Date(e.start_date));
+    (state.eventsByDay[key] = state.eventsByDay[key] || []).push(e);
+  }
+
+  async function loadMonthAll(start, end) {
     const baseParams = {
       limit: "100",
       date_from: start.toISOString(),
@@ -44,25 +51,63 @@
     if (state.categoryId !== null) baseParams.category_id = String(state.categoryId);
     if (state.q) baseParams.q = state.q;
 
+    // Yoğun aylarda (100'den fazla etkinlik) tek istek yetmiyor; ayın
+    // tamamı gelene kadar sayfa sayfa çekiyoruz (bkz. meta.total).
+    let page = 1;
+    let total = Infinity;
+    const all = [];
+    while (all.length < total) {
+      const params = new URLSearchParams({ ...baseParams, page: String(page) });
+      const res = await Api.get("/search?" + params.toString());
+      total = res.meta.total;
+      if (res.data.length === 0) break;
+      all.push(...res.data);
+      page += 1;
+    }
+    all.forEach(addToDay);
+  }
+
+  async function loadMonthMine(start, end) {
+    // /users/me/favorites tarih/kategori/kelime filtresi desteklemiyor;
+    // favorilerin tamamını çekip ay/kategori/arama'ya göre burada süzüyoruz.
+    // Favori sayısı normalde az olduğundan bu, /search'teki sayfalama kadar
+    // maliyetli değil.
+    let page = 1;
+    let total = Infinity;
+    const all = [];
+    while (all.length < total) {
+      const res = await Api.get(`/users/me/favorites?page=${page}&limit=100`);
+      total = res.meta.total;
+      if (res.data.length === 0) break;
+      all.push(...res.data);
+      page += 1;
+    }
+    const q = state.q.toLocaleLowerCase("tr-TR");
+    all
+      .filter((e) => {
+        const d = new Date(e.start_date);
+        if (d < start || d > end) return false;
+        if (state.categoryId !== null && e.category.id !== state.categoryId) return false;
+        if (q && !e.title.toLocaleLowerCase("tr-TR").includes(q)) return false;
+        return true;
+      })
+      .forEach(addToDay);
+  }
+
+  async function loadMonth() {
+    const [start, end] = monthBounds(state.view);
     state.eventsByDay = {};
+
+    if (state.mode === "mine" && !Api.isLoggedIn()) {
+      return; // refresh() sonrasında renderDayPanel giriş mesajını gösterir
+    }
+
     try {
-      // Yoğun aylarda (100'den fazla etkinlik) tek istek yetmiyor; ayın
-      // tamamı gelene kadar sayfa sayfa çekiyoruz (bkz. meta.total).
-      let page = 1;
-      let total = Infinity;
-      const all = [];
-      while (all.length < total) {
-        const params = new URLSearchParams({ ...baseParams, page: String(page) });
-        const res = await Api.get("/search?" + params.toString());
-        total = res.meta.total;
-        if (res.data.length === 0) break;
-        all.push(...res.data);
-        page += 1;
+      if (state.mode === "mine") {
+        await loadMonthMine(start, end);
+      } else {
+        await loadMonthAll(start, end);
       }
-      all.forEach((e) => {
-        const key = dateKey(new Date(e.start_date));
-        (state.eventsByDay[key] = state.eventsByDay[key] || []).push(e);
-      });
     } catch (err) {
       document.getElementById("dayTitle").textContent = "Etkinlikler yüklenemedi.";
     }
@@ -117,6 +162,11 @@
   function renderDayPanel() {
     const title = document.getElementById("dayTitle");
     const list = document.getElementById("dayList");
+    if (state.mode === "mine" && !Api.isLoggedIn()) {
+      title.textContent = "Benim takvimim";
+      list.innerHTML = '<li class="empty">Takvimini görmek için <a href="../user/login.html">giriş yap</a>.</li>';
+      return;
+    }
     if (!state.selectedKey) {
       title.textContent = "Bir gün seçin";
       list.innerHTML = "";
@@ -190,6 +240,16 @@
     state.selectedKey = dateKey(new Date());
     refresh();
   };
+
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    document.getElementById("viewModeAllBtn").setAttribute("aria-pressed", String(mode === "all"));
+    document.getElementById("viewModeMineBtn").setAttribute("aria-pressed", String(mode === "mine"));
+    refresh();
+  }
+  document.getElementById("viewModeAllBtn").onclick = () => setMode("all");
+  document.getElementById("viewModeMineBtn").onclick = () => setMode("mine");
 
   let searchTimer;
   document.getElementById("q").addEventListener("input", (e) => {
