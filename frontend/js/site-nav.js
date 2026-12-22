@@ -33,6 +33,7 @@
     // Liste sayfası menüde yok: ana sayfa aynı işi görüyor, listeye ana sayfadaki "Tümünü gör" ile gidilir.
     const links = [
         ["index.html", "Ana sayfa"],
+        ["index.html#eventsSection", "Etkinlikler"],
         ["search/map.html", "Harita"],
         ["search/calendar.html", "Takvim"],
     ];
@@ -53,7 +54,10 @@
         if (extraClass) {
             a.className = extraClass;
         }
-        if (samePage(path)) {
+        // "#" içeren bağlantılar bir sayfa değil, o sayfadaki bir bölüm (ör. "Etkinlikler"
+        // ana sayfadaki etkinlik bölümüne iner); "Ana sayfa" ile birlikte ikisi birden
+        // kalın görünmesin diye bunlar "mevcut sayfa" sayılmaz.
+        if (!path.includes("#") && samePage(path)) {
             a.setAttribute("aria-current", "page");
         }
         return a;

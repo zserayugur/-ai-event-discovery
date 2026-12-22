@@ -316,6 +316,12 @@
     transform: scale(1.12);
 }
 
+.rating-hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ink-2);
+}
+
 /* Profil sayfası */
 .profile-grid {
     display: grid;

@@ -16,6 +16,19 @@
   const catName = (e) => (e.category && typeof e.category === "object" ? e.category.name : e.category) || "";
   const catColor = (name) => cssVar(CATEGORY_COLOR_VARS[String(name || "").toLocaleLowerCase("tr-TR")] || "--c-default") || "#64616E";
   const titleCase = (s) => (s ? s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) : "");
+  // Kartlarda uzun açıklamanın tamamı yerine tek cümlesi gösterilir (detay
+  // sayfası/önizleme panelleri hâlâ tam açıklamayı gösteriyor, bkz. detail.js/map.js).
+  function oneSentence(text, maxLen) {
+    maxLen = maxLen || 160;
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    if (!t) return "";
+    const match = t.match(/^.+?[.!?](?=\s|$)/);
+    let sentence = match ? match[0] : t;
+    if (sentence.length > maxLen) {
+      sentence = sentence.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
+    }
+    return sentence;
+  }
   const hasCoords = (v) => !!v && v.latitude != null && v.longitude != null && !isNaN(v.latitude) && !isNaN(v.longitude);
   const isDemo = (e) => String(e.source || "").toLowerCase() === "demo";
 
@@ -99,5 +112,5 @@
     return box;
   }
 
-  window.EventUI = { el, icon, catName, catColor, titleCase, hasCoords, isDemo, priceInfo, timeOf, dayLabel, dateLabel, districtName, thumb };
+  window.EventUI = { el, icon, catName, catColor, titleCase, oneSentence, hasCoords, isDemo, priceInfo, timeOf, dayLabel, dateLabel, districtName, thumb };
 })();

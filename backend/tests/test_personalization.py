@@ -81,6 +81,7 @@ def test_rating_create_and_update(client, seed, auth):
 def test_interactions(client, seed, auth):
     e1 = seed["events"][0]
     assert client.post("/api/interactions", json={"event_id": e1, "type": "click"}, headers=auth).status_code == 202
+    assert client.post("/api/interactions", json={"event_id": e1, "type": "attended"}, headers=auth).status_code == 202
     assert client.post("/api/interactions", json={"event_id": e1, "type": "hack"}, headers=auth).status_code == 422
     assert client.post("/api/interactions", json={"event_id": e1, "type": "view"}).status_code == 401
 
