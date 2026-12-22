@@ -81,7 +81,8 @@ for multiple participants and discover suitable Ankara events.
 - Supports up to 30 availability intervals per participant.
 - Calculates common availability across all participants.
 - Supports multiple disjoint common availability windows.
-- Matches events that fit completely within a common interval.
+- Matches events that fit completely within a common interval; events without a
+  known end time are matched by their start time.
 - Excludes sold-out events and insufficient known seat capacity.
 - Supports optional filtering for sufficient known seats.
 - Provides paginated results and event detail navigation.
@@ -120,6 +121,19 @@ and 14 authenticated API endpoints.
 
 The existing manual group planner remains supported.
 
+The manual and persistent group endpoints share the event matching
+implementation but use different duration policies.
+
+- Manual planning permits unknown or invalid event end times
+  when the event start falls inside a common availability window.
+- Persistent group planning requires a valid positive event duration
+  and complete containment within a common availability window.
+- Both policies preserve seat filtering, Ankara visibility rules,
+  stable ordering and pagination.
+- Unknown duration does not establish complete event availability.
+- This distinction preserves the existing endpoint behaviors;
+  final team agreement on a unified policy remains pending.
+
 Persistent group frontend integration and personal calendar
 synchronization remain pending team integration tasks.
 
@@ -132,19 +146,20 @@ Latest verification: December 22, 2026.
 
 | Test scope | Result |
 | --- | --- |
-| Full SQLite backend regression | 758/758 passed |
+| Full SQLite backend regression | 763/763 passed |
 | Dedicated persistent group tests | 53/53 passed |
 | Dedicated persistent availability tests | 38/38 passed |
 | Invitation version security tests | 16/16 passed |
-| Related SQLite group regression | 182/182 passed |
-| Related PostgreSQL group regression | 182/182 passed |
+| Related SQLite group regression | 187/187 passed |
+| Related PostgreSQL group regression | 187/187 passed |
 | Previous selected PostgreSQL regression | 296/296 passed |
 | PostgreSQL schema upgrade checks | 8/8 passed |
 | Test database configuration safety checks | 20/20 passed |
 | Turkish normalization diagnostic checks | 22/22 passed |
 
-- Full SQLite regression duration: 318.45 seconds.
-- Related PostgreSQL group regression duration: 89.43 seconds.
+- Full SQLite regression duration: 213.35 seconds.
+- Related SQLite group regression duration: 119.10 seconds.
+- Related PostgreSQL group regression duration: 104.24 seconds.
 - Failed tests in the latest regression runs: 0.
 - Python syntax and dependency checks passed.
 - Three existing FastAPI and Starlette deprecation warnings remain.

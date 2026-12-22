@@ -964,6 +964,7 @@ def get_available_group_events(
         page=page,
         limit=limit,
         require_known_seats=require_known_seats,
+        allow_unknown_end=False,
     )
 
     result["data"].update(availability)

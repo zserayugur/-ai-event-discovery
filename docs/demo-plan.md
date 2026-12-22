@@ -70,6 +70,11 @@
 **5. Persistent groups and registered friend availability**
 
 - Explain the difference between manual and persistent group planning.
+- Explain that manual planning permits start-only matching when the
+  event end is unknown or invalid.
+- Explain that persistent groups require complete event containment
+  and a valid positive event duration.
+- Clarify that final team agreement on a unified policy is pending.
 - Explain persistent group creation using registered user accounts.
 - Demonstrate creating a group with the authenticated owner account.
 - Invite another registered user using their email address.
@@ -100,8 +105,9 @@
 - Explain invitation version validation and stale response protection.
 - Present the 16 additional invitation security tests.
 - Present the 91 newly added automated tests.
-- Present the full SQLite regression result: 758/758 passed.
-- Present the related PostgreSQL group regression: 182/182 passed.
+- Present the full SQLite regression result: 763/763 passed.
+- Present the related SQLite group regression: 187/187 passed.
+- Present the related PostgreSQL group regression: 187/187 passed.
 - Mention the previous selected PostgreSQL regression: 296/296 passed.
 - Mention the PostgreSQL schema upgrade result: 8/8 passed.
 - Clarify that subset test results overlap with regression coverage.
@@ -241,17 +247,18 @@ geçmek mümkün.
 
 Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 758/758 passed.
+- Full SQLite backend regression: 763/763 passed.
 - Dedicated persistent group tests: 53/53 passed.
 - Dedicated persistent availability tests: 38/38 passed.
-- Related SQLite group regression: 182/182 passed.
-- Related PostgreSQL group regression: 182/182 passed.
+- Related SQLite group regression: 187/187 passed.
+- Related PostgreSQL group regression: 187/187 passed.
 - Previous selected PostgreSQL regression: 296/296 passed.
 - PostgreSQL schema upgrade verification: 8/8 passed.
 - No failures in the latest regression runs.
 - Three existing FastAPI and Starlette deprecation warnings remain.
-- Full SQLite regression duration: 318.45 seconds.
-- Related PostgreSQL group regression duration: 89.43 seconds.
+- Full SQLite regression duration: 213.35 seconds.
+- Related SQLite group regression duration: 119.10 seconds.
+- Related PostgreSQL group regression duration: 104.24 seconds.
 
 The 91 new tests are included in the full SQLite regression.
 Subset results must not be added together as unique test counts.

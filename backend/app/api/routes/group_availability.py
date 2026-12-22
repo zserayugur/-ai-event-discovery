@@ -153,6 +153,8 @@ def match_group_events(
     page: int,
     limit: int,
     require_known_seats: bool,
+    *,
+    allow_unknown_end: bool = False,
 ):
     common_intervals = [
         {
@@ -192,13 +194,34 @@ def match_group_events(
             for start, end in common
         ]).cte("availability_windows")
 
+        # Kaynak siteler çoğu etkinlikte bitiş saati vermiyor; bitiş boş ya da
+        # başlangıçla aynı kaydediliyor. Bunlarda yalnızca başlangıç saatine bakılır.
+        end_unknown = or_(
+            Event.end_date.is_(None),
+            Event.end_date <= Event.start_date,
+        )
+
+        # Manual planning permits unknown event durations.
+        # Persistent groups require a valid complete duration.
+        if allow_unknown_end:
+            end_matches_window = or_(
+                end_unknown,
+                Event.end_date <= availability.c.window_end,
+            )
+        else:
+            end_matches_window = and_(
+                Event.end_date.is_not(None),
+                Event.end_date > Event.start_date,
+                Event.end_date <= availability.c.window_end,
+            )
+
         matching_window = (
             select(1)
             .select_from(availability)
             .where(
                 Event.start_date >= availability.c.window_start,
                 Event.start_date < availability.c.window_end,
-                Event.end_date <= availability.c.window_end,
+                end_matches_window,
             )
             .correlate(Event)
             .exists()
@@ -206,8 +229,6 @@ def match_group_events(
 
         query = build_discovery_query(db).filter(
             Event.start_date >= now,
-            Event.end_date.is_not(None),
-            Event.end_date > Event.start_date,
             Event.sold_out.is_(False),
             matching_window,
         )
@@ -328,4 +349,5 @@ def find_group_events(
         page=page,
         limit=limit,
         require_known_seats=require_known_seats,
+        allow_unknown_end=True,
     )

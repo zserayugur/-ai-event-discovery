@@ -1272,3 +1272,80 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Local execution depends on power and session conditions.
 - Final browser verification, report, presentation and
   pull request integration remain pending.
+
+## December 22, 2026 - Elifnaz: Team Integration and Regression Verification
+
+**Development branch:** feature/persistent-groups
+
+**Integration preparation**
+
+- Scheduler documentation was committed and pushed in 56036f1.
+- Reviewed incoming main branch changes through eacb9bf.
+- Created a backup branch before integration.
+- Completed a merge simulation without conflicts.
+- Integrated main using a pending non-fast-forward merge.
+- Preserved incoming manual group planner frontend changes.
+
+**Matching behavior integration**
+
+- Identified different event duration requirements between
+  manual planning and persistent group planning.
+- Preserved the incoming manual planner start-only fallback
+  for events with unknown or invalid end times.
+- Preserved strict full-duration matching for persistent groups.
+- Added the keyword-only allow_unknown_end option to the
+  shared event matching implementation.
+- Enabled this option for the manual endpoint and disabled
+  it for the persistent group endpoint.
+- Preserved seat filtering, event visibility, pagination
+  and stable ordering.
+- Final team agreement on a unified duration policy remains pending.
+
+**Test environment verification**
+
+- The initial custom SQLite test path was rejected by the
+  existing test database safety configuration.
+- Retained the original conftest.py safety restrictions.
+- Used the approved backend/test.db SQLite test database.
+- Verified the isolated local PostgreSQL event_discovery_test database.
+- Verified that the existing root test.db SHA-256 hash was unchanged.
+- Development database hash verification was unavailable
+  because the file was locked by another process.
+
+**Integration regression results**
+
+| Verification | Result | Duration |
+|---|---|---|
+| SQLite group integration | 187/187 passed | 119.10 seconds |
+| PostgreSQL group integration | 187/187 passed | 104.24 seconds |
+| Full SQLite backend regression | 763/763 passed | 213.35 seconds |
+| Python dependency validation | Passed | - |
+| Whitespace validation | Passed | - |
+| Root database preservation | Passed | - |
+| Pending merge preservation | Passed | - |
+
+- Dedicated persistent group tests: 53.
+- Dedicated persistent availability tests: 38.
+- Manual availability calculation tests: 26.
+- Manual availability API tests: 20.
+- Manual event matching tests: 50.
+- Five incoming manual event matching cases increased
+  the related regression count from 182 to 187.
+- The full backend regression count increased from 758 to 763.
+- No automated test failures were reported.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Subset regression results overlap with full-suite coverage.
+- Full-project PostgreSQL compatibility is not claimed.
+
+**Remaining delivery tasks**
+
+- Review and stage integration documentation.
+- Complete the integration merge commit and push.
+- Perform final browser verification.
+- Complete final report and presentation updates.
+- Create the pending pull request and verify CI.
+- Verify persistent group frontend integration.
+- Coordinate personal calendar synchronization and
+  interest-based group recommendation ranking.
+- Observe the first automatic six-hour scheduled execution.
+- Verify a complete live execution of the seven-module runner.

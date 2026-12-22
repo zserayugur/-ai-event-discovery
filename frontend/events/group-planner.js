@@ -234,7 +234,7 @@
 
         const add = button(
             "+ M\u00fcsaitlik aral\u0131\u011f\u0131 ekle",
-            "gp-button gp-secondary gp-add-interval",
+            "btn secondary gp-add-interval",
             () => {
                 addInterval(card);
                 clearError();
@@ -361,11 +361,6 @@
         timeStyle: "short"
     });
 
-    const priceFormatter = new Intl.NumberFormat("tr-TR", {
-        style: "currency",
-        currency: "TRY"
-    });
-
     function formatDate(value) {
         if (!value) return "Tarih bilinmiyor";
 
@@ -382,20 +377,21 @@
             : "Tarih bilinmiyor";
     }
 
-    function formatPrice(value) {
-        if (value === null || value === undefined || value === "") {
-            return "Fiyat bilinmiyor";
-        }
+    function formatDuration(minutes) {
+        const total = Math.round(Number(minutes) || 0);
+        const hours = Math.floor(total / 60);
+        const rest = total % 60;
 
-        const price = Number(value);
+        return [
+            hours ? hours + " saat" : "",
+            rest || !hours ? rest + " dakika" : ""
+        ].filter(Boolean).join(" ");
+    }
 
-        if (!Number.isFinite(price) || price < 0) {
-            return "Fiyat bilinmiyor";
-        }
-
-        return price === 0
-            ? "\u00dccretsiz"
-            : priceFormatter.format(price);
+    // Kaynak siteler çoğu etkinlikte bitiş saati vermiyor: boş ya da başlangıçla aynı
+    function hasKnownEnd(event) {
+        return Boolean(event.end_date) &&
+            Date.parse(event.end_date) > Date.parse(event.start_date);
     }
 
     function resetResults() {
@@ -422,108 +418,39 @@
         updateControls();
     }
 
+    // Liste ve profil sayfalarıyla aynı kart (../user/event-card.js)
     function createEventCard(event) {
-        const card = element("article", "gp-event-card");
+        const card = UserCards.create(event);
 
-        const image = window.EventImages.create(
-            event.image_url,
-            {
-                alt: event.title || "Etkinlik",
-                width: 400,
-                height: 220
-            }
-        );
-
-        if (image) {
-            card.append(image);
-        }
-
-        card.append(
-            element(
-                "h3",
-                "",
-                event.title || "Etkinlik"
-            )
-        );
-
-        if (event.category) {
-            card.append(
-                element("p", "gp-muted", event.category)
-            );
-        }
-
-        card.append(
+        card.body.insertBefore(
             element(
                 "p",
-                "",
-                formatDate(event.start_date)
-                + " - "
-                + formatDate(event.end_date)
-            )
+                "gp-card-note",
+                hasKnownEnd(event)
+                    ? "Bitiş: " + formatDate(event.end_date)
+                    : "Bitiş saati bilinmiyor"
+            ),
+            card.actions
         );
 
-        card.append(
+        const enoughSeats = event.group_seat_status === "sufficient";
+
+        card.body.insertBefore(
             element(
                 "p",
-                "gp-muted",
-                event.venue && event.venue.name
-                    ? event.venue.name
-                    : "Mek\u00e2n bilgisi bilinmiyor"
-            )
+                enoughSeats ? "gp-card-note gp-seat-sufficient" : "gp-card-note",
+                enoughSeats
+                    ? event.required_seats + " kişi için yeterli koltuk var"
+                    : "Koltuk bilgisi yok"
+            ),
+            card.actions
         );
 
-        card.append(
-            element("strong", "", formatPrice(event.price))
-        );
+        const link = element("a", "detail-link", "Detay →");
+        link.href = UserCards.detailUrl(event);
+        card.actions.append(link);
 
-        if (window.EventTags &&
-            typeof EventTags.append === "function") {
-            // Tags can be integrated after verifying the helper signature.
-        }
-
-        if (event.group_seat_status === "sufficient") {
-            card.append(
-                element(
-                    "p",
-                    "gp-seat-sufficient",
-                    "Kay\u0131tl\u0131 verilere g\u00f6re "
-                    + event.required_seats
-                    + " ki\u015fi i\u00e7in yeterli koltuk var."
-                )
-            );
-        } else {
-            card.append(
-                element(
-                    "p",
-                    "gp-seat-unknown",
-                    "Grup i\u00e7in yeterli koltuk olup olmad\u0131\u011f\u0131 bilinmiyor."
-                )
-            );
-        }
-
-        if (
-            window.EventSeats &&
-            typeof EventSeats.create === "function"
-        ) {
-            const seats = EventSeats.create(event);
-
-            if (seats instanceof Node) {
-                card.append(seats);
-            }
-        }
-
-        const link = element(
-            "a",
-            "gp-button gp-secondary",
-            "Etkinli\u011fi incele"
-        );
-
-        link.href = "detail.html?id="
-            + encodeURIComponent(event.id);
-
-        card.append(link);
-
-        return card;
+        return card.element;
     }
 
     function renderSummary(data) {
@@ -542,8 +469,7 @@
                 "p",
                 "",
                 "Toplam ortak m\u00fcsaitlik: "
-                + data.total_common_minutes
-                + " dakika"
+                + formatDuration(data.total_common_minutes)
             )
         );
 
@@ -576,7 +502,7 @@
                 element(
                     "span",
                     "gp-muted",
-                    interval.duration_minutes + " dakika"
+                    formatDuration(interval.duration_minutes)
                 )
             );
 
@@ -635,7 +561,7 @@
                 eventList.append(
                     element(
                         "p",
-                        "gp-empty",
+                        "empty gp-no-events",
                         data.has_common_availability
                             ? "Ortak saatlerinize uygun etkinlik bulunamad\u0131."
                             : "Etkinlik bulmak i\u00e7in m\u00fcsaitlik saatlerini yeniden d\u00fczenleyin."

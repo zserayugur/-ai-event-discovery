@@ -210,10 +210,11 @@ the total duration is zero, and `has_common_availability` is false.
 
 - Existing Ankara event discovery visibility rules are preserved.
 - Only events that have not started are considered.
-- An event must fit completely inside at least one common interval.
+- An event with a known end time must fit completely inside at least one common interval.
 - Event start must be before the common interval end.
 - Event end may equal the common interval end.
-- Missing or invalid event end times are excluded.
+- When the end time is missing or not after the start time, it is treated as unknown
+  and only the event start must fall inside a common interval.
 - Sold-out events are excluded.
 - Events with known insufficient available seats are excluded.
 - Events with a valid positive total capacity below the group size are excluded, even when available seats are unknown.
@@ -293,7 +294,7 @@ Use the same JSON request body shown above.
 - Seat availability reflects the latest stored source information.
 - Sufficient seat counts do not guarantee adjacent seats or reservations.
 - Group availability and event matching have been verified on SQLite and PostgreSQL.
-- All 91 dedicated group availability, API, and event matching tests passed on PostgreSQL.
+- All 96 dedicated group availability, API, and event matching tests passed on PostgreSQL.
 - Maximum-size requests were verified on both database engines.
 
 ### Persistent groups and registered friend availability
@@ -539,6 +540,19 @@ Example:
 
 The endpoint reuses the existing group event matching implementation.
 
+The manual and persistent group endpoints share the event matching
+implementation but use different duration policies.
+
+- Manual planning permits unknown or invalid event end times
+  when the event start falls inside a common availability window.
+- Persistent group planning requires a valid positive event duration
+  and complete containment within a common availability window.
+- Both policies preserve seat filtering, Ankara visibility rules,
+  stable ordering and pagination.
+- Unknown duration does not establish complete event availability.
+- This distinction preserves the existing endpoint behaviors;
+  final team agreement on a unified policy remains pending.
+
 - Only eligible upcoming Ankara events are considered.
 - Events must fit completely within a common availability interval.
 - Missing or invalid event durations are excluded.
@@ -574,9 +588,9 @@ and a top-level `pagination` object.
 
 - 53 dedicated persistent group tests passed.
 - 38 dedicated persistent availability tests passed.
-- All 182 related tests passed on SQLite.
-- All 182 related tests passed on PostgreSQL.
-- The complete SQLite backend suite passed: 758/758 tests.
+- All 187 related tests passed on SQLite.
+- All 187 related tests passed on PostgreSQL.
+- The complete SQLite backend suite passed: 763/763 tests.
 - All 16 additional invitation version security tests passed
   on both SQLite and PostgreSQL.
 - Real HTTP verification was completed on December 22, 2026,

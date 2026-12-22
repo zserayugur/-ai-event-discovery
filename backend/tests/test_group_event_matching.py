@@ -133,8 +133,14 @@ def request_events(client, headers, body, params=None):
     (-1, 2, False),
     (3, 5, False),
     (4, 5, False),
-    (1, None, False),
-    (2, 2, False),
+    # Bitiş saati bilinmiyorsa (boş ya da başlangıçla aynı) başlangıca bakılır
+    (1, None, True),
+    (2, 2, True),
+    (0, 0, True),
+    (-1, None, False),
+    (-1, -1, False),
+    (4, None, False),
+    (4, 4, False),
 ])
 def test_event_time_matching(
     client, headers, scenario, start, end, expected
