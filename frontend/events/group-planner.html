@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../user/user.css?v=20261220-l2">
     <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
     <link rel="stylesheet" href="../css/event-tags.css?v=20261220-tags1">
-    <link rel="stylesheet" href="group-planner.css?v=20261222-tema2">
+    <link rel="stylesheet" href="group-planner.css?v=20261222-tema3">
 </head>
 <body>
 
@@ -21,7 +21,12 @@
     </header>
 
     <main>
-        <div class="gp-layout">
+        <div class="chips gp-tabs" role="radiogroup" aria-label="Planlama türü">
+            <button class="chip" id="gpTabQuick" type="button" aria-pressed="true">Hızlı plan</button>
+            <button class="chip" id="gpTabGroups" type="button" aria-pressed="false">Kayıtlı grup</button>
+        </div>
+
+        <div id="gpQuickPanel" class="gp-layout">
 
             <section class="panel-card" aria-labelledby="gp-form-title">
                 <h2 id="gp-form-title">Grubunu oluştur</h2>
@@ -68,6 +73,62 @@
             </section>
 
         </div>
+
+        <div id="gpGroupsPanel" class="gp-layout" hidden>
+
+            <section class="panel-card" aria-labelledby="gg-groups-title">
+                <h2 id="gg-groups-title">Gruplarım</h2>
+
+                <form id="gg-create-form">
+                    <label class="gp-field"><span>Yeni grup adı</span><input id="gg-new-name" type="text" maxlength="100" required></label>
+                    <button class="btn secondary" type="submit">+ Grup oluştur</button>
+                </form>
+                <p id="gg-create-error" class="message error" role="alert" hidden></p>
+
+                <div id="gg-group-list" class="gg-list"></div>
+
+                <h2 class="gg-sub-title">Gelen davetlerim</h2>
+                <p id="gg-invite-respond-error" class="message error" role="alert" hidden></p>
+                <div id="gg-invite-list" class="gg-list"></div>
+            </section>
+
+            <section class="panel-card" id="gg-detail" hidden aria-labelledby="gg-detail-title">
+                <div class="gg-detail-head">
+                    <h2 id="gg-detail-title"></h2>
+                    <button class="gp-remove" id="gg-delete-group" type="button" hidden>Grubu sil</button>
+                </div>
+
+                <div id="gg-members" class="gg-members"></div>
+
+                <div id="gg-invite-section" hidden>
+                    <h3>Arkadaş davet et</h3>
+                    <form id="gg-invite-form">
+                        <label class="gp-field"><span>Kayıtlı e-posta</span><input id="gg-invite-email" type="email" required></label>
+                        <button class="btn secondary" type="submit">Davet gönder</button>
+                    </form>
+                    <p id="gg-invite-error" class="message error" role="alert" hidden></p>
+                    <div id="gg-sent-invites" class="gg-list"></div>
+                </div>
+
+                <h3>Müsaitliğin</h3>
+                <div id="gg-my-intervals"></div>
+                <button class="btn secondary" id="gg-add-interval" type="button">+ Aralık ekle</button>
+                <button class="btn full" id="gg-save-availability" type="button">Müsaitliği kaydet</button>
+                <p id="gg-availability-error" class="message error" role="alert" hidden></p>
+
+                <h3>Ortak müsaitlik</h3>
+                <div id="gg-common-status" class="gp-summary"></div>
+                <div id="gg-common-intervals"></div>
+
+                <div class="events-head">
+                    <h3>Uygun etkinlikler</h3>
+                    <span id="gg-event-count" class="list-count"></span>
+                </div>
+                <div id="gg-events" class="events-grid"></div>
+                <button id="gg-load-more" class="btn secondary" type="button" hidden>Daha fazla göster</button>
+            </section>
+
+        </div>
     </main>
 
     <script src="../js/api.js?v=20261211-9"></script>
@@ -80,5 +141,6 @@
     <script src="../js/event-tags.js?v=20261220-tags1"></script>
     <script src="../user/event-card.js?v=20261220-tags4"></script>
     <script src="group-planner.js?v=20261222-tema2"></script>
+    <script src="group-planner-groups.js?v=20261222-g1"></script>
 </body>
 </html>
