@@ -11,8 +11,11 @@ gerektirmeyen, deterministik ve test edilmesi kolay bir çözüm hedeflendi.
 Arayüz (ParsedQuery) sabit kalacağı için ileride bir LLM tabanlı ayrıştırmaya
 geçilmesi bu modülün dışındaki kodu etkilemez.
 """
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+
+from app.database import normalize_turkish
 
 CHEAP_PRICE_MAX = 150
 EXPENSIVE_PRICE_MIN = 500
@@ -32,6 +35,8 @@ _STOPWORDS = {"bir", "bu", "ve", "en", "etkinlik", "etkinlikler", "fiyat", "fiya
 class ParsedQuery:
     keywords: str | None = None
     category_id: int | None = None
+    # Aynı kelimeye uyan bütün kategoriler (ör. "sergi" -> "sergi" ve "Müze / Sergi").
+    category_ids: list[int] = field(default_factory=list)
     date_from: datetime | None = None
     date_to: datetime | None = None
     price_min: float | None = None
@@ -54,12 +59,16 @@ def _extract_date_range(words: set[str], now: datetime) -> tuple[datetime | None
         start, end = _day_bounds(now)
         return start, end, ["bugün"]
 
-    if {"hafta", "sonu"} <= words:
+    if {"hafta", "sonu"} <= words or "haftasonu" in words:
+        terms = ["haftasonu"] if "haftasonu" in words else ["hafta", "sonu"]
+        if now.weekday() == 6:  # pazar: hafta sonunun kalanı yalnızca bugün
+            start, end = _day_bounds(now)
+            return start, end, terms
         days_until_saturday = (5 - now.weekday()) % 7
         saturday = now + timedelta(days=days_until_saturday)
         start, _ = _day_bounds(saturday)
         _, end = _day_bounds(saturday + timedelta(days=1))
-        return start, end, ["hafta", "sonu"]
+        return start, end, terms
 
     if "hafta" in words:
         days_until_sunday = (6 - now.weekday()) % 7
@@ -80,23 +89,55 @@ def _extract_date_range(words: set[str], now: datetime) -> tuple[datetime | None
     return None, None, []
 
 
+# Kelimeyi ayırırken noktalama atılır: "sonu," -> "sonu", "konser!" -> "konser".
+_WORD_RE = re.compile(r"\w+")
+
+# Kategori adından sonra gelebilecek Türkçe ekler: konserler, konsere, konserde,
+# tiyatroya, tiyatrolar, sergileri, operadaki... ("operasyon" gibi kelimeler eşleşmez.)
+_SUFFIX_RE = re.compile(r"(l[ae]r)?(y?[aeıiuü]|n?[ıiuü]n|[dt][ae]n?|[dt][ae]ki|s[ıiuü])?")
+
+
+def _tokens(text: str) -> list[str]:
+    return _WORD_RE.findall(normalize_turkish(text))
+
+
+def _category_words(name: str) -> list[str]:
+    """Kategori adının aranabilir kelimeleri: "Müze / Sergi" -> ["müze", "sergi"]."""
+    return [w for w in _tokens(name) if w != "ve"]
+
+
+def _matches_category_word(word: str, category_word: str) -> bool:
+    if word == category_word:
+        return True
+    if len(category_word) < 4 or not word.startswith(category_word):
+        return False
+    return _SUFFIX_RE.fullmatch(word[len(category_word):]) is not None
+
+
 def parse_query(text: str, now: datetime, category_ids_by_name: dict[str, int]) -> ParsedQuery:
     """`text` serbest metnini filtrelere çevirir.
 
-    `category_ids_by_name`, DB'deki kategori adlarının (küçük harf) id'lere
-    eşlemesidir — parser'ı DB'den bağımsız test edebilmek için dışarıdan verilir.
+    `category_ids_by_name`, DB'deki kategori adlarının id'lere eşlemesidir —
+    parser'ı DB'den bağımsız test edebilmek için dışarıdan verilir. Büyük/küçük
+    harf ve Türkçe ekler önemli değildir ("Konserler" -> "konser" kategorisi).
     """
     result = ParsedQuery()
-    words = set(text.casefold().split())
+    tokens = _tokens(text)
+    words = set(tokens)
 
-    for name, category_id in category_ids_by_name.items():
-        if name.casefold() in words:
-            result.category_id = category_id
-            # `matched_terms` leftover kelimeleri elemek için text.casefold()
-            # ile karşılaştırılıyor; DB'deki orijinal büyük/küçük harfle
-            # (ör. "Bale") eklersek asla eşleşmez ve kategori adı yanlışlıkla
-            # başlık/açıklama aramasına da sızar (bkz. testler).
-            result.matched_terms.append(name.casefold())
+    # İlk eşleşen kelime kategori kelimesidir; o kelimeye uyan bütün kategoriler
+    # alınır (ör. veritabanında hem "konser" hem "Konser" varsa ikisi de).
+    for word in tokens:
+        hits = [
+            cid
+            for name, cid in category_ids_by_name.items()
+            if any(_matches_category_word(word, cw) for cw in _category_words(name))
+        ]
+        if hits:
+            result.category_ids = sorted(set(hits))
+            result.category_id = result.category_ids[0]
+            # Eşleşen kelime serbest metin aramasına sızmasın (bkz. testler).
+            result.matched_terms.append(word)
             break
 
     if words & FREE_KEYWORDS:
@@ -114,7 +155,7 @@ def parse_query(text: str, now: datetime, category_ids_by_name: dict[str, int]) 
     result.matched_terms.extend(date_terms)
 
     consumed = set(result.matched_terms) | _STOPWORDS
-    leftover = [w for w in text.casefold().split() if w not in consumed]
+    leftover = [w for w in tokens if w not in consumed]
     result.keywords = " ".join(leftover) or None
 
     return result

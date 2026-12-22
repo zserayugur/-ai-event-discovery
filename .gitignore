@@ -31,3 +31,6 @@ logs/
 # Scratch / temp
 *.tmp
 .cache/
+
+# Anlam modeli ve etkinlik vektörü önbelleği (app/services/embeddings.py)
+.model_cache/
