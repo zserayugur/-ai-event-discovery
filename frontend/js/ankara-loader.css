@@ -1,0 +1,34 @@
+/* Yüklenme animasyonu: Ankara'nın sembol yapıları sırayla zeminden yükselir, kaybolur, sıradaki gelir.
+   Kod ve kullanım: js/ankara-loader.js. Açılış animasyonuyla (home.css: .intro-*) aynı çizim dili. */
+.ankara-loader {
+  --al-step: 1.3s;                       /* bir yapının ekranda kalma süresi */
+  grid-column: 1 / -1; flex: 1 1 100%; width: 100%; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 32px 16px; color: var(--muted, #7A5A55); text-align: center;
+  animation: al-in .3s ease .15s both;   /* veri hemen gelirse animasyon yanıp sönmesin */
+}
+.ankara-loader svg.al-scene { width: 132px; height: auto; display: block; color: var(--terracotta, #F86C2F); fill: currentColor; }
+.ankara-loader.is-small { padding: 24px 12px; }
+.ankara-loader.is-small svg.al-scene { width: 104px; }
+.ankara-loader p { margin: 0; font-size: 13.5px; font-weight: 500; }
+
+.al-building { animation: al-rise calc(var(--al-step) * 4) cubic-bezier(.22, 1, .36, 1) both infinite; }
+.al-building:nth-child(2) { animation-delay: var(--al-step); }
+.al-building:nth-child(3) { animation-delay: calc(var(--al-step) * 2); }
+.al-building:nth-child(4) { animation-delay: calc(var(--al-step) * 3); }
+@keyframes al-rise {
+  0% { transform: translateY(102px); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  8%, 20% { transform: translateY(0); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+  25%, 100% { transform: translateY(102px); }
+}
+
+.al-dot { opacity: .55; }
+.al-dot--orange { fill: #E8A23D; }
+.al-dot--mint { fill: #8FC9B8; }
+@keyframes al-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Hareket azaltma açıksa: yalnızca Atakule, sabit */
+@media (prefers-reduced-motion: reduce) {
+  .ankara-loader, .al-building { animation: none; }
+  .al-building:not(:first-child) { display: none; }
+}

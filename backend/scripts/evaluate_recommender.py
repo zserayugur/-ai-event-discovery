@@ -24,7 +24,8 @@ Karşılaştırılan stratejiler:
   - İçerik tabanlı: ilgi alanı + favori/puan/tıklama kategorileri
   - Hibrit        : içerik tabanlı + kullanıcı tabanlı iş birlikçi filtreleme (önceki canlı motor)
   - Yapay zeka    : içerik tabanlı + anlam profili (cümle gömmeleri), iş birlikçi yok
-  - Hibrit + YZ   : içerik + iş birlikçi + anlam profili (yeni canlı motor)
+  - Hibrit + YZ   : içerik + iş birlikçi + anlam profili, saf puan sıralaması
+  - + çeşitlilik  : aynısı, kategori oranları kalibre edilmiş liste (canlı motor)
 
 Anlam katmanı için --backend model (varsayılan, çok dilli dil modeli) veya --backend tfidf
 (yedek) seçilebilir; ikisini karşılaştırmak için betiği iki kez çalıştırın.
@@ -195,15 +196,19 @@ def popular_strategy(db: Session, user: User, k: int) -> list[int]:
 
 
 def content_strategy(db: Session, user: User, k: int) -> list[int]:
-    return [r.event.id for r in recommend(db, user, k, use_collaborative=False, use_semantic=False)]
+    return [r.event.id for r in recommend(db, user, k, use_collaborative=False, use_semantic=False, diversify=False)]
 
 
 def hybrid_strategy(db: Session, user: User, k: int) -> list[int]:
-    return [r.event.id for r in recommend(db, user, k, use_semantic=False)]
+    return [r.event.id for r in recommend(db, user, k, use_semantic=False, diversify=False)]
 
 
 def semantic_strategy(db: Session, user: User, k: int) -> list[int]:
-    return [r.event.id for r in recommend(db, user, k, use_collaborative=False)]
+    return [r.event.id for r in recommend(db, user, k, use_collaborative=False, diversify=False)]
+
+
+def undiversified_strategy(db: Session, user: User, k: int) -> list[int]:
+    return [r.event.id for r in recommend(db, user, k, diversify=False)]
 
 
 def full_strategy(db: Session, user: User, k: int) -> list[int]:
@@ -217,19 +222,31 @@ def run_all(db: Session, seed: int) -> list[tuple[str, object]]:
         ("İçerik tabanlı", content_strategy),
         ("Hibrit (içerik + iş birlikçi)", hybrid_strategy),
         ("Yapay zeka (içerik + anlam profili)", semantic_strategy),
-        ("Hibrit + yapay zeka (canlı motor)", full_strategy),
+        ("Hibrit + yapay zeka, çeşitlilik yok", undiversified_strategy),
+        ("Hibrit + yapay zeka + çeşitlilik (canlı motor)", full_strategy),
     ]
-    return [(name, evaluate(db, fn, ks=KS, seed=seed)) for name, fn in strategies]
+    return [(name, evaluate(db, fn, ks=KS, seed=seed), category_spread(db, fn)) for name, fn in strategies]
+
+
+def category_spread(db: Session, strategy, k: int = 10) -> float:
+    """Çeşitlilik: kullanıcı başına ilk k önerideki ortalama farklı kategori sayısı."""
+    users = db.scalars(select(User).order_by(User.id)).all()
+    if not users:
+        return 0.0
+    cats = dict(db.execute(select(Event.id, Event.category_id)).all())
+    return sum(len({cats[i] for i in strategy(db, u, k)}) for u in users) / len(users)
 
 
 def to_markdown(results) -> str:
     head = "| Strateji | " + " | ".join(
         f"P@{k} | R@{k} | HR@{k}" for k in KS
-    ) + " |"
-    sep = "|---|" + "---|" * (3 * len(KS))
+    ) + " | Kategori@10 |"
+    sep = "|---|" + "---|" * (3 * len(KS) + 1)
     rows = [
-        f"| {name} | " + " | ".join(f"{r.precision[k]:.3f} | {r.recall[k]:.3f} | {r.hit_rate[k]:.3f}" for k in KS) + " |"
-        for name, r in results
+        f"| {name} | "
+        + " | ".join(f"{r.precision[k]:.3f} | {r.recall[k]:.3f} | {r.hit_rate[k]:.3f}" for k in KS)
+        + f" | {spread:.2f} |"
+        for name, r, spread in results
     ]
     return "\n".join([head, sep, *rows])
 

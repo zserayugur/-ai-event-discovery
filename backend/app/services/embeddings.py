@@ -327,6 +327,9 @@ def warm_up() -> None:
         index = get_index(db)
         if index is not None:
             log.info("Anlam dizini hazır: %d etkinlik (%s)", len(index.ids), index.backend)
+            from app.services.ai_tags import tag_all_events  # döngüsel içe aktarmayı önlemek için burada
+
+            log.info("Akıllı etiketler güncellendi: %d etkinlik", tag_all_events(db))
     except Exception as exc:  # pragma: no cover
         log.warning("Anlam dizini hazırlanamadı: %s", exc)
     finally:

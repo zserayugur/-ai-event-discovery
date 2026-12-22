@@ -43,6 +43,10 @@ class Event(Base):
     # sadece biletinial ile zenginleştirilen Opera/CSO etkinliklerinde dolu olur.
     rating: Mapped[float | None] = mapped_column(Float, nullable=True)
     rating_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Açıklamadan çıkarılan yaş aralığı ("Yaş Sınırı: 13+" -> 13/None, "(5-7 Yaş)" -> 5/7).
+    # Çoğu etkinlikte bilgi yok (None); bkz. app/services/ai_tags.py
+    min_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

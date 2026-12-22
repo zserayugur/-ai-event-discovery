@@ -17,6 +17,8 @@ MODULES = [
     ("Cankaya API", "app.scrapers.cankaya_scraper"),
     ("Cankaya HTML", "app.scrapers.cankaya_kultur_scraper"),
     ("Geocode", "scripts.geocode_venues"),
+    # Yeni etkinliklere kaynak, yaş ve yapay zeka etiketleri (app/services/ai_tags.py)
+    ("Etiketler", "scripts.backfill_event_tags"),
 ]
 
 

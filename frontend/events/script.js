@@ -107,7 +107,7 @@ async function loadEvents(searchText = "", category = "", { append = false } = {
         pagination.searchText = searchText;
         pagination.category = category;
         container.textContent = "";
-        for (let i = 0; i < 6; i++) container.appendChild(U.el("div", "sk sk-card"));
+        container.appendChild(AnkaraLoader.create("Etkinlikler yükleniyor…"));
         loadMoreButton.hidden = true;
     }
 
