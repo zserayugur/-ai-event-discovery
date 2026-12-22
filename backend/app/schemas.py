@@ -146,7 +146,7 @@ class RatedEventOut(BaseModel):
 
 class InteractionIn(BaseModel):
     event_id: int
-    type: Literal["view", "click", "dismiss", "ticket_click"]
+    type: Literal["view", "click", "dismiss", "ticket_click", "attended"]
 
 
 class PageMeta(BaseModel):

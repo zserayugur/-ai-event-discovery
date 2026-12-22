@@ -80,7 +80,7 @@ function buildEventCard(event) {
     window.EventTags.append(body, event.tags);
 
     if (event.description) {
-        body.appendChild(U.el("p", "event-desc", event.description));
+        body.appendChild(U.el("p", "event-desc", U.oneSentence(event.description)));
     }
 
     const more = U.el("span", "detail-link");

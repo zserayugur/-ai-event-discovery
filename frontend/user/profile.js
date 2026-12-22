@@ -135,6 +135,9 @@ function createStars(eventId, onRated) {
             const previous = ratings.get(eventId) || 0;
             paint(value);
             try {
+                // Puan vermeden önce "gittim" bildirimi gerekiyor (bkz. backend:
+                // EVENT_NOT_ATTENDED); yıldıza tıklamak ikisini birden kapsar.
+                await Api.post("/interactions", { event_id: eventId, type: "attended" });
                 await Api.post("/events/" + eventId + "/rating", { rating: value });
                 const isNew = !ratings.has(eventId);
                 ratings.set(eventId, value);
@@ -198,11 +201,23 @@ function renderFavorites(events) {
             }
         });
 
-        card.actions.append(createStars(event.id, (value, isNew) => {
-            if (isNew) {
-                loadRatings();
-            }
-        }), remove, detailLink(event));
+        // Henüz gerçekleşmemiş bir etkinliğe puan verilemez (backend da reddeder);
+        // onun yerine ne zaman puan verilebileceğini hatırlatan bir not gösterilir.
+        const isPast = new Date(event.start_date) < new Date();
+        const ratingControl = isPast
+            ? createStars(event.id, (value, isNew) => {
+                if (isNew) {
+                    loadRatings();
+                }
+            })
+            : (() => {
+                const note = document.createElement("p");
+                note.className = "rating-hint";
+                note.textContent = "Etkinlikten sonra puan verebilirsin.";
+                return note;
+            })();
+
+        card.actions.append(ratingControl, remove, detailLink(event));
         favoritesContainer.appendChild(card.element);
     });
 }
