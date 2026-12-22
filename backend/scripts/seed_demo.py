@@ -17,6 +17,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 import app.models  # noqa: F401
+from app.core.category_merge import category_key
 from app.core.schema_upgrade import upgrade_schema
 from app.core.timeutil import now_local
 from app.core.security import hash_password
@@ -74,7 +75,12 @@ def main():
     db = SessionLocal()
     now = now_local().replace(hour=20, minute=0, second=0, microsecond=0)
 
-    cats = {name: get_or_create(db, Category, name=name) for name in CATEGORIES}
+    # Kategori zaten scraper'dan büyük harfle gelmiş olabilir ("Konser"); kopya açılmasın.
+    existing_cats = {category_key(c.name): c for c in db.scalars(select(Category))}
+    cats = {
+        name: existing_cats.get(category_key(name)) or get_or_create(db, Category, name=name)
+        for name in CATEGORIES
+    }
     venues = [
         get_or_create(
             db, Venue, name=n, defaults={"city": "Ankara", "address": a, "latitude": str(lat), "longitude": str(lng)}

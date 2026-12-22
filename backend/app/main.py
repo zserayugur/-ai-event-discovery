@@ -15,6 +15,7 @@ from app.api.routes import (
 )
 from app.core.errors import register_error_handlers
 from app.database import Base, engine
+from app.core.category_merge import merge_duplicate_categories
 from app.core.schema_upgrade import upgrade_schema
 import app.models  # noqa: F401  (tabloların Base'e kaydolması için)
 from app.services import embeddings
@@ -22,6 +23,7 @@ from app.services import embeddings
 # Alembic eklenene kadar tablolar uygulama açılırken oluşturulur.
 Base.metadata.create_all(bind=engine)
 upgrade_schema(engine)
+merge_duplicate_categories(engine)
 
 app = FastAPI(title="Ankara Etkinlik Platformu API")
 

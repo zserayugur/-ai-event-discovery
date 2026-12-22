@@ -54,11 +54,13 @@ def search_events(
     date_from, date_to = to_local(date_from), to_local(date_to)
     keyword_text = q
     parsed_out = None
+    category_ids = [category_id] if category_id is not None else []
 
     if q:
         category_map = {c.name: c.id for c in db.scalars(select(Category))}
         parsed = parse_query(normalize_turkish(q), now_local(), category_map)
-        category_id = category_id if category_id is not None else parsed.category_id
+        if category_id is None:
+            category_ids = parsed.category_ids
         date_from = date_from if date_from is not None else parsed.date_from
         date_to = date_to if date_to is not None else parsed.date_to
         price_min = price_min if price_min is not None else parsed.price_min
@@ -82,8 +84,8 @@ def search_events(
         )
     if keyword_text:
         keyword_text = keyword_text.strip() or None
-    if category_id is not None:
-        stmt = stmt.where(Event.category_id == category_id)
+    if category_ids:
+        stmt = stmt.where(Event.category_id.in_(category_ids))
     if date_from is not None:
         stmt = stmt.where(Event.start_date >= date_from)
     if date_to is not None:
