@@ -647,6 +647,10 @@
     }
     state.categories.forEach((c) => {
       const n = base.filter((e) => e.category.id === c.id).length;
+      // Geçerli filtrelerde (tarih vb.) hiç etkinliği olmayan kategori listede
+      // boş göstermek yerine tamamen gizlenir; zaten seçiliyse (kaldırabilsin
+      // diye) yine de gösterilir.
+      if (!n && !state.catIds.has(c.id)) return;
       const b = el("button", "cat-row" + (n ? "" : " is-empty"));
       b.setAttribute("aria-pressed", String(state.catIds.has(c.id)));
       b.style.setProperty("--cat", catColor(c.name));
