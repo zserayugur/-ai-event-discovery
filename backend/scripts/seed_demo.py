@@ -12,12 +12,13 @@ Kullanım (backend klasöründe):
 
 Gerçek veri Elifnaz'ın scraper'ından gelir; bu betik sadece geliştirme ve sunum içindir.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import select
 
 import app.models  # noqa: F401
 from app.core.schema_upgrade import upgrade_schema
+from app.core.timeutil import now_local
 from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
 from app.models import Category, Event, Favorite, Interest, Rating, User, Venue
@@ -71,7 +72,7 @@ def main():
     Base.metadata.create_all(bind=engine)
     upgrade_schema(engine)
     db = SessionLocal()
-    now = datetime.now(timezone.utc).replace(hour=20, minute=0, second=0, microsecond=0)
+    now = now_local().replace(hour=20, minute=0, second=0, microsecond=0)
 
     cats = {name: get_or_create(db, Category, name=name) for name in CATEGORIES}
     venues = [

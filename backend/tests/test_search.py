@@ -78,7 +78,7 @@ def test_search_filters_by_date_range(client, seed):
 
 def test_search_pagination(client, seed):
     res = client.get("/api/search", params={"page": 1, "limit": 2})
-    assert res.json()["meta"] == {"total": 3, "page": 1, "limit": 2, "parsed_filters": None}
+    assert res.json()["meta"] == {"total": 3, "page": 1, "limit": 2, "parsed_filters": None, "ranking": None}
     assert len(res.json()["data"]) == 2
 
 
