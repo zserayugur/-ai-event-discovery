@@ -6,6 +6,7 @@ from app.schemas import EventCreate, EventUpdate, EventResponse
 from app.database import get_db, normalize_turkish
 from app.models import Event, Venue
 from app.api.deps import require_admin
+from app.core.timeutil import now_local
 from app.services.tag_service import enrich_event_tags
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -43,7 +44,7 @@ def get_events(
 ):
 
 
-    now = datetime.now()
+    now = now_local()
 
     query = db.query(Event).filter(
         Event.venue.has(Venue.city.ilike("Ankara")),

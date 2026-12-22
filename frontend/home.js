@@ -593,6 +593,7 @@
       const sel = state.district === id;
       layer.setStyle(
         Kit.districtStyle(G.densityClass(counts[id] || 0, max), {
+          fade: Kit.zoomFade(map), // harita sayfasındaki gibi yakınlaştıkça soluklaşsın
           selected: sel,
           dim: !!state.district && !sel,
           hover: hoverDistrict === id,
@@ -657,6 +658,11 @@
       if (!show && map.hasLayer(markerLayer)) map.removeLayer(markerLayer);
     };
     map.on("zoomend", syncMarkers);
+    let zoomStyleTimer;
+    map.on("zoomend", () => {
+      clearTimeout(zoomStyleTimer); // akıcı zoom'da her karede değil, durunca bir kez
+      zoomStyleTimer = setTimeout(styleDistricts, 120); // renk yoğunluğu zoom'a bağlı
+    });
     syncMarkers();
 
     // düzen oturunca (liste dolunca, pencere değişince) boyutu yeniden ölç; kullanıcı haritayı

@@ -1,6 +1,9 @@
 import os
 
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
+# Testler varsayılan olarak anlam katmanı kapalı çalışır (eski, deterministik davranış);
+# anlam katmanını deneyen testler bunu kendi içinde açar (bkz. test_semantic.py).
+os.environ["EMBEDDING_BACKEND"] = "off"
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,4 +1,6 @@
 
+import threading
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
@@ -13,12 +15,15 @@ from app.api.routes import (
 )
 from app.core.errors import register_error_handlers
 from app.database import Base, engine
+from app.core.category_merge import merge_duplicate_categories
 from app.core.schema_upgrade import upgrade_schema
 import app.models  # noqa: F401  (tabloların Base'e kaydolması için)
+from app.services import embeddings
 
 # Alembic eklenene kadar tablolar uygulama açılırken oluşturulur.
 Base.metadata.create_all(bind=engine)
 upgrade_schema(engine)
+merge_duplicate_categories(engine)
 
 app = FastAPI(title="Ankara Etkinlik Platformu API")
 
@@ -36,6 +41,14 @@ app.add_middleware(
 )
 
 register_error_handlers(app)
+
+
+@app.on_event("startup")
+def warm_up_embeddings():
+    """Anlam modelini ve etkinlik vektörlerini arka planda hazırla; ilk istek beklemesin."""
+    if embeddings.backend_name() != "off":
+        threading.Thread(target=embeddings.warm_up, daemon=True).start()
+
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
