@@ -611,7 +611,7 @@
     if (id === "popular") return e.rating !== null && e.rating !== undefined;
     if (id === "upcoming") {
       const t = new Date(e.start_date).getTime() - Date.now();
-      return t >= -3 * 3600 * 1000 && t <= UPCOMING_MS;
+      return t >= 0 && t <= UPCOMING_MS;
     }
     return true;
   }
