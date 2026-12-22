@@ -24,8 +24,6 @@ Ortak işler: API sözleşmesi & DB şeması (1. hafta, üçü birlikte), UI tas
 test yazımı (herkes kendi özelliği için), rapor/README (herkes kendi bölümü, Seray birleştirir),
 sunum ve demo (İrem hazırlar).
 
-<<<<<<< Updated upstream
-=======
 ## Event Data Sources and Access Limitations
 
 The current event discovery pipeline integrates the following sources:
@@ -136,7 +134,6 @@ is not claimed.
 - [Database Schema](docs/db-schema.md)
 - [Development Worklog](docs/worklog.md)
 
->>>>>>> Stashed changes
 ## Proje Yapısı
 
 ```

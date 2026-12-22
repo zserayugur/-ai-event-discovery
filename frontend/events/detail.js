@@ -107,6 +107,7 @@
             facts.appendChild(fact("Puan", `${e.rating.toFixed(1)}${e.rating_count ? ` (${e.rating_count} oy)` : ""}`));
         }
         body.appendChild(facts);
+        body.appendChild(window.EventSeats.create(e));
 
         const why = el("div", "why");
         why.hidden = true;

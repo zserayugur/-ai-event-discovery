@@ -296,3 +296,90 @@ def test_unknown_numeric_seats_api(client, seed_events):
 
     assert data["total_seats"] is None
     assert data["available_seats"] is None
+
+
+# Cross-database Turkish search regression tests
+
+@pytest.mark.parametrize(
+    "title, search, expected",
+    [
+        ("I\u015eIK", "\u0131\u015f\u0131k", True),
+        ("I\u015eIK", "i\u015fik", False),
+        ("\u0130ZM\u0130R", "izmir", True),
+        ("\u0130ZM\u0130R", "\u0131zm\u0131r", False),
+        ("\u00c7A\u011eDA\u015e", "\u00e7a\u011fda\u015f", True),
+        ("\u00d6ZG\u00dcR", "\u00f6zg\u00fcr", True),
+        ("\u015eENL\u0130K", "\u015fenlik", True),
+        ("\u00c7izmeli Kedi", "C\u0327izmeli Kedi", True),
+        ("C\u0327izmeli Kedi", "\u00c7izmeli Kedi", True),
+        ("\u0130stanbul", "I\u0307stanbul", True),
+        ("\u0130stanbul", "i\u0307stanbul", True),
+        ("Resim At\u00f6lyesi", "AT\u00d6LYE", True),
+        ("Resim At\u00f6lyesi", "  resim  ", True),
+        ("Resim At\u00f6lyesi", "atolye", False),
+    ],
+)
+def test_extended_turkish_search(
+    client, seed_events, title, search, expected
+):
+    event_id = seed_events["cizmeli"]
+
+    with SessionLocal() as db:
+        event = db.get(Event, event_id)
+        event.title = title
+        db.commit()
+
+    response = client.get(
+        "/api/events",
+        params={"search": search},
+    )
+
+    assert response.status_code == 200
+
+    ids = {
+        item["id"]
+        for item in response.json()["data"]
+    }
+
+    assert (event_id in ids) == expected
+
+
+@pytest.mark.parametrize(
+    "title, search, expected",
+    [
+        ("100% Etkinlik", "%", True),
+        ("100X Etkinlik", "%", False),
+        ("Test_Event", "_", True),
+        ("TestXEvent", "_", False),
+        ("Test/Event", "/", True),
+        ("TestXEvent", "/", False),
+    ],
+)
+def test_literal_search_characters(
+    client, seed_events, title, search, expected
+):
+    event_id = seed_events["cizmeli"]
+
+    with SessionLocal() as db:
+        event = db.get(Event, event_id)
+        event.title = title
+        db.commit()
+
+    response = client.get(
+        "/api/events",
+        params={"search": search},
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    expected_ids = {event_id} if expected else set()
+
+    actual_ids = {
+        item["id"]
+        for item in payload["data"]
+    }
+
+    assert actual_ids == expected_ids
+    assert payload["pagination"]["total"] == len(expected_ids)

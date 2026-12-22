@@ -13,6 +13,10 @@ from app.services.tag_service import (
 from app.models import Venue, Event, Category
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
+from app.services.venue_coordinates import (
+    validate_coordinates,
+    normalize_coordinates,
+)
 
 EVENT_URL = (
     "https://www.biletix.com/etkinlik/45G63/"
@@ -390,6 +394,11 @@ def get_or_create_venue(venue_data):
     if venue_data is None:
         return None
 
+    latitude, longitude = normalize_coordinates(
+        venue_data.get("latitude"),
+        venue_data.get("longitude"),
+    )
+
     db = SessionLocal()
 
     try:
@@ -409,9 +418,14 @@ def get_or_create_venue(venue_data):
             if same_name and same_city:
                 # Daha önce koordinatsız kaydedilmiş bir mekan için Biletix
                 # şimdi konum veriyorsa, bunu geriye dönük tamamla.
-                if venue.latitude is None and venue_data.get("latitude") is not None:
-                    venue.latitude = str(venue_data["latitude"])
-                    venue.longitude = str(venue_data["longitude"])
+                if (
+                    validate_coordinates(
+                        venue.latitude, venue.longitude
+                    ) is None
+                    and latitude is not None
+                ):
+                    venue.latitude = latitude
+                    venue.longitude = longitude
                     db.commit()
                     print("Mekan zaten kayitli, koordinat tamamlandi.")
                 else:
@@ -421,8 +435,8 @@ def get_or_create_venue(venue_data):
         new_venue = Venue(
             name=venue_data["name"],
             city=venue_data["city"],
-            latitude=str(venue_data["latitude"]) if venue_data.get("latitude") is not None else None,
-            longitude=str(venue_data["longitude"]) if venue_data.get("longitude") is not None else None,
+            latitude=latitude,
+            longitude=longitude,
         )
 
         db.add(new_venue)

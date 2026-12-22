@@ -41,8 +41,6 @@
 
 Mekân bilgisi ayrı uçtan değil, her etkinliğin `venue` alanından gelir.
 
-<<<<<<< Updated upstream
-=======
 ### Event listing filters
 
 GET /events supports the following optional filters.
@@ -364,7 +362,6 @@ Verification completed on December 21, 2026.
 - No regression test failures were observed in the final test runs.
 - One existing Starlette/AnyIO deprecation warning remains.
 
->>>>>>> Stashed changes
 ## Seray — Kullanıcı ve Kişiselleştirme
 
 Kimlik doğrulama JWT ile yapılır: `access_token` (30 dk) ve `refresh_token` (7 gün).
