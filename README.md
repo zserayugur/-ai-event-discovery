@@ -149,23 +149,25 @@ Latest verification: December 22, 2026.
 
 | Test scope | Result |
 | --- | --- |
-| Full SQLite backend regression | 808/808 passed |
+| Full SQLite backend regression | 810/810 passed |
 | Dedicated persistent group tests | 53/53 passed |
 | Dedicated persistent availability tests | 40/40 passed |
 | Invitation version security tests | 16/16 passed |
 | Related SQLite group regression | 232/232 passed |
 | Group calendar tests | 43/43 passed |
 | Frontend unit tests | 36/36 passed |
-| JavaScript syntax checks | 25/25 passed |
+| JavaScript syntax checks | 26/26 passed |
 | Controlled browser image checks | 8/8 passed |
 | Previous PostgreSQL group regression | 187/187 passed |
 | Previous PostgreSQL calendar integration | 238/238 passed |
+| Final selected PostgreSQL regression | 264/264 passed |
 | Previous selected PostgreSQL regression | 296/296 passed |
 | PostgreSQL schema upgrade checks | 8/8 passed |
 | Test database configuration safety checks | 20/20 passed |
 | Turkish normalization diagnostic checks | 22/22 passed |
 
-- Full SQLite regression duration: 318.38 seconds.
+- Full SQLite regression duration: 225.22 seconds.
+- Final selected PostgreSQL regression duration: 172.08 seconds.
 - Related SQLite group regression duration: 147.24 seconds.
 - Previous PostgreSQL group regression duration: 104.24 seconds.
 - Failed tests in the latest regression runs: 0.
@@ -276,9 +278,9 @@ with two participants.
 All eight results had unknown end times and seat availability.
 They are possible matches, not guaranteed full-duration matches.
 
-The latest SQLite and frontend results were obtained before
-integration with the updated main branch. PostgreSQL verification
-of the latest matching policy remains pending.
+The latest SQLite, selected PostgreSQL, and frontend regression
+tests passed after integration with main (64991ab).
+The updated matching policy was verified on both database engines.
 
 ### Current limitations
 
@@ -287,7 +289,8 @@ of the latest matching policy remains pending.
 - The original manual group planner does not persist participant data.
 - The persistent group backend stores memberships, invitations,
   and individual availability intervals.
-- Persistent group frontend integration remains pending.
+- The persistent group invitation interface is integrated from main.
+  Final browser verification remains pending.
 - Personal calendar backend is implemented; frontend verification remains pending.
 - Interest-based group recommendation ranking is a separate
   team integration task.

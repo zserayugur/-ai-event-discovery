@@ -344,11 +344,8 @@
     const eventList = document.getElementById("gp-events");
     const eventCount = document.getElementById("gp-event-count");
     const loadMore = document.getElementById("gp-load-more");
-    const knownSeats = document.getElementById("gp-known-seats");
-
     let requestVersion = 0;
     let currentPayload = null;
-    let currentKnownSeats = false;
     let currentPage = 0;
     let totalPages = 0;
     let busy = false;
@@ -530,8 +527,7 @@
         try {
             const params = new URLSearchParams({
                 page: String(page),
-                limit: "10",
-                require_known_seats: String(currentKnownSeats)
+                limit: "10"
             });
 
             const response = await Api.post(
@@ -634,7 +630,6 @@
 
         try {
             currentPayload = collectPayload();
-            currentKnownSeats = knownSeats.checked;
 
             searchEvents(1, false);
 

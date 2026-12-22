@@ -639,8 +639,9 @@ of time certainty.
 Unknown-end results must not be displayed as guaranteed
 full-duration matches.
 
-The latest matching policy has passed SQLite regression tests.
-PostgreSQL and final frontend integration remain pending.
+The latest matching policy has passed SQLite and PostgreSQL
+regression tests after main integration.
+Final browser verification remains pending.
 
 #### Error responses
 
@@ -668,7 +669,8 @@ PostgreSQL and final frontend integration remain pending.
 - All 232 related group tests passed on SQLite.
 - Previous PostgreSQL group regression: 187/187 passed.
 - Previous PostgreSQL calendar integration: 238/238 passed.
-- The complete SQLite backend suite passed: 808/808 tests.
+- Final selected PostgreSQL regression: 264/264 passed.
+- The complete SQLite backend suite passed: 810/810 tests.
 - All 16 additional invitation version security tests passed
   on both SQLite and PostgreSQL.
 - Real HTTP verification was completed on December 22, 2026,

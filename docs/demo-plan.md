@@ -95,7 +95,7 @@
 - Demonstrate the combined personal calendar API.
 - Explain duplicate elimination across favorites and group selections.
 - Present 43 group calendar tests and 36 frontend unit tests.
-- Mention the previous 238-test PostgreSQL calendar integration.
+- Present the final selected PostgreSQL regression: 264/264 passed.
 - Use the FastAPI Swagger interface if the persistent group
   frontend integration is not ready.
 - Do not present personal calendar synchronization or interest-based
@@ -112,7 +112,7 @@
 - Explain invitation version validation and stale response protection.
 - Present the 16 additional invitation security tests.
 - Present the 91 newly added automated tests.
-- Present the full SQLite regression result: 808/808 passed.
+- Present the full SQLite regression result: 810/810 passed.
 - Present the related SQLite group regression: 232/232 passed.
 - Present the previous PostgreSQL group regression: 187/187 passed.
 - Mention the previous selected PostgreSQL regression: 296/296 passed.
@@ -176,7 +176,8 @@
 - The original manual planner does not persist participant data.
 - Persistent groups, invitations, and member availability are
   implemented in the backend.
-- Persistent group frontend integration remains pending.
+- The persistent group invitation interface is integrated from main.
+  Final browser verification remains pending.
 - Personal calendar backend is implemented; frontend verification remains pending.
 - Interest-based group ranking is a separate team integration task.
 - Invitations are in-application records, not external emails.
@@ -255,7 +256,10 @@ geçmek mümkün.
 
 Latest local verification on December 22, 2026:
 
-- Full SQLite backend regression: 808/808 passed.
+- Full SQLite backend regression: 810/810 passed.
+- Final selected PostgreSQL regression: 264/264 passed.
+- Frontend unit tests: 36/36 passed.
+- JavaScript syntax checks: 26/26 passed.
 - Dedicated persistent group tests: 53/53 passed.
 - Dedicated persistent availability tests: 40/40 passed.
 - Related SQLite group regression: 232/232 passed.
@@ -264,7 +268,8 @@ Latest local verification on December 22, 2026:
 - PostgreSQL schema upgrade verification: 8/8 passed.
 - No failures in the latest regression runs.
 - Three existing FastAPI and Starlette deprecation warnings remain.
-- Full SQLite regression duration: 318.38 seconds.
+- Full SQLite regression duration: 225.22 seconds.
+- Final selected PostgreSQL duration: 172.08 seconds.
 - Related SQLite group regression duration: 147.24 seconds.
 - Related PostgreSQL group regression duration: 104.24 seconds.
 

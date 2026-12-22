@@ -113,6 +113,13 @@ def remove_favorite(event_id: int, user: User = Depends(get_current_user), db: S
 def rate_event(
     event_id: int, body: RatingIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
+    # Not: "yalnızca geçmiş etkinliklere ve gittiğini belirtenlere puan verilsin"
+    # kuralı bilerek yalnızca arayüzde (profile.js) uygulanıyor. Bu uç nokta aynı
+    # zamanda öneri motorunun (recommender.py, similarity.py) tek sinyal kaynağı;
+    # burada sert bir kısıtlama eklemek, henüz gerçekleşmemiş etkinliklere verilen
+    # puanlara dayanan mevcut test/davranışları (bkz. test_recommendations.py,
+    # test_similar_events.py, test_collaborative.py) değiştirir — bu, öneri
+    # motorunun kapsamına girer, buraya ait değil.
     _get_event_or_404(db, event_id)
     rating = db.get(Rating, (user.id, event_id))
     if rating is None:

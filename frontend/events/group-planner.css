@@ -102,21 +102,6 @@ main [hidden] {
     color: var(--muted);
 }
 
-.panel-card .gp-checkbox {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 18px 0 0;
-    cursor: pointer;
-}
-
-.panel-card .gp-checkbox input {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    accent-color: var(--terracotta);
-}
-
 /* Sonuçlar */
 #gp-placeholder {
     margin-top: 18px;
@@ -178,4 +163,129 @@ html[data-theme="dark"] .gp-seat-sufficient {
     .gp-layout {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* Kayıtlı grup paneli (davetler, üyelik, grup müsaitliği) */
+.gp-tabs {
+    margin-top: 24px;
+}
+
+.gg-sub-title {
+    margin: 24px 0 0;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.gg-list {
+    margin-top: 10px;
+}
+
+.gg-list .empty {
+    margin: 0;
+}
+
+.gg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    cursor: pointer;
+    text-align: left;
+}
+
+.gg-row:hover {
+    border-color: var(--line-strong);
+}
+
+.gg-row[aria-current="true"] {
+    border-color: var(--terracotta);
+    background: var(--terracotta-soft, #FDF4F2);
+}
+
+.gg-row-info strong {
+    display: block;
+    font-size: 14px;
+}
+
+.gg-row-info span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.gg-invite-row {
+    cursor: default;
+}
+
+.gg-status {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--stone);
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+.gg-status.pending { background: var(--terracotta-soft, #FDF4F2); color: var(--terracotta-dark); }
+.gg-status.accepted { background: #E3F3E9; color: #1E6B43; }
+.gg-status.rejected { background: var(--stone); color: var(--muted); }
+
+.gg-invite-actions {
+    display: flex;
+    gap: 8px;
+    flex: none;
+}
+
+.gg-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.gg-detail-head h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.gg-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 0;
+}
+
+.gg-member-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--stone);
+    font-size: 12.5px;
+    color: var(--ink-2);
+}
+
+.gg-member-chip.is-owner {
+    background: var(--terracotta-soft, #FDF4F2);
+    color: var(--terracotta-dark);
+    font-weight: 600;
+}
+
+#gg-invite-section,
+#gg-detail h3 {
+    margin-top: 24px;
+}
+
+#gg-save-availability {
+    margin-top: 10px;
 }

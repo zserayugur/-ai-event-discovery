@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from app.models.user import _now
 
-INTERACTION_TYPES = ("view", "click", "dismiss", "ticket_click")
+INTERACTION_TYPES = ("view", "click", "dismiss", "ticket_click", "attended")
 
 
 class Interest(Base):

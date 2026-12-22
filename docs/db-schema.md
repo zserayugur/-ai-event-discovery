@@ -261,10 +261,13 @@ Verification completed on December 22, 2026.
 - Missing tables are created through the existing startup mechanism.
 - No existing event or personalization tables were replaced.
 - Dedicated persistent group tests: 37/37 passed.
-- Dedicated persistent availability tests: 38/38 passed.
-- Related SQLite regression: 166/166 passed.
-- Related PostgreSQL regression: 166/166 passed.
-- Full SQLite backend regression: 742/742 passed.
+- Historical persistent availability tests: 38/38 passed.
+- Historical SQLite regression: 166/166 passed.
+- Historical PostgreSQL regression: 166/166 passed.
+- Historical full SQLite backend regression: 742/742 passed.
+- Latest persistent availability tests: 40/40 passed.
+- Final full SQLite backend regression: 810/810 passed.
+- Final selected PostgreSQL regression: 264/264 passed.
 - PostgreSQL testing used an isolated local test database.
 - Full-project PostgreSQL compatibility is not claimed.
 
@@ -307,7 +310,9 @@ Verification:
 - SQLite and PostgreSQL schema compatibility checked.
 - Dedicated group calendar tests: 43/43 passed.
 - Previous PostgreSQL integration: 238/238 passed.
-- Latest SQLite group regression: 232/232 passed.
+- Pre-integration SQLite group regression: 232/232 passed.
+- Final full SQLite regression: 810/810 passed.
+- Final selected PostgreSQL regression: 264/264 passed.
 
 ### `favorites` (Seray)
 | Alan | Tip | Açıklama |
