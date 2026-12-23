@@ -103,31 +103,6 @@
         return card.element;
     }
 
-    // --- Sekme geçişi ---
-    const tabQuick = document.getElementById("gpTabQuick");
-    const tabGroups = document.getElementById("gpTabGroups");
-    const quickPanel = document.getElementById("gpQuickPanel");
-    const groupsPanel = document.getElementById("gpGroupsPanel");
-    let groupsLoadedOnce = false;
-
-    function showTab(name) {
-        const isGroups = name === "groups";
-        tabQuick.setAttribute("aria-pressed", String(!isGroups));
-        tabGroups.setAttribute("aria-pressed", String(isGroups));
-        quickPanel.hidden = isGroups;
-        groupsPanel.hidden = !isGroups;
-
-        if (isGroups && !groupsLoadedOnce) {
-            groupsLoadedOnce = true;
-            loadGroups();
-            loadInvites();
-        }
-    }
-
-    tabQuick.addEventListener("click", () => showTab("quick"));
-    tabGroups.addEventListener("click", () => showTab("groups"));
-
-    // --- Gruplarım ---
     const groupListBox = document.getElementById("gg-group-list");
     const createForm = document.getElementById("gg-create-form");
     const createNameInput = document.getElementById("gg-new-name");
@@ -266,7 +241,40 @@
     const ggEventCount = document.getElementById("gg-event-count");
     const ggLoadMore = document.getElementById("gg-load-more");
 
+    let groupSwitchVersion = 0;
+    let commonRefreshVersion = 0;
+
     async function selectGroup(groupId) {
+        const version = ++groupSwitchVersion;
+        ++commonRefreshVersion;
+        ++selectionVersion;
+        ++ggRequestVersion;
+
+        currentGroup = null;
+        selectionReady = false;
+        selectedEventIds = new Set();
+
+        ggBusy = false;
+        ggPage = 0;
+        ggTotalPages = 0;
+        ggRenderedIds = new Set();
+
+        commonStatusBox.replaceChildren();
+        commonIntervalsBox.replaceChildren();
+        selectedEventsBox.replaceChildren();
+        ggEventsList.replaceChildren();
+        membersBox.replaceChildren();
+        myIntervalsBox.replaceChildren();
+        sentInvitesBox.replaceChildren();
+
+        ggEventCount.textContent = "";
+        ggLoadMore.hidden = true;
+        deleteGroupBtn.hidden = true;
+        inviteSection.hidden = true;
+
+        syncSelectionButtons();
+
+        const active = () => version === groupSwitchVersion;
         selectedGroupId = groupId;
         renderGroupList();
         detailSection.hidden = false;
@@ -276,14 +284,21 @@
 
         try {
             const res = await Api.get("/groups/" + groupId);
+            if (!active()) return;
             currentGroup = res.data;
             renderDetailHeader();
+
             await loadMyAvailability(groupId);
+            if (!active()) return;
+
             if (currentGroup.is_owner) {
                 await loadSentInvites(groupId);
             }
+
+            if (!active()) return;
             await refreshCommonAndEvents();
         } catch (error) {
+            if (!active()) return;
             detailTitle.textContent = "Grup yüklenemedi";
             membersBox.replaceChildren(el("p", "empty", errorText(error)));
         }
@@ -335,10 +350,16 @@
     });
 
     async function loadSentInvites(groupId) {
+        const version = groupSwitchVersion;
+        const active = () => version === groupSwitchVersion &&
+            currentGroup && currentGroup.id === groupId;
+
         try {
             const res = await Api.get("/groups/" + groupId + "/invitations");
+            if (!active()) return;
             renderSentInvites(res.data);
         } catch (error) {
+            if (!active()) return;
             sentInvitesBox.replaceChildren(el("p", "empty", errorText(error)));
         }
     }
@@ -470,10 +491,15 @@
     }
 
     async function loadMyAvailability(groupId) {
+        const version = groupSwitchVersion;
+        const active = () => version === groupSwitchVersion &&
+            currentGroup && currentGroup.id === groupId;
+
         myIntervalsBox.replaceChildren();
 
         try {
             const res = await Api.get("/groups/" + groupId + "/availability/me");
+            if (!active()) return;
             if (res.data.intervals.length) {
                 res.data.intervals.forEach((interval) => {
                     addIntervalRow(toLocalInputValue(interval.start), toLocalInputValue(interval.end));
@@ -484,7 +510,7 @@
             /* müsaitlik alınamadıysa boş bir aralıkla başlanır */
         }
 
-        addIntervalRow();
+        if (active()) addIntervalRow();
     }
 
     saveAvailabilityBtn.addEventListener("click", async () => {
@@ -506,6 +532,241 @@
         no_common_availability: "Üyelerin ortak müsait saati bulunamadı.",
     };
 
+
+
+    const selectedEventsBox =
+        document.getElementById("gg-selected-events");
+
+    let selectedEventIds = new Set();
+    let selectionVersion = 0;
+    let selectionReady = false;
+    const pendingSelections = new Set();
+
+    function syncSelectionButtons() {
+        document.querySelectorAll(".gg-select-event").forEach(button => {
+            const eventId = Number(button.dataset.eventId);
+            const groupId = Number(button.dataset.groupId);
+            const selected = selectedEventIds.has(eventId);
+            const pending = pendingSelections.has(groupId + ":" + eventId);
+
+            button.disabled = !selectionReady || selected || pending ||
+                !currentGroup || currentGroup.id !== groupId ||
+                !currentGroup.is_owner;
+
+            button.textContent = selected
+                ? "Gruba eklendi"
+                : pending ? "Kaydediliyor..." : "Gruba ekle";
+        });
+    }
+
+    async function loadSelectedEvents(groupId) {
+        const version = ++selectionVersion;
+
+        selectionReady = false;
+        selectedEventIds = new Set();
+        syncSelectionButtons();
+
+        selectedEventsBox.replaceChildren(
+            el("p", "gp-muted", "Y\u00fckleniyor...")
+        );
+
+        const active = () => currentGroup &&
+            currentGroup.id === groupId &&
+            version === selectionVersion;
+
+        try {
+            const items = new Map();
+            let page = 1;
+            let totalPages = 1;
+
+            do {
+                const res = await Api.get(
+                    "/groups/" + groupId +
+                    "/events?page=" + page + "&limit=100"
+                );
+
+                if (!active()) return;
+
+                res.data.forEach(item => {
+                    items.set(item.event_id, item.event);
+                });
+
+                totalPages = res.pagination.total_pages;
+                page++;
+            } while (page <= totalPages);
+
+            if (!active()) return;
+
+            selectedEventIds = new Set(items.keys());
+            selectedEventsBox.replaceChildren();
+
+            if (!items.size) {
+                selectedEventsBox.appendChild(
+                    el("p", "empty", "Hen\u00fcz etkinlik se\u00e7ilmedi.")
+                );
+            }
+
+            items.forEach(event => {
+                const row = el("div", "gg-row");
+                const info = el("div", "gg-row-info");
+
+                info.append(
+                    el("strong", null, event.title),
+                    el("span", null, formatDate(event.start_date))
+                );
+
+                const link = el("a", "detail-link", "Detay");
+                link.href = UserCards.detailUrl(event);
+
+                row.append(info, link);
+                selectedEventsBox.appendChild(row);
+            });
+
+            selectionReady = true;
+        } catch (error) {
+            if (active()) {
+                selectedEventsBox.replaceChildren(
+                    el("p", "empty", errorText(error))
+                );
+                selectedEventsBox.appendChild(
+                    btn("Tekrar dene", "btn secondary",
+                        () => loadSelectedEvents(groupId))
+                );
+            }
+        } finally {
+            if (active()) syncSelectionButtons();
+        }
+    }
+
+    async function addSelectedEvent(groupId, event, status) {
+        if (!currentGroup || currentGroup.id !== groupId ||
+            !currentGroup.is_owner || !selectionReady) return;
+
+        const key = groupId + ":" + event.id;
+
+        if (selectedEventIds.has(event.id) ||
+            pendingSelections.has(key)) return;
+
+        pendingSelections.add(key);
+        syncSelectionButtons();
+
+        try {
+            await Api.post("/groups/" + groupId + "/events", {
+                event_id: event.id
+            });
+
+            if (currentGroup && currentGroup.id === groupId) {
+                status.textContent = "Etkinlik gruba eklendi.";
+                await loadSelectedEvents(groupId);
+            }
+        } catch (error) {
+            if (currentGroup && currentGroup.id === groupId) {
+                if (error.code === "GROUP_EVENT_ALREADY_SELECTED") {
+                    status.textContent = "Bu etkinlik zaten gruba eklenmi\u015f.";
+                    await loadSelectedEvents(groupId);
+                } else {
+                    status.textContent = errorText(error);
+                }
+            }
+        } finally {
+            pendingSelections.delete(key);
+            syncSelectionButtons();
+        }
+    }
+
+    function slotTimestamp(value) {
+        if (!value) return NaN;
+        const raw = String(value);
+        return Date.parse(
+            /(?:Z|[+-]\d{2}:\d{2})$/i.test(raw)
+                ? raw : raw + "+03:00"
+        );
+    }
+
+    function eventFitsSlot(event, interval) {
+        const start = slotTimestamp(event.start_date);
+        const end = slotTimestamp(event.end_date);
+        const lower = slotTimestamp(interval.start);
+        const upper = slotTimestamp(interval.end);
+
+        return Number.isFinite(start) &&
+            start >= lower &&
+            start < upper &&
+            (!Number.isFinite(end) || end <= start || end <= upper);
+    }
+
+    async function openSlotEvents(interval, slot, groupId) {
+        if (!currentGroup || currentGroup.id !== groupId) return;
+
+        const existing = slot.querySelector(".gg-slot-picker");
+        if (existing) {
+            existing.remove();
+            return;
+        }
+
+        const picker = el("div", "gg-slot-picker");
+        const status = el("p", "gp-muted", "Etkinlikler y\u00fckleniyor...");
+        status.setAttribute("role", "status");
+        picker.appendChild(status);
+        slot.appendChild(picker);
+
+        const active = () => picker.isConnected &&
+            currentGroup && currentGroup.id === groupId;
+
+        try {
+            const matches = new Map();
+            let page = 1;
+            let totalPages = 1;
+
+            do {
+                const res = await Api.get(
+                    "/groups/" + groupId +
+                    "/availability/events?page=" + page + "&limit=100"
+                );
+
+                if (!active()) return;
+
+                res.data.events.forEach(event => {
+                    if (eventFitsSlot(event, interval)) {
+                        matches.set(event.id, event);
+                    }
+                });
+
+                totalPages = res.pagination.total_pages;
+                page++;
+            } while (page <= totalPages);
+
+            if (!active()) return;
+
+            status.textContent = matches.size
+                ? matches.size + " uygun etkinlik bulundu."
+                : "Bu saat aral\u0131\u011f\u0131na uygun etkinlik bulunamad\u0131.";
+
+            const list = el("div", "events-grid");
+
+            matches.forEach(event => {
+                const card = createEventCard(event);
+
+                const addButton = btn(
+                    "Gruba ekle",
+                    "btn secondary gg-select-event",
+                    () => addSelectedEvent(groupId, event, status)
+                );
+
+                addButton.dataset.eventId = String(event.id);
+                addButton.dataset.groupId = String(groupId);
+
+                card.appendChild(addButton);
+                list.appendChild(card);
+            });
+
+            picker.appendChild(list);
+            syncSelectionButtons();
+        } catch (error) {
+            if (active()) status.textContent = errorText(error);
+        }
+    }
+
     function renderCommon(data) {
         commonStatusBox.replaceChildren();
         commonIntervalsBox.replaceChildren();
@@ -526,6 +787,19 @@
                 el("p", null, "Bitiş: " + formatDate(interval.end)),
                 el("span", "gp-muted", formatDuration(interval.duration_minutes))
             );
+
+            if (currentGroup && currentGroup.is_owner) {
+                const groupId = currentGroup.id;
+
+                slot.appendChild(
+                    btn(
+                        "+ Etkinlik olu\u015ftur",
+                        "btn secondary gg-create-event",
+                        () => openSlotEvents(interval, slot, groupId)
+                    )
+                );
+            }
+
             commonIntervalsBox.appendChild(slot);
         });
     }
@@ -539,14 +813,37 @@
     async function refreshCommonAndEvents() {
         if (!currentGroup) return;
 
+        const groupId = currentGroup.id;
+        const version = ++commonRefreshVersion;
+
+        const active = () => currentGroup &&
+            currentGroup.id === groupId &&
+            version === commonRefreshVersion;
+
+        ++ggRequestVersion;
+        ggBusy = false;
+        ggLoadMore.hidden = true;
+
         try {
-            const res = await Api.get("/groups/" + currentGroup.id + "/availability/common");
+            const res = await Api.get(
+                "/groups/" + groupId + "/availability/common"
+            );
+
+            if (!active()) return;
             renderCommon(res.data);
         } catch (error) {
-            commonStatusBox.replaceChildren(el("p", "empty", errorText(error)));
+            if (!active()) return;
+
+            commonStatusBox.replaceChildren(
+                el("p", "empty", errorText(error))
+            );
             commonIntervalsBox.replaceChildren();
         }
 
+        if (!active()) return;
+        await loadSelectedEvents(groupId);
+
+        if (!active()) return;
         await loadGroupEvents(1, false);
     }
 
@@ -606,4 +903,8 @@
     ggLoadMore.addEventListener("click", () => {
         if (!ggBusy && ggPage < ggTotalPages) loadGroupEvents(ggPage + 1, true);
     });
+
+    // Initialize persistent groups.
+    loadGroups();
+    loadInvites();
 })();

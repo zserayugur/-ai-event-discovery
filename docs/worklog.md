@@ -1457,3 +1457,96 @@ Subset test counts overlap with the full regression suite.
 - Confirm behavior on team members' environments.
 - Verify the first automatic execution under the updated schedule.
 - Verify a complete live execution of the seven-module scraper runner.
+
+## December 23, 2026 - Elifnaz: Persistent Group Planner UX
+
+### Implementation scope
+
+- Created feature/group-planner-ux from the integrated main branch.
+- Implemented assigned group planning tasks 1, 2 and 5.
+- Added a Groups section to the user profile page.
+- Added direct navigation to the persistent group planner.
+- Removed the legacy quick-planning frontend tab.
+- Preserved the existing manual planning API for compatibility.
+- Enabled automatic loading of persistent groups and invitations.
+- Added an event selection button to each common availability window.
+- Integrated persistent group event selection into the frontend.
+- Preserved existing group owner and membership authorization.
+- Left unrelated personal availability and calendar tasks unchanged.
+
+### Event selection and interface reliability
+
+- Retrieved all matching event pages for the selected time window.
+- Applied Turkey timezone handling and interval boundary checks.
+- Preserved the existing unknown-end matching policy.
+- Prevented duplicate event cards across multiple API pages.
+- Prevented repeated submissions while event selection is pending.
+- Displayed previously selected events to group members.
+- Disabled selection buttons for already saved events.
+- Added stale-response guards for group switching.
+- Reset event pagination state when changing groups.
+- Added responsive event picker and selected-event layouts.
+- Updated frontend asset cache versions.
+- Preserved all existing backend implementations.
+
+### Registered-user browser verification
+
+- Verified the workflow with two registered test accounts.
+- Verified accepted invitations and group membership.
+- Verified a shared availability window of four hours.
+- Initially retrieved eight possible matching events.
+- Selected and saved an existing event as the group owner.
+- Verified selection persistence after a hard page reload.
+- Verified selected-event visibility for the second group member.
+- Verified that non-owner members cannot select group events.
+- Verified duplicate selection prevention in the interface.
+- Verified separate event results for disjoint availability windows.
+- Verified the mobile layout at a 393-pixel viewport width.
+- Verified dark-theme presentation without horizontal overflow.
+- Restored the original shared availability window.
+- Repeated browser verification after the final JavaScript changes.
+- Observed no console errors during the final browser checks.
+
+The selected event remained in the saved group event list
+after its start time passed. The upcoming matching result
+count decreased from eight to seven.
+
+### Automated verification
+
+| Verification | Result |
+| --- | --- |
+| Full backend regression | 810/810 passed |
+| Frontend regression | 57/57 passed |
+| Dedicated group planner tests | 21/21 passed |
+| Image component tests | 29/29 passed |
+| Map utility tests | 7/7 passed |
+| JavaScript syntax validation | Passed |
+| Git whitespace validation | Passed |
+| Root test database preservation | Passed |
+
+- Total successful backend and frontend test executions: 867.
+- Failed automated tests: 0.
+- Backend regression duration: 296.34 seconds.
+- Final frontend regression duration: approximately 236 milliseconds.
+- Three existing FastAPI and Starlette deprecation warnings remain.
+- Dedicated frontend test counts overlap with the frontend regression.
+- Multi-page retrieval and stale picker response tests use simulated
+  API responses.
+- Exhaustive concurrent operation testing is not claimed.
+
+### Scope and remaining limitations
+
+- Event selection associates an existing event with a group.
+- Event selection does not create a new source event.
+- Event selection does not reserve seats or purchase tickets.
+- Unknown event duration and seat availability remain possible.
+- Personal calendar frontend integration remains a separate team task.
+- Interest-based group recommendation ranking remains separate.
+- No backend implementation changes were required for this UX update.
+- Root test.db must remain excluded from version control.
+
+### Delivery status
+
+- Implementation and local verification completed.
+- README and worklog updated.
+- Commit, push, pull request, CI and main integration pending.

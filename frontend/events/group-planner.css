@@ -289,3 +289,75 @@ html[data-theme="dark"] .gp-seat-sufficient {
 #gg-save-availability {
     margin-top: 10px;
 }
+
+/* Group event selection */
+
+.gg-create-event {
+    margin-top: 12px;
+    width: 100%;
+}
+
+.gg-slot-picker {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+    min-width: 0;
+}
+
+.gg-slot-picker .events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.gg-select-event {
+    display: block;
+    width: calc(100% - 24px);
+    margin: 12px;
+}
+
+.gg-select-event:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+#gg-selected-events {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0 24px;
+}
+
+#gg-selected-events .gg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 12px;
+}
+
+#gg-selected-events .gg-row-info {
+    display: grid;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#gg-selected-events .gg-row-info span {
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+@media (max-width: 600px) {
+    .gg-slot-picker .events-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #gg-selected-events .gg-row {
+        align-items: flex-start;
+    }
+}
