@@ -9,6 +9,51 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 4. Hafta
 
+### 23 Aralık 2026 · İrem
+- Genel kontrolde çıkan hatalar düzeltildi (7 PR, #28–#35):
+  - `/search` artık `/events` ile tutarlı şekilde bitmiş etkinlikleri hariç tutuyor
+    (geçmiş bir "Hamlet" seansı aramada hâlâ çıkıyordu).
+  - **Güvenlik:** `frontend/dev_server.py` tüm ağı dinliyor ve repo kökünü (`.env`,
+    `dev.db` dahil) sunuyordu; aynı Wi-Fi'daki herkes bu dosyaları indirebiliyordu.
+    Yalnızca `127.0.0.1`'e bağlanacak ve yalnızca `frontend/` klasörünü sunacak
+    şekilde daraltıldı.
+  - Haritadaki "Yaklaşan" filtresi, başlamış bir etkinliği başladıktan sonraki 3
+    saat boyunca da listede tutuyordu; bu pay kaldırıldı.
+  - Takvime "Benim takvimim" görünümü eklendi (`search/calendar.js`): favorilenen
+    etkinlikleri ay/kategori/aramaya göre süzüyor.
+  - Puanlama artık yalnızca geçmiş etkinliklerde ve "gittim" bildirimi
+    gönderildikten sonra mümkün (arayüzde; backend bilerek kısıtlanmadı, aksi
+    halde Seray'ın öneri motoru testleri bozuluyordu — ayrıntı PR #32'de).
+  - Ana sayfa, harita ve takvimdeki örnek aramalar (ör. "bu hafta sonu ucuz
+    konser") dar filtre kombinasyonu yüzünden 0 sonuç veriyordu; çalışan
+    örneklerle değiştirildi.
+  - Etkinlik listesi kartlarındaki uzun açıklamalar tek cümleye indirildi
+    (`EventUI.oneSentence`).
+  - Üst menüye "Etkinlikler" bağlantısı eklendi (ana sayfadaki bölüme iner).
+  - Haritada geçerli filtrelerde boş ("0") kalan kategoriler artık listede
+    gösterilmiyor.
+  - Grup planlayıcıdaki kullanılmayan "yalnızca yeterli koltuk bilgisi" kutucuğu
+    kaldırıldı (backend zaten varsayılanı kullanıyordu).
+- **Kayıtlı grup + arkadaş daveti arayüzü** Elifnaz'ın backend'ine (PR #31)
+  bağlandı (`events/group-planner-groups.js`, yeni dosya): grup oluşturma/
+  silme, arkadaşı kayıtlı e-postayla davet etme, gelen davetleri kabul/ret,
+  müsaitlik girme, ortak müsaitlik durumu ve uygun etkinlikler. İki gerçek
+  hesapla uçtan uca test edildi.
+  - Bulunan hata: davet kabul/ret isteğinde `created_at`'ı `new Date()`
+    üzerinden göndermek hassasiyet kaybına yol açıp `STALE_INVITATION`
+    hatası veriyordu; backend'den gelen string aynen geri gönderilerek çözüldü.
+- Bulunan hata: Biletix scraper'ı 21 Aralık'tan beri DNS hatası yüzünden
+  başarısız oluyormuş, siteki en büyük kaynağın (382 etkinlik) tamamı
+  resimsiz kalmıştı. Elle yeniden çalıştırıldı: 336 → 10 resimsiz etkinlik
+  (kalanlar Biletix'in kendi sayfasında da posterisiz).
+- Tespit edildi (henüz düzeltilmedi): `GET /groups/{id}/availability/events`
+  (kayıtlı grup) eşleştirmede `allow_unknown_end=False` kullanıyor — yalnızca
+  gerçek bitiş saati olan etkinlikleri kabul ediyor. Yaklaşan 484 etkinlikten
+  yalnızca 45'inin (%9) gerçek bitiş saati var, bu yüzden ortak müsaitliğe
+  neredeyse hiç etkinlik eşleşmiyor. Aynı dosyadaki eski "Hızlı plan" ucu
+  (`POST /group-availability/events`) `allow_unknown_end=True` kullanıyor;
+  tutarsızlık Elifnaz'a iletildi, bilerek mi yapıldığı netleşmedi.
+
 ### 23 Aralık 2026 · Seray
 - Kayıtlı grupta herkes yalnızca kendi müsaitliğini giriyor ve kimseyi beklemeden
   kaydedebiliyor. Kaydedince onay mesajı çıkıyor; girilen son aralık da silinebiliyor.
