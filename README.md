@@ -74,8 +74,12 @@ No access restriction bypass was attempted.
 
 ### Group availability planner
 
-Authenticated users can manually enter availability intervals
-for multiple participants and discover suitable Ankara events.
+The legacy manual group availability API supports entering
+availability intervals for multiple participants and discovering
+suitable Ankara events.
+
+The current frontend uses persistent groups with registered users.
+The legacy quick-planning interface is no longer exposed.
 
 - Supports 2 to 50 participants.
 - Supports up to 30 availability intervals per participant.
@@ -119,7 +123,9 @@ with registered users.
 The persistent group backend introduces five database tables
 and 17 authenticated group API endpoints.
 
-The existing manual group planner remains supported.
+The existing manual group planning API remains supported
+for backward compatibility. Its quick-planning frontend tab
+has been removed.
 
 The manual and persistent group endpoints share the event matching
 implementation and permit unknown event durations by default.
@@ -138,7 +144,70 @@ implementation and permit unknown event durations by default.
 - No estimated end times are written to the database.
 
 Group event selection and the combined personal calendar API
-are implemented. Final frontend integration remains pending.
+are implemented. Group event selection is integrated into the
+persistent group planning interface. Personal calendar frontend
+verification remains a separate integration task.
+
+### Persistent group planning interface
+
+- Access persistent groups through the Groups section on the
+  user profile page.
+- Open the persistent group planner directly without legacy tabs.
+- Load group memberships and received invitations automatically.
+- Display common availability windows for registered group members.
+- Allow group owners to open an event picker for each common window.
+- Retrieve all matching event pages and filter results by the
+  selected availability window.
+- Prevent duplicate event cards across paginated results.
+- Save selected existing events through the group events API.
+- Display saved group events to all group members.
+- Disable repeated selection of already saved events.
+- Prevent duplicate submissions while a selection is pending.
+- Preserve selected events after page reloads.
+- Keep previously selected events visible after their start time.
+- Protect group switching against stale asynchronous responses.
+- Support responsive desktop and mobile layouts in light and
+  dark themes.
+
+Selecting an event creates a group event association.
+It does not create a new source event, reserve seats,
+or purchase tickets.
+
+### Group planning interface verification
+
+Latest interface verification: December 23, 2026.
+
+| Verification | Result |
+| --- | --- |
+| Full backend regression | 810/810 passed |
+| Frontend regression | 57/57 passed |
+| Dedicated group planner tests | 21/21 passed |
+| Image component tests | 29/29 passed |
+| Map utility tests | 7/7 passed |
+| Registered two-member browser workflow | Passed |
+| Group owner event selection | Passed |
+| Member visibility of selected events | Passed |
+| Selection persistence after page reload | Passed |
+| Duplicate selection prevention | Passed |
+| Multiple common availability windows | Passed |
+| Mobile layout and dark theme | Passed |
+| Simulated multi-page event retrieval | Passed |
+| Simulated stale picker response handling | Passed |
+| Final browser regression | Passed |
+
+The December 23 backend regression completed in 296.34 seconds.
+All 867 backend and frontend test executions passed.
+
+The 21 dedicated group planner tests are included in the
+57 frontend tests and must not be counted twice.
+
+Pagination and stale picker response tests use simulated API
+responses. Exhaustive concurrent operation testing is not claimed.
+
+The browser scenario initially returned eight possible events.
+After the selected event's start time passed, seven upcoming
+matches remained while the previously selected event was
+preserved in the group's saved event list.
 
 ### Database compatibility and testing
 
@@ -216,8 +285,9 @@ The existing root test.db file remained unchanged, as verified
 by its SHA-256 hash, and the main backend remained healthy.
 
 These HTTP checks are separate from automated pytest counts.
-Frontend compatibility with the updated request contract
-and final calendar frontend verification remain pending.
+Frontend invitation compatibility was verified through
+the registered two-member browser workflow.
+Final personal calendar frontend verification remains pending.
 
 ### End-to-end backend verification
 
@@ -286,16 +356,19 @@ The updated matching policy was verified on both database engines.
 
 - Seat counts reflect the latest stored source information.
 - Live seat availability and adjacent seats are not guaranteed.
-- The original manual group planner does not persist participant data.
+- The legacy manual planning API does not persist participant data.
+  Its quick-planning frontend interface is no longer exposed.
 - The persistent group backend stores memberships, invitations,
   and individual availability intervals.
-- The persistent group invitation interface is integrated from main.
-  Final browser verification remains pending.
-- Personal calendar backend is implemented; frontend verification remains pending.
+- The persistent group invitation interface and group event
+  selection workflow have passed registered-user browser checks.
+- Personal calendar backend and frontend integration are implemented.
+  Final personal calendar browser verification remains pending.
 - Interest-based group recommendation ranking is a separate
   team integration task.
 - Invitations are in-application records, not external emails.
-- Member removal and invitation cancellation are not implemented.
+- Member removal and voluntary group departure are implemented.
+  Invitation cancellation remains unsupported.
 - Reissued invitations reuse their existing identifiers.
 - Reissued invitations require the latest creation timestamp
   when accepting or rejecting them.
@@ -379,3 +452,35 @@ remain unverified.
 
 Central server scheduling is not configured.
 See backend/README.md for operational details.
+
+
+### Final group planner integration verification
+
+The assigned group planner UX tasks (1, 2 and 5) were
+integrated with the team's group calendar and member
+management implementations.
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 823/823 passed |
+| Frontend regression | 63/63 passed |
+| Total backend and frontend tests | 886/886 passed |
+| JavaScript syntax validation | 32/32 passed |
+| Merge conflict resolution | 5/5 resolved |
+| Root test database preservation | Passed |
+
+Browser verification confirmed profile navigation, persistent
+group planning, shared availability, event selection and
+immediate group calendar synchronization.
+
+Independent availability removal and restoration were also
+verified without removing the other member's availability
+or previously selected events.
+
+Three existing dependency deprecation warnings remain.
+One HTTP 401 response was observed during availability
+saving, followed by successful HTTP 200 responses.
+Its exact cause was not established.
+
+Member removal, voluntary departure, rapid group switching
+and the personal calendar were not exhaustively browser-tested.

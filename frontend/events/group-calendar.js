@@ -255,7 +255,17 @@ window.GroupCalendar = (function () {
             return list;
         }
 
-        return { show };
+        function clear() {
+            ++version;
+            state.groupId = null;
+            state.data = null;
+            state.days = {};
+            state.month = null;
+            state.selected = null;
+            container.replaceChildren();
+        }
+
+        return { show, clear };
     }
 
     return { create };
