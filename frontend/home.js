@@ -380,7 +380,24 @@
       };
       grid.appendChild(b);
     });
+    grid.appendChild(placesCard());
     $("clearDealBtn").hidden = !state.deal;
+  }
+
+  // Tarihi olmayan, sürekli gezilebilen yerler: filtre değil, haritadaki "Gezilecek yerler" katmanına bağlantı
+  function placesCard() {
+    const a = el("a", "deal t-gold");
+    a.href = "search/map.html?katman=yerler";
+    const top = el("div");
+    const row = el("div", "deal-top");
+    const mark = el("span", "deal-arrow");
+    mark.appendChild(icon("landmark"));
+    row.append(el("span", "deal-tag", "Sürekli"), mark);
+    top.append(row, el("h3", null, "Ankara klasikleri"), el("p", null, "Anıtkabir, Ankara Kalesi, Hamamönü ve şehrin tarihe bağlı olmayan diğer durakları."));
+    const foot = el("div", "deal-foot");
+    foot.append(el("span", null, "Haritada gör"), el("span", "n", `${window.AnkaraPlaces.length} yer`));
+    a.append(top, foot);
+    return a;
   }
   $("clearDealBtn").onclick = () => { state.deal = null; renderAll(); };
 

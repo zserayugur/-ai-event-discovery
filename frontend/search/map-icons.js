@@ -31,6 +31,7 @@
     flame: '<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9-1.5 2-2 3-2 5-1.5-1-2.5-3-2.5-5C7 9 5 11.5 5 15a7 7 0 0 0 7 7z"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>',
     hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    landmark: '<path d="M3 21h18M5 21V11M9.7 21V11M14.3 21V11M19 21V11M3 11h18L12 4z"/>',
     "alert-circle": '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
   };
 

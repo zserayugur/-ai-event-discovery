@@ -123,7 +123,7 @@ h1, h2, h3 { margin: 0; }
 .soft-pill.white { background: var(--surface, #fff); }
 
 /* ---------- fırsatlar ---------- */
-.deals-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.deals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .deal {
   text-align: left; padding: 20px; border-radius: 18px; border: 1px solid; box-shadow: var(--shadow-card);
   display: flex; flex-direction: column; justify-content: space-between; gap: 14px; transition: box-shadow .2s, border-color .2s, transform .2s;
@@ -149,6 +149,10 @@ h1, h2, h3 { margin: 0; }
 .deal.t-sage .deal-tag { background: var(--sage); }
 .deal.t-sage[aria-pressed="true"], .deal.t-sage:hover { border-color: var(--sage); }
 .deal.t-sage .deal-foot { border-color: rgba(109,1,1,.15); }
+.deal.t-gold { background: #FFEDB8; border-color: #F2D27A; color: #7A4B00; text-decoration: none; }
+.deal.t-gold .deal-tag { background: #7A4B00; }
+.deal.t-gold:hover { border-color: #7A4B00; }
+.deal.t-gold .deal-foot { border-color: rgba(109,1,1,.15); }
 .deal h3, .deal p { color: var(--ink); }
 .deal p { color: var(--ink-2); }
 
@@ -320,6 +324,7 @@ h1, h2, h3 { margin: 0; }
 
 /* ---------- dar ekranlar ---------- */
 @media (max-width: 1023px) {
+  .deals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .events-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .map-frame { flex-direction: column; height: auto; }
   .map-list { width: 100%; max-height: 320px; border-right: 0; border-bottom: 1px solid var(--stone-line); }
@@ -445,6 +450,8 @@ html[data-theme="dark"] .sky-back { fill: #5E3C73; }
 html[data-theme="dark"] .deal.t-sage { background: #2D361E; border-color: #3E4A2B; }
 html[data-theme="dark"] .deal.t-terracotta { background: #3B131E; border-color: #55202E; }
 html[data-theme="dark"] .deal.t-ochre { background: #4A2E5B; border-color: #5E3C73; }
+html[data-theme="dark"] .deal.t-gold { background: #3D3220; border-color: #5A4A2C; color: #E8C97A; }
+html[data-theme="dark"] .deal.t-gold .deal-tag { background: #E8C97A; }
 html[data-theme="dark"] .deal .deal-tag { color: #1E1E24; }
 html[data-theme="dark"] .deal.t-terracotta .deal-tag { background: #E7A7B4; }
 html[data-theme="dark"] .deal.t-ochre .deal-tag { background: #C9B8A3; }

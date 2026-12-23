@@ -67,6 +67,11 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 - Yeni uçlar: `GET /api/groups/{id}/calendar`, `GET /api/users/me/group-calendar`
   (`app/api/routes/group_calendar.py`), `DELETE /api/groups/{id}/members/{user_id}`
   (`app/api/routes/group_members.py`). 13 backend, 4 JavaScript testi eklendi.
+- Haritaya "Gezilecek yerler" katmanı eklendi: Anıtkabir, Ankara Kalesi, Hamamönü gibi 17 yer,
+  etkinliklerden farklı sarı kare simgeyle. Tıklayınca kısa bilgi, resmî sayfa ve yol tarifi
+  çıkıyor; başta kapalı, sol panelden açılıyor. Veri `frontend/js/ankara-places.js` dosyasında, etkinlik
+  tablosunda değil; takvim, "Yaklaşan" ve öneriler etkilenmiyor.
+- Ana sayfada Fırsatlar'a bu katmanı açan "Ankara klasikleri" kartı eklendi.
 
 ### 19 Aralık 2026 · Seray
 - Etkinlik ekleme/düzenleme/silme (`POST/PATCH/DELETE /api/events`) artık sadece

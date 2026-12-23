@@ -18,6 +18,8 @@
  * ilçe adı. Mahalle: data/mahalleler/<ilce>.json (backend/scripts/build_neighborhoods.py üretir);
  * dosya yoksa o ilçe için OpenStreetMap Overpass'a bir kez istek atılır ve sonuç saklanır.
  * Koordinatı olmayan etkinlik haritaya konmaz, listede "Konum yok" diye görünür.
+ * Gezilecek yerler (Anıtkabir, Kale...): js/ankara-places.js'ten gelen ayrı katman; etkinlik sayılmaz,
+ * filtrelerden etkilenmez. map.html?katman=yerler bu yerlere odaklı açılır (ana sayfadaki kart).
  * Demo verisi (source = "demo") kartlarda ve işaretlerde "Demo" diye ayrılır.
  *
  * Güvenlik: dış kaynaktan gelen metinler (başlık, mekân, mahalle adı...) innerHTML'e girmez;
@@ -527,6 +529,7 @@
     map.getContainer().classList.toggle("z-high", z >= LABEL_ZOOM);
     if (z >= MARKER_ZOOM && !map.hasLayer(markerLayer)) markerLayer.addTo(map);
     if (z < MARKER_ZOOM && map.hasLayer(markerLayer)) map.removeLayer(markerLayer);
+    syncPlaces();
   }
   let zoomStyleTimer;
   map.on("zoomend", () => {
@@ -579,6 +582,86 @@
     if (clusterOk) markerLayer.addLayers(markers);
     else markers.forEach((m) => markerLayer.addLayer(m));
   }
+
+  // ---------- gezilecek yerler (tarihi olmayan, sürekli yerler) ----------
+  const PLACES = window.AnkaraPlaces || [];
+  // Ulus'ta yerler birbirine yakın: uzaktan bakınca sayılı tek simgede toplanır
+  const placeLayer = clusterOk
+    ? L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 28,
+        disableClusteringAtZoom: 15,
+        iconCreateFunction: (c) =>
+          L.divIcon({
+            html: `<div class="pm">${RotaIcons.svg("landmark")}<b>${c.getChildCount()}</b></div>`,
+            className: "vm-wrap",
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          }),
+      })
+    : L.layerGroup();
+  // Başta kapalı, sol paneldeki düğmeyle açılır; ana sayfadaki karttan gelince açık başlar
+  let placesOn = PLACES.length > 0 && new URLSearchParams(location.search).get("katman") === "yerler";
+
+  function placePopup(p) {
+    const box = el("div", "place-pop");
+    box.append(el("p", "eyebrow", `${p.kind} · ${p.district}`), el("h3", null, p.name), el("p", "place-text", p.text));
+    const link = (cls, ic, label, href) => {
+      const a = el("a", "btn " + cls);
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.append(icon(ic, "small"), el("span", null, label));
+      return a;
+    };
+    const actions = el("div", "place-actions");
+    actions.append(
+      link("btn-dark", "arrow-up-right", "Resmî sayfa", p.url),
+      link("btn-light", "navigation", "Yol tarifi", `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`)
+    );
+    box.append(actions, el("p", "place-note", "Gitmeden önce ziyaret saatlerini kontrol et."));
+    return box;
+  }
+
+  PLACES.forEach((p) => {
+    L.marker([p.lat, p.lng], {
+      icon: L.divIcon({
+        html: `<div class="pm">${RotaIcons.svg("landmark")}<span class="lbl">${esc(p.name)}</span></div>`,
+        className: "vm-wrap",
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      title: p.name,
+      zIndexOffset: 50,
+    })
+      .bindPopup(() => placePopup(p), {
+        className: "place-popup",
+        minWidth: 240,
+        maxWidth: 270,
+        offset: [0, -12],
+        autoPanPaddingTopLeft: [16, 60],
+        autoPanPaddingBottomRight: [60, 210], // lejant kutunun üstünü kapatmasın
+      })
+      .addTo(placeLayer);
+  });
+
+  // Mekân işaretleri gibi il geneli görünümde gizli, yakınlaşınca çıkar
+  function syncPlaces() {
+    const show = placesOn && map.getZoom() >= MARKER_ZOOM;
+    if (show && !map.hasLayer(placeLayer)) placeLayer.addTo(map);
+    if (!show && map.hasLayer(placeLayer)) map.removeLayer(placeLayer);
+  }
+  const placesBounds = () => L.latLngBounds(PLACES.map((p) => [p.lat, p.lng]));
+
+  $("placesCount").textContent = String(PLACES.length);
+  $("placesToggle").setAttribute("aria-pressed", String(placesOn));
+  $("placesToggle").onclick = () => {
+    placesOn = !placesOn;
+    $("placesToggle").setAttribute("aria-pressed", String(placesOn));
+    syncPlaces();
+    // uzaktan bakarken açılırsa işaretler görünsün diye yaklaş
+    if (placesOn && map.getZoom() < MARKER_ZOOM) fitArea(placesBounds(), 14);
+  };
 
   function activeVenueId() {
     if (state.scope.venue) return state.scope.venue;
@@ -1550,6 +1633,9 @@
   RotaIcons.render();
   if (mqTablet.matches) $("filtersToggle").setAttribute("aria-expanded", "false");
   else $("filtersToggle").setAttribute("aria-expanded", "true");
+  if (placesOn) {
+    map.fitBounds(placesBounds(), Object.assign({ animate: false }, fitPadding()));
+  }
   syncMarkerZoom();
   refresh();
   loadData();
