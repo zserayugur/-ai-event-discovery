@@ -55,6 +55,8 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
   tutarsızlık Elifnaz'a iletildi, bilerek mi yapıldığı netleşmedi.
 
 ### 23 Aralık 2026 · Seray
+- Grup sayfası boş açılmıyor: son açılan grup kendiliğinden geliyor, hiç grubu olmayana dört
+  adımlık anlatım gösteriliyor.
 - Kayıtlı grupta herkes yalnızca kendi müsaitliğini giriyor ve kimseyi beklemeden
   kaydedebiliyor. Kaydedince onay mesajı çıkıyor; girilen son aralık da silinebiliyor.
 - Grup takvimi eklendi (`frontend/events/group-calendar.js`): ay görünümünde kimin hangi

@@ -110,6 +110,9 @@
     const createNameInput = document.getElementById("gg-new-name");
     const createError = document.getElementById("gg-create-error");
 
+    const guideSection = document.getElementById("gg-guide");
+    const LAST_GROUP_KEY = "angora-son-grup";
+
     let myGroups = [];
     let selectedGroupId = null;
     let currentGroup = null;
@@ -118,9 +121,33 @@
         try {
             const res = await Api.get("/groups");
             myGroups = res.data;
+            guideSection.hidden = myGroups.length > 0;
             renderGroupList();
         } catch (error) {
             groupListBox.replaceChildren(el("p", "empty", errorText(error)));
+        }
+    }
+
+    // Sağ taraf boş kalmasın: açık grup yoksa son açılan, o da yoksa en yeni grup açılır
+    function openDefaultGroup() {
+        if (selectedGroupId !== null || !myGroups.length) return;
+        const last = readLastGroupId();
+        selectGroup((myGroups.find((group) => group.id === last) || myGroups[0]).id);
+    }
+
+    function readLastGroupId() {
+        try {
+            return Number(localStorage.getItem(LAST_GROUP_KEY));
+        } catch (error) {
+            return 0; // tarayıcı depolamaya izin vermiyor
+        }
+    }
+
+    function saveLastGroupId(groupId) {
+        try {
+            localStorage.setItem(LAST_GROUP_KEY, String(groupId));
+        } catch (error) {
+            /* hatırlanmazsa en yeni grup açılır */
         }
     }
 
@@ -214,7 +241,10 @@
             // geçirmek hassasiyet kaybına yol açıp STALE_INVITATION hatası veriyor.
             await Api.post("/groups/invitations/" + invite.id + "/" + decision, { created_at: invite.created_at });
             await loadInvites();
-            if (decision === "accept") await loadGroups();
+            if (decision === "accept") {
+                await loadGroups();
+                openDefaultGroup();
+            }
         } catch (error) {
             showError(inviteRespondError, error);
         }
@@ -295,6 +325,7 @@
 
         const active = () => version === groupSwitchVersion;
         selectedGroupId = groupId;
+        saveLastGroupId(groupId);
         renderGroupList();
         detailSection.hidden = false;
         detailTitle.textContent = "Yükleniyor...";
@@ -409,6 +440,7 @@
             await Api.del("/groups/" + group.id + "/members/" + me.data.id);
             if (active()) closeDetail();
             await loadGroups();
+            openDefaultGroup();
         } catch (error) {
             if (active()) showError(membersError, error);
         }
@@ -427,6 +459,7 @@
             await Api.del("/groups/" + group.id);
             if (active()) closeDetail();
             await loadGroups();
+            openDefaultGroup();
         } catch (error) {
             if (active()) window.alert(errorText(error));
         }
@@ -1045,6 +1078,6 @@
     });
 
     // Initialize persistent groups.
-    loadGroups();
+    loadGroups().then(openDefaultGroup);
     loadInvites();
 })();

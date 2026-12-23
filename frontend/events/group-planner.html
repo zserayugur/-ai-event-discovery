@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../user/user.css?v=20261220-l2">
     <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
     <link rel="stylesheet" href="../css/event-tags.css?v=20261220-tags1">
-    <link rel="stylesheet" href="group-planner.css?v=20261223-ux4">
+    <link rel="stylesheet" href="group-planner.css?v=20261223-ux6">
     <link rel="stylesheet" href="group-calendar.css?v=20261223-gt1">
 </head>
 <body>
@@ -38,6 +38,18 @@
                 <h2 class="gg-sub-title">Gelen davetlerim</h2>
                 <p id="gg-invite-respond-error" class="message error" role="alert" hidden></p>
                 <div id="gg-invite-list" class="gg-list"></div>
+            </section>
+
+            <!-- Hiç grubu olmayana gösterilir; grubu olanda bir grup kendiliğinden açılır -->
+            <section class="panel-card" id="gg-guide" hidden aria-labelledby="gg-guide-title">
+                <h2 id="gg-guide-title">Birlikte plan yapmak dört adım</h2>
+                <ol class="gg-steps">
+                    <li><strong>Grubunu kur</strong><span>Gruba bir ad ver, "Grup oluştur"a bas.</span></li>
+                    <li><strong>Arkadaşlarını davet et</strong><span>Siteye kayıtlı e-postalarını yaz. Kabul edince gruba katılırlar.</span></li>
+                    <li><strong>Müsait saatlerini gir</strong><span>Kimseyi beklemen gerekmez. Herkesin saatleri ortak takvimde görünür.</span></li>
+                    <li><strong>Etkinliği seçin</strong><span>Herkesin ortak saatine uyan Ankara etkinliklerinden birini gruba ekleyin.</span></li>
+                </ol>
+                <p>Bir davet bekliyorsan "Gelen davetlerim" altında çıkar.</p>
             </section>
 
             <section class="panel-card" id="gg-detail" hidden aria-labelledby="gg-detail-title">
@@ -102,6 +114,6 @@
     <script src="../user/event-card.js?v=20261220-tags4"></script>
     <script src="../js/calendar-days.js?v=20261223-gt1"></script>
     <script src="group-calendar.js?v=20261223-gt2"></script>
-    <script src="group-planner-groups.js?v=20261223-ux5"></script>
+    <script src="group-planner-groups.js?v=20261223-ux6"></script>
 </body>
 </html>
