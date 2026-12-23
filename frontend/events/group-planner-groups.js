@@ -30,6 +30,8 @@
         GROUP_NOT_FOUND: "Grup bulunamadı.",
         GROUP_OWNER_REQUIRED: "Bu işlemi yalnızca grup sahibi yapabilir.",
         SELF_INVITATION: "Kendini davet edemezsin.",
+        GROUP_MEMBER_NOT_FOUND: "Bu kişi artık grupta değil.",
+        GROUP_OWNER_CANNOT_LEAVE: "Grup sahibi ayrılamaz, istersen grubu silebilirsin.",
         INVITEE_NOT_FOUND: "Bu e-postayla kayıtlı bir kullanıcı yok.",
         ALREADY_GROUP_MEMBER: "Bu kişi zaten grup üyesi.",
         GROUP_FULL: "Grup üye sınırına ulaştı.",
@@ -247,7 +249,9 @@
     const detailSection = document.getElementById("gg-detail");
     const detailTitle = document.getElementById("gg-detail-title");
     const deleteGroupBtn = document.getElementById("gg-delete-group");
+    const leaveGroupBtn = document.getElementById("gg-leave-group");
     const membersBox = document.getElementById("gg-members");
+    const membersError = document.getElementById("gg-members-error");
 
     const inviteSection = document.getElementById("gg-invite-section");
     const inviteForm = document.getElementById("gg-invite-form");
@@ -259,6 +263,15 @@
     const addIntervalBtn = document.getElementById("gg-add-interval");
     const saveAvailabilityBtn = document.getElementById("gg-save-availability");
     const availabilityError = document.getElementById("gg-availability-error");
+    const availabilitySaved = document.getElementById("gg-availability-saved");
+
+    const groupCalendar = GroupCalendar.create(document.getElementById("gg-calendar"), {
+        onAddDay: (day) => {
+            addIntervalRow(day + "T18:00", day + "T22:00");
+            availabilitySaved.hidden = true;
+            document.getElementById("gg-availability-title").scrollIntoView({ behavior: "smooth", block: "start" });
+        },
+    });
 
     const commonStatusBox = document.getElementById("gg-common-status");
     const commonIntervalsBox = document.getElementById("gg-common-intervals");
@@ -273,11 +286,15 @@
         detailTitle.textContent = "Yükleniyor...";
         clearError(availabilityError);
         clearError(inviteError);
+        clearError(membersError);
+        availabilitySaved.hidden = true;
 
         try {
             const res = await Api.get("/groups/" + groupId);
+            if (groupId !== selectedGroupId) return; // bu sırada başka grup seçildi
             currentGroup = res.data;
             renderDetailHeader();
+            groupCalendar.show(groupId);
             await loadMyAvailability(groupId);
             if (currentGroup.is_owner) {
                 await loadSentInvites(groupId);
@@ -292,16 +309,66 @@
     function renderDetailHeader() {
         detailTitle.textContent = currentGroup.name;
         deleteGroupBtn.hidden = !currentGroup.is_owner;
+        leaveGroupBtn.hidden = currentGroup.is_owner;
         inviteSection.hidden = !currentGroup.is_owner;
 
         membersBox.replaceChildren();
         currentGroup.members.forEach((member) => {
             const isOwner = member.role === "owner";
-            membersBox.appendChild(
-                el("span", "gg-member-chip" + (isOwner ? " is-owner" : ""), member.name + (isOwner ? " · sahibi" : ""))
-            );
+            const chip = el("span", "gg-member-chip" + (isOwner ? " is-owner" : ""), member.name + (isOwner ? " · sahibi" : ""));
+            if (currentGroup.is_owner && !isOwner) {
+                const removeBtn = btn("×", "gg-member-remove", () => removeMember(member));
+                removeBtn.title = "Gruptan çıkar";
+                removeBtn.setAttribute("aria-label", member.name + " adlı üyeyi gruptan çıkar");
+                chip.appendChild(removeBtn);
+            }
+            membersBox.appendChild(chip);
         });
     }
+
+    async function removeMember(member) {
+        const group = currentGroup;
+        if (!window.confirm(member.name + " gruptan çıkarılsın mı? Girdiği müsaitlikler de silinir.")) return;
+        clearError(membersError);
+
+        try {
+            await Api.del("/groups/" + group.id + "/members/" + member.user_id);
+        } catch (error) {
+            showError(membersError, error);
+            return;
+        }
+
+        loadGroups();
+        if (group.id !== selectedGroupId) return;
+
+        // Sayfa baştan yüklenmez; kaydedilmemiş müsaitlik aralıkları kaybolmasın
+        group.members = group.members.filter((item) => item.user_id !== member.user_id);
+        renderDetailHeader();
+        groupCalendar.show(group.id);
+        loadSentInvites(group.id);
+        refreshCommonAndEvents();
+    }
+
+    function closeDetail() {
+        detailSection.hidden = true;
+        currentGroup = null;
+        selectedGroupId = null;
+    }
+
+    leaveGroupBtn.addEventListener("click", async () => {
+        if (!currentGroup) return;
+        if (!window.confirm('"' + currentGroup.name + '" grubundan ayrılmak istiyor musun? Girdiğin müsaitlikler silinir.')) return;
+        clearError(membersError);
+
+        try {
+            const me = await Api.get("/users/me");
+            await Api.del("/groups/" + currentGroup.id + "/members/" + me.data.id);
+            closeDetail();
+            await loadGroups();
+        } catch (error) {
+            showError(membersError, error);
+        }
+    });
 
     deleteGroupBtn.addEventListener("click", async () => {
         if (!currentGroup) return;
@@ -309,9 +376,7 @@
 
         try {
             await Api.del("/groups/" + currentGroup.id);
-            detailSection.hidden = true;
-            currentGroup = null;
-            selectedGroupId = null;
+            closeDetail();
             await loadGroups();
         } catch (error) {
             window.alert(errorText(error));
@@ -394,16 +459,16 @@
         return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}`;
     }
 
+    const noIntervalsNote = el("p", "gp-muted", "Kayıtlı müsaitliğin yok. Aralık ekleyip kaydedebilirsin.");
+
     function updateIntervalControls() {
         const rows = myIntervalsBox.querySelectorAll(".gp-interval");
         addIntervalBtn.disabled = rows.length >= 30;
-        rows.forEach((row) => {
-            row.querySelector(".gp-remove").disabled = rows.length <= 1;
-        });
+        noIntervalsNote.hidden = rows.length > 0;
     }
 
     function addIntervalRow(startValue, endValue) {
-        if (myIntervalsBox.children.length >= 30) return;
+        if (myIntervalsBox.querySelectorAll(".gp-interval").length >= 30) return;
 
         const date = tomorrowDateInTurkey();
         const row = el("div", "gp-interval");
@@ -412,10 +477,9 @@
         head.append(el("strong", null, "Müsaitlik aralığı"));
         head.appendChild(
             btn("Aralığı kaldır", "gp-remove", () => {
-                if (myIntervalsBox.children.length > 1) {
-                    row.remove();
-                    updateIntervalControls();
-                }
+                row.remove();
+                availabilitySaved.hidden = true;
+                updateIntervalControls();
             })
         );
 
@@ -444,7 +508,15 @@
         updateIntervalControls();
     }
 
-    addIntervalBtn.addEventListener("click", () => addIntervalRow());
+    addIntervalBtn.addEventListener("click", () => {
+        addIntervalRow();
+        availabilitySaved.hidden = true;
+    });
+
+    // Saat değiştirilince eski "Kaydedildi" mesajı yanıltmasın
+    myIntervalsBox.addEventListener("input", () => {
+        availabilitySaved.hidden = true;
+    });
 
     function collectIntervals() {
         const rows = Array.from(myIntervalsBox.querySelectorAll(".gp-interval"));
@@ -470,39 +542,51 @@
     }
 
     async function loadMyAvailability(groupId) {
-        myIntervalsBox.replaceChildren();
+        myIntervalsBox.replaceChildren(noIntervalsNote);
+        noIntervalsNote.hidden = true;
+        // Kayıtlı saatler gelmeden kaydedilirse üzerlerine yazılır
+        saveAvailabilityBtn.disabled = true;
 
         try {
             const res = await Api.get("/groups/" + groupId + "/availability/me");
-            if (res.data.intervals.length) {
-                res.data.intervals.forEach((interval) => {
-                    addIntervalRow(toLocalInputValue(interval.start), toLocalInputValue(interval.end));
-                });
-                return;
-            }
+            if (groupId !== selectedGroupId) return;
+            res.data.intervals.forEach((interval) => {
+                addIntervalRow(toLocalInputValue(interval.start), toLocalInputValue(interval.end));
+            });
+            updateIntervalControls();
+            saveAvailabilityBtn.disabled = false;
         } catch (error) {
-            /* müsaitlik alınamadıysa boş bir aralıkla başlanır */
+            if (groupId === selectedGroupId) showError(availabilityError, error);
         }
-
-        addIntervalRow();
     }
 
     saveAvailabilityBtn.addEventListener("click", async () => {
         if (!currentGroup) return;
         clearError(availabilityError);
+        availabilitySaved.hidden = true;
+        const groupId = currentGroup.id;
+        saveAvailabilityBtn.disabled = true;
 
         try {
             const intervals = collectIntervals();
-            await Api.put("/groups/" + currentGroup.id + "/availability/me", { intervals });
+            await Api.put("/groups/" + groupId + "/availability/me", { intervals });
+            if (groupId !== selectedGroupId) return;
+            availabilitySaved.textContent = intervals.length
+                ? "Müsaitliğin kaydedildi ve grup takvimine eklendi."
+                : "Müsaitliğin silindi.";
+            availabilitySaved.hidden = false;
+            groupCalendar.show(groupId);
             await refreshCommonAndEvents();
         } catch (error) {
-            showError(availabilityError, error);
+            if (groupId === selectedGroupId) showError(availabilityError, error);
+        } finally {
+            if (groupId === selectedGroupId) saveAvailabilityBtn.disabled = false;
         }
     });
 
     // --- Ortak müsaitlik + uygun etkinlikler ---
     const STATUS_MESSAGES = {
-        insufficient_members: "Ortak müsaitlik için en az 2 grup üyesi gerekiyor.",
+        insufficient_members: "Kendi müsaitliğini şimdiden kaydedebilirsin. Ortak saat için gruba en az bir arkadaşının katılması gerekiyor.",
         no_common_availability: "Üyelerin ortak müsait saati bulunamadı.",
     };
 

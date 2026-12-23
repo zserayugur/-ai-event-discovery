@@ -9,6 +9,20 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 4. Hafta
 
+### 23 Aralık 2026 · Seray
+- Kayıtlı grupta herkes yalnızca kendi müsaitliğini giriyor ve kimseyi beklemeden
+  kaydedebiliyor. Kaydedince onay mesajı çıkıyor; girilen son aralık da silinebiliyor.
+- Grup takvimi eklendi (`frontend/events/group-calendar.js`): ay görünümünde kimin hangi
+  gün müsait olduğu, seçilen günde kişi kişi saatler, çakışan saatler ve grubun seçtiği
+  etkinlikler. Çakışmalar herkesin müsaitlik girmesini beklemeden, iki kişiden itibaren çıkıyor.
+- "Benim takvimim" artık favorilerin yanında grupların seçtiği etkinlikleri ve kendi
+  müsaitliklerimizi de gösteriyor.
+- Grup kurulduktan sonra da üye değişebiliyor: sahibi davetle yeni üye ekliyor, üyeyi
+  çıkarabiliyor; diğer üyeler gruptan ayrılabiliyor. Çıkan üyenin müsaitlikleri siliniyor.
+- Yeni uçlar: `GET /api/groups/{id}/calendar`, `GET /api/users/me/group-calendar`
+  (`app/api/routes/group_calendar.py`), `DELETE /api/groups/{id}/members/{user_id}`
+  (`app/api/routes/group_members.py`). 13 backend, 4 JavaScript testi eklendi.
+
 ### 19 Aralık 2026 · Seray
 - Etkinlik ekleme/düzenleme/silme (`POST/PATCH/DELETE /api/events`) artık sadece
   yöneticiye açık; önceden girişsiz herkes etkinlik ekleyip silebiliyordu.

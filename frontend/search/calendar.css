@@ -81,6 +81,17 @@ main {
 .day .dot { width: 8px; height: 8px; border-radius: 50%; }
 .day .more { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 
+/* "Benim takvimim": gruplarda girdiğim müsaitlikler */
+.day.has-free, .day.has-free:hover { background: #CDEBD8; border-color: #8CC9A4; }
+.day.has-free.selected { border-color: var(--ink); }
+.day .free { margin-top: auto; color: #1E6B43; font-size: 11.5px; font-weight: 700; }
+#dayList .availability .cat-dot { background: #1E6B43; }
+#dayList .venue.group { color: var(--terracotta-dark); font-weight: 600; }
+html[data-theme="dark"] .day.has-free, html[data-theme="dark"] .day.has-free:hover { background: #24503A; border-color: #4A8A67; }
+html[data-theme="dark"] .day.has-free.selected { border-color: var(--ink); }
+html[data-theme="dark"] .day .free { color: #B5E6C7; }
+html[data-theme="dark"] #dayList .availability .cat-dot { background: #9BD8B2; }
+
 #day-panel {
     grid-area: panel;
     position: sticky;
@@ -116,6 +127,8 @@ main {
     .page-head h1 { font-size: 28px; }
     .day { min-height: 54px; padding: 6px; border-radius: 10px; }
     .day .dot { width: 6px; height: 6px; }
+    /* dar hücrede yazı sığmaz, günün yeşili yeter */
+    .day .free { font-size: 0; }
     .month-nav h2 { font-size: 18px; }
     .weekdays, .grid { gap: 4px; }
 }

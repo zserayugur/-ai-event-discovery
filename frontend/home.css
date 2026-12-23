@@ -79,6 +79,19 @@ h1, h2, h3 { margin: 0; }
 .hero h1 { font-family: var(--font-serif); font-weight: 500; font-size: clamp(36px, 5vw, 54px); line-height: 1.12; letter-spacing: -0.02em; }
 .hero-text p { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--ink-2); max-width: 620px; }
 
+/* Başlığın yanındaki Ankara silüeti: yalnızca yanında boşluk olan geniş ekranda. Tabanı arama kutusunun arkasında kalır. */
+.hero-skyline { display: none; }
+@media (min-width: 1024px) {
+  .hero > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 24px; }
+  .hero > .wrap > .search-card, .hero > .wrap > .parsed-hint { grid-column: 1 / -1; }
+  .hero-skyline { display: block; width: 100%; height: auto; align-self: end; margin-bottom: -34px; }
+}
+.sky-sun { fill: #FFD9C7; }
+.sky-back { fill: #F2B5EC; opacity: .45; }
+.sky-anitkabir { fill: var(--ochre); }
+.sky-atakule { fill: var(--terracotta); }
+.sky-kocatepe { fill: var(--sage); }
+
 .search-card {
   margin-top: 32px; display: flex; align-items: stretch; gap: 0; background: var(--surface, #fff); border: 1px solid var(--stone-line);
   border-radius: 20px; box-shadow: var(--shadow-search); padding: 8px;
@@ -427,6 +440,8 @@ html[data-theme="dark"] .hero {
   border-bottom-color: var(--line);
   background: transparent;
 }
+html[data-theme="dark"] .sky-sun { fill: #4A2E5B; }
+html[data-theme="dark"] .sky-back { fill: #5E3C73; }
 html[data-theme="dark"] .deal.t-sage { background: #2D361E; border-color: #3E4A2B; }
 html[data-theme="dark"] .deal.t-terracotta { background: #3B131E; border-color: #55202E; }
 html[data-theme="dark"] .deal.t-ochre { background: #4A2E5B; border-color: #5E3C73; }

@@ -45,12 +45,16 @@
         if (U.isDemo(e)) badges.appendChild(el("span", "badge", "Demo verisi"));
         hero.appendChild(badges);
 
+        // Geniş ekranda solda metin, sağda bilgi kutuları ve düğmeler; dar ekranda tek sütun
         const body = el("div", "pv-body");
+        const main = el("div", "pv-main");
+        const side = el("div", "pv-side");
+        body.append(main, side);
         const head = el("div");
         const vl = el("div", "venue-line");
         vl.append(icon("map-pin", "small"), el("span", null, e.venue ? e.venue.name : "Mekân belirtilmemiş"));
         head.append(vl, el("h1", "pv-title", e.title));
-        body.appendChild(head);
+        main.appendChild(head);
         window.EventTags.append(head, e.tags);
 
         const start = new Date(e.start_date);
@@ -106,14 +110,14 @@
         if (e.rating != null) {
             facts.appendChild(fact("Puan", `${e.rating.toFixed(1)}${e.rating_count ? ` (${e.rating_count} oy)` : ""}`));
         }
-        body.appendChild(facts);
-        body.appendChild(window.EventSeats.create(e));
+        side.appendChild(facts);
+        side.appendChild(window.EventSeats.create(e));
 
         const why = el("div", "why");
         why.hidden = true;
-        body.appendChild(why);
+        main.appendChild(why);
 
-        body.appendChild(el("p", "desc", e.description || "Bu etkinlik için açıklama yok."));
+        main.appendChild(el("p", "desc", e.description || "Bu etkinlik için açıklama yok."));
 
         const actions = el("div", "actions");
         const ticket = el("a", "btn btn-dark");
@@ -140,7 +144,7 @@
         onMap.href = "../search/map.html";
         onMap.append(icon("map", "small"), el("span", null, "Haritada keşfet"));
         actions.append(ticket, dir, onMap);
-        body.appendChild(actions);
+        side.appendChild(actions);
 
         const rel = el("div", "related");
         rel.appendChild(el("h4", null, "Benzer etkinlikler"));
