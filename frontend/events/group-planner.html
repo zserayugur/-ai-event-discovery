@@ -10,7 +10,8 @@
     <link rel="stylesheet" href="../user/user.css?v=20261220-l2">
     <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
     <link rel="stylesheet" href="../css/event-tags.css?v=20261220-tags1">
-    <link rel="stylesheet" href="group-planner.css?v=20261223-ux3">
+    <link rel="stylesheet" href="group-planner.css?v=20261223-ux4">
+    <link rel="stylesheet" href="group-calendar.css?v=20261223-gt1">
 </head>
 <body>
 
@@ -43,12 +44,15 @@
                 <div class="gg-detail-head">
                     <h2 id="gg-detail-title"></h2>
                     <button class="gp-remove" id="gg-delete-group" type="button" hidden>Grubu sil</button>
+                    <button class="gp-remove" id="gg-leave-group" type="button" hidden>Gruptan ayrıl</button>
                 </div>
 
                 <div id="gg-members" class="gg-members"></div>
+                <p id="gg-members-error" class="message error" role="alert" hidden></p>
 
                 <div id="gg-invite-section" hidden>
-                    <h3>Arkadaş davet et</h3>
+                    <h3>Üye ekle</h3>
+                    <p class="gp-muted">İstediğin zaman yeni birini davet edebilirsin. Daveti kabul edince gruba katılır.</p>
                     <form id="gg-invite-form">
                         <label class="gp-field"><span>Kayıtlı e-posta</span><input id="gg-invite-email" type="email" required></label>
                         <button class="btn secondary" type="submit">Davet gönder</button>
@@ -57,11 +61,17 @@
                     <div id="gg-sent-invites" class="gg-list"></div>
                 </div>
 
-                <h3>Müsaitliğin</h3>
+                <h3>Grup takvimi</h3>
+                <p class="gp-muted">Herkesin girdiği saatler burada görünür. Yeşil günlerde herkesin ortak saati var.</p>
+                <div id="gg-calendar" class="gcal"></div>
+
+                <h3 id="gg-availability-title">Müsaitliğin</h3>
+                <p class="gp-muted">Yalnızca kendi saatlerini gir. Diğer üyeleri beklemeden kaydedebilirsin.</p>
                 <div id="gg-my-intervals"></div>
                 <button class="btn secondary" id="gg-add-interval" type="button">+ Aralık ekle</button>
                 <button class="btn full" id="gg-save-availability" type="button">Müsaitliği kaydet</button>
                 <p id="gg-availability-error" class="message error" role="alert" hidden></p>
+                <p id="gg-availability-saved" class="message success" role="status" hidden></p>
 
                 <h3>Ortak müsaitlik</h3>
                 <div id="gg-common-status" class="gp-summary"></div>
@@ -90,6 +100,8 @@
     <script src="event-ui.js?v=20261221-images1"></script>
     <script src="../js/event-tags.js?v=20261220-tags1"></script>
     <script src="../user/event-card.js?v=20261220-tags4"></script>
-    <script src="group-planner-groups.js?v=20261223-ux2"></script>
+    <script src="../js/calendar-days.js?v=20261223-gt1"></script>
+    <script src="group-calendar.js?v=20261223-gt2"></script>
+    <script src="group-planner-groups.js?v=20261223-ux5"></script>
 </body>
 </html>

@@ -1,0 +1,74 @@
+/* Grup takvimi (events/group-calendar.js). Renkler ve koyu tema ../css/rota-theme.css'ten. */
+.gcal { margin-top: 12px; }
+.gcal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gcal-head strong { font-family: var(--font-serif); font-size: 17px; font-weight: 600; }
+.gcal-nav {
+    width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface, #fff); color: var(--ink-2); font-size: 16px; cursor: pointer;
+}
+.gcal-nav:hover { background: var(--stone); border-color: var(--line-strong); }
+
+.gcal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0; font-size: 12.5px; color: var(--ink-2); }
+.gcal-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.gcal-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* Kişi renkleri; beyaz yazı hepsinin üstünde okunur */
+.gcal-c0 { background: #3E5EA8; }
+.gcal-c1 { background: #B4481A; }
+.gcal-c2 { background: #0F766E; }
+.gcal-c3 { background: #7C3AED; }
+.gcal-c4 { background: #BE185D; }
+.gcal-c5 { background: #4D6B1E; }
+.gcal-c6 { background: #8A5A0B; }
+.gcal-c7 { background: #64616E; }
+
+.gcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.gcal-weekday {
+    text-align: center; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--muted);
+}
+.gcal-day {
+    position: relative; min-height: 58px; padding: 6px; display: flex; flex-direction: column; gap: 6px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); cursor: pointer; text-align: left;
+}
+.gcal-day:hover { border-color: var(--line-strong); }
+.gcal-day.has-overlap { background: var(--terracotta-soft); }
+.gcal-day.has-everyone { background: #E3F3E9; border-color: #A9D5BB; }
+.gcal-day[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.gcal-num { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.gcal-num.is-today { color: var(--terracotta-dark); text-decoration: underline; text-underline-offset: 3px; }
+.gcal-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.gcal-more { font-size: 10.5px; color: var(--muted); }
+.gcal-event-mark { position: absolute; top: 5px; right: 6px; font-size: 12px; line-height: 1.4; color: var(--terracotta-dark); }
+
+.gcal-detail { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.gcal-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.gcal-detail p { margin: 8px 0 0; }
+.gcal-add { padding: 6px 0; border: 0; background: none; color: var(--terracotta-dark); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.gcal-add:hover { text-decoration: underline; }
+
+.gcal-timeline { display: grid; grid-template-columns: minmax(56px, 96px) minmax(0, 1fr); gap: 6px 10px; align-items: center; margin-top: 10px; }
+.gcal-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gcal-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcal-track { position: relative; height: 28px; border-radius: 8px; background: var(--stone); overflow: hidden; }
+.gcal-band { position: absolute; inset-block: 0; background: rgba(30, 107, 67, .22); }
+.gcal-bar {
+    position: absolute; inset-block: 4px; padding: 0 6px; border-radius: 6px; overflow: hidden; white-space: nowrap;
+    color: #fff; font-size: 11.5px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums;
+}
+
+.gcal-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.gcal-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 12px; border-radius: 10px; background: var(--terracotta-soft); }
+.gcal-list li.is-everyone { background: #E3F3E9; color: #1E6B43; }
+.gcal-list li.gcal-event { background: var(--surface, #fff); border: 1px solid var(--line); }
+.gcal-list a { font-weight: 600; color: var(--ink); }
+.gcal-list strong { font-variant-numeric: tabular-nums; }
+
+html[data-theme="dark"] .gcal-day.has-everyone,
+html[data-theme="dark"] .gcal-list li.is-everyone { background: #1F3A2B; border-color: #3B6B50; color: #9BD8B2; }
+html[data-theme="dark"] .gcal-band { background: rgba(155, 216, 178, .25); }
+
+@media (max-width: 640px) {
+    /* dar hücrede yıldız gün sayısının üstüne binmesin */
+    .gcal-event-mark { top: auto; bottom: 2px; right: 4px; }
+}

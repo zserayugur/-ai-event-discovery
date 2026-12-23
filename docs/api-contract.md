@@ -820,3 +820,32 @@ Yeni uçlarda kullanmak için: `dependencies=[Depends(require_admin)]` (`app/api
 - Harita görünümü için `/events` yanıtında `venue.lat`/`venue.lng` her zaman dolu gelecek mi, yoksa ayrı bir `/events/map` endpoint'i mi gerekir?
   → (2026-12-10, Seray) Ayrı endpoint gerekmedi: harita `/search` sonuçlarındaki `venue.latitude`/`venue.longitude` alanlarını kullanır, koordinatı boş olan etkinlikleri haritaya koymaz. Etkinlik özetine (`EventSummaryOut`) isteğe bağlı `source` alanı eklendi (`"Biletix"`, `"demo"`...); harita demo kayıtları "Demo" olarak işaretler. Scraper'ın eklediği mekânlarda koordinat henüz yok.
 - ~~Token tipi: JWT mi, session mı?~~ → JWT (access + refresh token), bkz. Seray bölümü.
+
+#### Grup takvimi (Seray)
+
+`GET /api/groups/{group_id}/calendar`: yalnızca grup üyeleri; üye olmayana `404 GROUP_NOT_FOUND`.
+
+| Alan | İçerik |
+| --- | --- |
+| `members` | `user_id`, `name`, `is_me`, `intervals` (müsaitlik girmeyen üyede boş liste) |
+| `overlaps` | En az iki kişinin müsait olduğu aralıklar: `start`, `end`, `duration_minutes`, `user_ids`, `is_everyone` |
+| `events` | Grubun seçtiği etkinlikler (`GET /api/groups/{group_id}/events` ile aynı biçim, sayfalama yok) |
+
+`availability/common` tüm üyeleri beklerken `overlaps` beklemez.
+
+`GET /api/users/me/group-calendar`: kişinin tüm gruplardaki kendi müsaitlikleri
+(`availability`: `group_id`, `group_name`, `start`, `end`, `duration_minutes`) ve bu grupların seçtiği
+etkinlikler (`events`: `group_id`, `group_name`, `event_id`). Etkinliğin ayrıntısı
+`GET /api/users/me/calendar` yanıtındadır.
+
+#### Üye çıkarma ve gruptan ayrılma (Seray)
+
+`DELETE /api/groups/{group_id}/members/{user_id}` → `204`. Grup sahibi başka üyeleri çıkarabilir, diğer
+üyeler yalnızca kendileri ayrılabilir. Üyenin müsaitlikleri ve eski daveti silinir; yeniden davet edilebilir.
+
+| HTTP | Kod | Durum |
+| --- | --- | --- |
+| 403 | `GROUP_OWNER_REQUIRED` | Sahibi olmayan biri başkasını çıkarmaya çalıştı |
+| 404 | `GROUP_NOT_FOUND` | Grup yok ya da istek atan üye değil |
+| 404 | `GROUP_MEMBER_NOT_FOUND` | Çıkarılacak kişi grupta değil |
+| 409 | `GROUP_OWNER_CANNOT_LEAVE` | Sahibi ayrılamaz, grubu silebilir |

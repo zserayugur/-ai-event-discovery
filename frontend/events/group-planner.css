@@ -275,6 +275,16 @@ html[data-theme="dark"] .gp-seat-sufficient {
     color: var(--ink-2);
 }
 
+.gg-member-remove {
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--terracotta-dark);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
 .gg-member-chip.is-owner {
     background: var(--terracotta-soft, #FDF4F2);
     color: var(--terracotta-dark);

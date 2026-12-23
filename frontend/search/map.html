@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../js/site-nav.css?v=20261220-l1">
 <link rel="stylesheet" href="../js/ankara-loader.css?v=20261222-y1">
 <link rel="stylesheet" href="map-shared.css?v=20261222-r1">
-<link rel="stylesheet" href="map.css?v=20261220-z1">
+<link rel="stylesheet" href="map.css?v=20261223-p3">
 </head>
 <body>
 
@@ -78,6 +78,16 @@
       <section class="f-section">
         <h3 class="f-title">Öne çıkanlar</h3>
         <div id="extraFilters" class="extra-list"></div>
+      </section>
+
+      <!-- Etkinlik filtresi değil, ayrı harita katmanı (js/ankara-places.js) -->
+      <section class="f-section">
+        <h3 class="f-title">Şehri gez</h3>
+        <button id="placesToggle" class="extra-row places-row" type="button" aria-pressed="false">
+          <span class="ic" data-icon="landmark"></span>
+          <span class="txt">Gezilecek yerler<span class="sub">Anıtkabir, Kale ve diğerleri</span></span>
+          <span id="placesCount" class="count"></span><span class="switch"></span>
+        </button>
       </section>
 
       <section class="f-section f-note">
@@ -168,10 +178,11 @@
 <script src="../js/site-nav.js?v=20261222-m1"></script>
 <script src="../js/ankara-loader.js?v=20261222-y1"></script>
 <script src="../js/ankara-districts.js?v=20261211-9"></script>
-<script src="map-icons.js?v=20261211-9"></script>
+<script src="../js/ankara-places.js?v=20261223-p3"></script>
+<script src="map-icons.js?v=20261223-p1"></script>
 <script src="map-geo.js?v=20261211-9"></script>
 <script src="map-shared.js?v=20261222-r1"></script>
 <script src="../js/event-images.js?v=20261222-images2"></script>
-<script src="map.js?v=20261222-y3-images2"></script>
+<script src="map.js?v=20261223-p4"></script>
 </body>
 </html>

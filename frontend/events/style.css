@@ -330,7 +330,6 @@ html[data-theme="dark"] .pill.rating { background: #3D3220; color: #E8C97A; }
 .detail-link .ic { transition: transform .2s var(--ease); }
 
 /* ---------- Detay sayfası: haritadaki hızlı bakış panelinin büyük hâli ---------- */
-.detail-main { max-width: 880px; }
 
 .pv-bar {
     display: flex;
@@ -354,6 +353,23 @@ html[data-theme="dark"] .pill.rating { background: #3D3220; color: #E8C97A; }
 .badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, .95); color: #3D0A0A; }
 
 .pv-body { padding: 24px 28px 30px; display: flex; flex-direction: column; gap: 18px; }
+.pv-main, .pv-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+@media (min-width: 961px) {
+    .detail-card .hero { height: 400px; }
+    .detail-card .pv-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px 36px; align-items: start; padding: 30px 34px 34px; }
+    .detail-card .related { grid-column: 1 / -1; }
+    .detail-card .facts { grid-template-columns: 1fr 1fr; }
+    .detail-card .actions { grid-template-columns: 1fr 1fr; }
+    .detail-card .actions .btn:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 960px) {
+    /* Tek sütunda bilgi kutuları başlığın hemen altında, düğmeler açıklamadan sonra */
+    .pv-main, .pv-side { display: contents; }
+    .detail-card .facts, .detail-card .event-seats { order: 1; }
+    .detail-card .why, .detail-card .desc { order: 2; }
+    .detail-card .actions { order: 3; }
+    .detail-card .related { order: 4; }
+}
 .venue-line { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--terracotta); }
 .pv-title { font-family: var(--font-serif); font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; margin: 6px 0 0; }
 

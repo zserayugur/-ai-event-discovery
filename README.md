@@ -362,11 +362,13 @@ The updated matching policy was verified on both database engines.
   and individual availability intervals.
 - The persistent group invitation interface and group event
   selection workflow have passed registered-user browser checks.
-- Personal calendar backend is implemented; frontend verification remains pending.
+- Personal calendar backend and frontend integration are implemented.
+  Final personal calendar browser verification remains pending.
 - Interest-based group recommendation ranking is a separate
   team integration task.
 - Invitations are in-application records, not external emails.
-- Member removal and invitation cancellation are not implemented.
+- Member removal and voluntary group departure are implemented.
+  Invitation cancellation remains unsupported.
 - Reissued invitations reuse their existing identifiers.
 - Reissued invitations require the latest creation timestamp
   when accepting or rejecting them.
@@ -450,3 +452,35 @@ remain unverified.
 
 Central server scheduling is not configured.
 See backend/README.md for operational details.
+
+
+### Final group planner integration verification
+
+The assigned group planner UX tasks (1, 2 and 5) were
+integrated with the team's group calendar and member
+management implementations.
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 823/823 passed |
+| Frontend regression | 63/63 passed |
+| Total backend and frontend tests | 886/886 passed |
+| JavaScript syntax validation | 32/32 passed |
+| Merge conflict resolution | 5/5 resolved |
+| Root test database preservation | Passed |
+
+Browser verification confirmed profile navigation, persistent
+group planning, shared availability, event selection and
+immediate group calendar synchronization.
+
+Independent availability removal and restoration were also
+verified without removing the other member's availability
+or previously selected events.
+
+Three existing dependency deprecation warnings remain.
+One HTTP 401 response was observed during availability
+saving, followed by successful HTTP 200 responses.
+Its exact cause was not established.
+
+Member removal, voluntary departure, rapid group switching
+and the personal calendar were not exhaustively browser-tested.

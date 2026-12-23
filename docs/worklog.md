@@ -9,6 +9,70 @@ Ayrıntılar için ilgili commit'e ve `docs/` altındaki dökümanlara bakılabi
 
 ## 4. Hafta
 
+### 23 Aralık 2026 · İrem
+- Genel kontrolde çıkan hatalar düzeltildi (7 PR, #28–#35):
+  - `/search` artık `/events` ile tutarlı şekilde bitmiş etkinlikleri hariç tutuyor
+    (geçmiş bir "Hamlet" seansı aramada hâlâ çıkıyordu).
+  - **Güvenlik:** `frontend/dev_server.py` tüm ağı dinliyor ve repo kökünü (`.env`,
+    `dev.db` dahil) sunuyordu; aynı Wi-Fi'daki herkes bu dosyaları indirebiliyordu.
+    Yalnızca `127.0.0.1`'e bağlanacak ve yalnızca `frontend/` klasörünü sunacak
+    şekilde daraltıldı.
+  - Haritadaki "Yaklaşan" filtresi, başlamış bir etkinliği başladıktan sonraki 3
+    saat boyunca da listede tutuyordu; bu pay kaldırıldı.
+  - Takvime "Benim takvimim" görünümü eklendi (`search/calendar.js`): favorilenen
+    etkinlikleri ay/kategori/aramaya göre süzüyor.
+  - Puanlama artık yalnızca geçmiş etkinliklerde ve "gittim" bildirimi
+    gönderildikten sonra mümkün (arayüzde; backend bilerek kısıtlanmadı, aksi
+    halde Seray'ın öneri motoru testleri bozuluyordu — ayrıntı PR #32'de).
+  - Ana sayfa, harita ve takvimdeki örnek aramalar (ör. "bu hafta sonu ucuz
+    konser") dar filtre kombinasyonu yüzünden 0 sonuç veriyordu; çalışan
+    örneklerle değiştirildi.
+  - Etkinlik listesi kartlarındaki uzun açıklamalar tek cümleye indirildi
+    (`EventUI.oneSentence`).
+  - Üst menüye "Etkinlikler" bağlantısı eklendi (ana sayfadaki bölüme iner).
+  - Haritada geçerli filtrelerde boş ("0") kalan kategoriler artık listede
+    gösterilmiyor.
+  - Grup planlayıcıdaki kullanılmayan "yalnızca yeterli koltuk bilgisi" kutucuğu
+    kaldırıldı (backend zaten varsayılanı kullanıyordu).
+- **Kayıtlı grup + arkadaş daveti arayüzü** Elifnaz'ın backend'ine (PR #31)
+  bağlandı (`events/group-planner-groups.js`, yeni dosya): grup oluşturma/
+  silme, arkadaşı kayıtlı e-postayla davet etme, gelen davetleri kabul/ret,
+  müsaitlik girme, ortak müsaitlik durumu ve uygun etkinlikler. İki gerçek
+  hesapla uçtan uca test edildi.
+  - Bulunan hata: davet kabul/ret isteğinde `created_at`'ı `new Date()`
+    üzerinden göndermek hassasiyet kaybına yol açıp `STALE_INVITATION`
+    hatası veriyordu; backend'den gelen string aynen geri gönderilerek çözüldü.
+- Bulunan hata: Biletix scraper'ı 21 Aralık'tan beri DNS hatası yüzünden
+  başarısız oluyormuş, siteki en büyük kaynağın (382 etkinlik) tamamı
+  resimsiz kalmıştı. Elle yeniden çalıştırıldı: 336 → 10 resimsiz etkinlik
+  (kalanlar Biletix'in kendi sayfasında da posterisiz).
+- Tespit edildi (henüz düzeltilmedi): `GET /groups/{id}/availability/events`
+  (kayıtlı grup) eşleştirmede `allow_unknown_end=False` kullanıyor — yalnızca
+  gerçek bitiş saati olan etkinlikleri kabul ediyor. Yaklaşan 484 etkinlikten
+  yalnızca 45'inin (%9) gerçek bitiş saati var, bu yüzden ortak müsaitliğe
+  neredeyse hiç etkinlik eşleşmiyor. Aynı dosyadaki eski "Hızlı plan" ucu
+  (`POST /group-availability/events`) `allow_unknown_end=True` kullanıyor;
+  tutarsızlık Elifnaz'a iletildi, bilerek mi yapıldığı netleşmedi.
+
+### 23 Aralık 2026 · Seray
+- Kayıtlı grupta herkes yalnızca kendi müsaitliğini giriyor ve kimseyi beklemeden
+  kaydedebiliyor. Kaydedince onay mesajı çıkıyor; girilen son aralık da silinebiliyor.
+- Grup takvimi eklendi (`frontend/events/group-calendar.js`): ay görünümünde kimin hangi
+  gün müsait olduğu, seçilen günde kişi kişi saatler, çakışan saatler ve grubun seçtiği
+  etkinlikler. Çakışmalar herkesin müsaitlik girmesini beklemeden, iki kişiden itibaren çıkıyor.
+- "Benim takvimim" artık favorilerin yanında grupların seçtiği etkinlikleri ve kendi
+  müsaitliklerimizi de gösteriyor.
+- Grup kurulduktan sonra da üye değişebiliyor: sahibi davetle yeni üye ekliyor, üyeyi
+  çıkarabiliyor; diğer üyeler gruptan ayrılabiliyor. Çıkan üyenin müsaitlikleri siliniyor.
+- Yeni uçlar: `GET /api/groups/{id}/calendar`, `GET /api/users/me/group-calendar`
+  (`app/api/routes/group_calendar.py`), `DELETE /api/groups/{id}/members/{user_id}`
+  (`app/api/routes/group_members.py`). 13 backend, 4 JavaScript testi eklendi.
+- Haritaya "Gezilecek yerler" katmanı eklendi: Anıtkabir, Ankara Kalesi, Hamamönü gibi 17 yer,
+  etkinliklerden farklı sarı kare simgeyle. Tıklayınca kısa bilgi, resmî sayfa ve yol tarifi
+  çıkıyor; başta kapalı, sol panelden açılıyor. Veri `frontend/js/ankara-places.js` dosyasında, etkinlik
+  tablosunda değil; takvim, "Yaklaşan" ve öneriler etkilenmiyor.
+- Ana sayfada Fırsatlar'a bu katmanı açan "Ankara klasikleri" kartı eklendi.
+
 ### 19 Aralık 2026 · Seray
 - Etkinlik ekleme/düzenleme/silme (`POST/PATCH/DELETE /api/events`) artık sadece
   yöneticiye açık; önceden girişsiz herkes etkinlik ekleyip silebiliyordu.
@@ -1550,3 +1614,68 @@ count decreased from eight to seven.
 - Implementation and local verification completed.
 - README and worklog updated.
 - Commit, push, pull request, CI and main integration pending.
+
+
+### Final integration with main - December 23, 2026
+
+#### Integration scope
+
+- Integrated origin/main at commit a7f99a9.
+- Resolved five conflict blocks in two frontend files.
+- Preserved the team's group calendar and member management.
+- Preserved independent availability functionality.
+- Preserved personal calendar and map integrations.
+- Kept assigned feature development limited to tasks 1, 2 and 5.
+- Added compatibility fixes to shared frontend code.
+- Synchronized selected events with the group calendar.
+- Added request invalidation and stale-response guards.
+- Protected availability controls during loading.
+- Updated frontend asset cache versions.
+- Made no additional backend implementation changes.
+
+#### Final automated verification
+
+| Verification | Result |
+| --- | --- |
+| Full SQLite backend regression | 823/823 passed |
+| Frontend regression | 63/63 passed |
+| Total automated tests | 886/886 passed |
+| JavaScript syntax validation | 32/32 passed |
+| Failed automated tests | 0 |
+| Unresolved merge conflicts | 0 |
+| Git whitespace validation | Passed |
+| Root test database preservation | Passed |
+
+- Backend pytest duration: 289.86 seconds.
+- Final frontend regression duration: 245.40 milliseconds.
+- Three existing dependency deprecation warnings remain.
+- Syntax checks are counted separately from automated tests.
+- The latest full backend regression used isolated SQLite.
+
+#### Final integrated browser verification
+
+- Verified persistent group navigation from the profile.
+- Verified two registered group members.
+- Verified individual availability visualization.
+- Verified four hours of shared availability.
+- Verified previously selected event visibility.
+- Selected a second event and verified immediate calendar synchronization.
+- Verified availability removal without affecting the other member.
+- Verified that selected events remained after availability removal.
+- Restored the original 18:00-22:00 availability interval.
+- Verified successful HTTP 200 availability responses.
+- Observed one HTTP 401 response before successful responses.
+- The exact cause of the HTTP 401 was not established.
+- Member removal, departure and rapid group switching were
+  not exhaustively verified in a real browser.
+- Personal calendar browser verification remains outside
+  the assigned feature scope.
+
+#### Current delivery status
+
+- Assigned tasks 1, 2 and 5 implemented.
+- Main integration and conflict resolution completed locally.
+- Final automated regression completed.
+- Relevant browser acceptance checks completed.
+- Merge commit, push, pull request and CI remain pending.
+- Root test.db remains excluded from version control.

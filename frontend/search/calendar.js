@@ -1,6 +1,8 @@
 /* Takvim görünümü (İrem): /api/search üzerinden ay bazlı etkinlikleri çeker.
-   "Benim takvimim" modu /users/me/favorites'i çekip ay/kategori/arama'ya göre
-   istemci tarafında süzer (uç nokta tarih filtresi desteklemiyor). */
+   "Benim takvimim" modu /users/me/calendar'ı (favoriler + grupların seçtiği etkinlikler)
+   çekip ay/kategori/arama'ya göre istemci tarafında süzer (uç nokta tarih filtresi
+   desteklemiyor). Kendi müsaitliklerimiz ve etkinliğin hangi gruptan geldiği
+   /users/me/group-calendar'dan gelir (Seray). */
 (function () {
   // Kategori renkleri harita sayfasıyla aynı (css/rota-theme.css)
   const CATEGORY_COLORS = {
@@ -27,8 +29,10 @@
     categoryId: null,
     categories: [],
     q: "",
-    mode: "all",             // "all" (tüm etkinlikler) | "mine" (benim takvimim: favoriler)
+    mode: "all",             // "all" (tüm etkinlikler) | "mine" (benim takvimim: favoriler + gruplar)
     eventsByDay: {},         // "YYYY-MM-DD" -> [event, ...]
+    availabilityByDay: {},   // "YYYY-MM-DD" -> [{ from, to, group_name }, ...] (sadece "mine")
+    groupsByEvent: {},       // etkinlik id -> [grup adı, ...] (sadece "mine")
   };
 
   function monthBounds(view) {
@@ -68,15 +72,25 @@
   }
 
   async function loadMonthMine(start, end) {
-    // /users/me/favorites tarih/kategori/kelime filtresi desteklemiyor;
-    // favorilerin tamamını çekip ay/kategori/arama'ya göre burada süzüyoruz.
-    // Favori sayısı normalde az olduğundan bu, /search'teki sayfalama kadar
+    // /users/me/calendar tarih/kategori/kelime filtresi desteklemiyor;
+    // tamamını çekip ay/kategori/arama'ya göre burada süzüyoruz.
+    // Kişisel etkinlik sayısı normalde az olduğundan bu, /search'teki sayfalama kadar
     // maliyetli değil.
+    const groups = (await Api.get("/users/me/group-calendar")).data;
+    groups.events.forEach((e) => {
+      (state.groupsByEvent[e.event_id] = state.groupsByEvent[e.event_id] || []).push(e.group_name);
+    });
+    groups.availability.forEach((a) => {
+      CalendarDays.splitByDay(a.start, a.end).forEach((part) => {
+        (state.availabilityByDay[part.key] = state.availabilityByDay[part.key] || []).push({ ...part, group_name: a.group_name });
+      });
+    });
+
     let page = 1;
     let total = Infinity;
     const all = [];
     while (all.length < total) {
-      const res = await Api.get(`/users/me/favorites?page=${page}&limit=100`);
+      const res = await Api.get(`/users/me/calendar?page=${page}&limit=100`);
       total = res.meta.total;
       if (res.data.length === 0) break;
       all.push(...res.data);
@@ -97,6 +111,8 @@
   async function loadMonth() {
     const [start, end] = monthBounds(state.view);
     state.eventsByDay = {};
+    state.availabilityByDay = {};
+    state.groupsByEvent = {};
 
     if (state.mode === "mine" && !Api.isLoggedIn()) {
       return; // refresh() sonrasında renderDayPanel giriş mesajını gösterir
@@ -150,7 +166,9 @@
       .map((e) => `<span class="dot" style="background:${colorFor(e.category.name)}"></span>`)
       .join("");
     const more = events.length > 6 ? `<span class="more">+${events.length - 6}</span>` : "";
-    cell.innerHTML = `<span class="num">${date.getDate()}</span><div class="dots">${dots}${more}</div>`;
+    if (state.availabilityByDay[key]) cell.classList.add("has-free");
+    const free = state.availabilityByDay[key] ? '<span class="free">Müsait</span>' : "";
+    cell.innerHTML = `<span class="num">${date.getDate()}</span><div class="dots">${dots}${more}</div>${free}`;
     cell.onclick = () => {
       state.selectedKey = key;
       renderGrid();
@@ -175,20 +193,31 @@
     const [y, m, d] = state.selectedKey.split("-").map(Number);
     title.textContent = `${d} ${MONTHS[m - 1]} ${y}`;
     const events = (state.eventsByDay[state.selectedKey] || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const availability = (state.availabilityByDay[state.selectedKey] || [])
+      .map((a) => `<li class="availability">
+          <span class="time">${CalendarDays.clock(a.from)}</span>
+          <span class="cat-dot"></span>
+          <div>
+            <a href="../events/group-planner.html">Müsaitsin (${CalendarDays.clock(a.from)}–${CalendarDays.clock(a.to)})</a>
+            <div class="venue">${esc(a.group_name)} grubu</div>
+          </div>
+        </li>`)
+      .join("");
     if (!events.length) {
-      list.innerHTML = '<li class="empty">Bu gün için etkinlik yok.</li>';
+      list.innerHTML = availability || '<li class="empty">Bu gün için etkinlik yok.</li>';
       return;
     }
-    list.innerHTML = events
+    list.innerHTML = availability + events
       .map((e) => {
         const time = new Date(e.start_date).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
         const venue = e.venue ? e.venue.name : "";
+        const groups = (state.groupsByEvent[e.id] || []).map((name) => `<div class="venue group">★ ${esc(name)} grubuyla</div>`).join("");
         return `<li>
           <span class="time">${time}</span>
           <span class="cat-dot" style="background:${colorFor(e.category.name)}"></span>
           <div>
             <a href="../events/detail.html?id=${encodeURIComponent(e.id)}">${esc(e.title)}</a>
-            <div class="venue">${esc(venue)}</div>
+            <div class="venue">${esc(venue)}</div>${groups}
           </div>
         </li>`;
       })

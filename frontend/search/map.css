@@ -333,6 +333,30 @@ body.filters-hidden .panel-left { visibility: hidden; }
   animation: shimmer 1.3s infinite;
 }
 
+/* ---------- gezilecek yerler: etkinlikler yuvarlak, bunlar sarı kare ---------- */
+.pm {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; transform: translate(-50%, -50%); padding: 4px;
+  background: #FFC94D; color: #3D0A0A; border: 2px solid #fff; border-radius: 9px; box-shadow: 0 3px 10px rgba(27, 26, 34, .3);
+  cursor: pointer; transition: transform .2s var(--ease);
+}
+.pm svg { width: 16px; height: 16px; display: block; flex: none; }
+.pm b { font-size: 12.5px; padding-right: 3px; }
+.pm .lbl { display: none; font-size: 11.5px; font-weight: 700; white-space: nowrap; padding-right: 3px; }
+.pm:hover { transform: translate(-50%, -50%) scale(1.12); }
+.z-high .pm .lbl { display: inline; }
+.places-row[aria-pressed="true"] .ic { background: #FFC94D; color: #3D0A0A; border-radius: 6px; padding: 3px; width: 22px; height: 22px; margin: -3px; }
+.place-popup .leaflet-popup-content-wrapper, .place-popup .leaflet-popup-tip { background: var(--surface, #fff); color: var(--ink); }
+.place-popup .leaflet-popup-content-wrapper { border-radius: 16px; box-shadow: var(--shadow-float); }
+.place-popup .leaflet-popup-content { margin: 16px; line-height: 1.5; }
+.place-popup .leaflet-popup-close-button { top: 6px !important; right: 6px !important; color: var(--muted) !important; }
+.place-pop h3 { margin: 2px 0 0; font-family: var(--font-serif); font-size: 18px; font-weight: 600; line-height: 1.25; }
+.place-pop .eyebrow { margin: 0; padding-right: 16px; }
+.place-pop .place-text { margin: 6px 0 12px; font-size: 13px; color: var(--ink-2); }
+.place-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.place-popup a.btn-dark { color: var(--on-ink, #fff); }
+.place-popup a.btn-light { color: var(--ink); }
+.place-pop .place-note { margin: 10px 0 0; font-size: 11.5px; color: var(--muted); }
+
 /* ---------- sağ panel: hızlı bakış ---------- */
 .preview-view { overflow-y: auto; scrollbar-width: thin; }
 .pv-bar {
